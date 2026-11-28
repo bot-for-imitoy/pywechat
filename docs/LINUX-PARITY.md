@@ -6,18 +6,18 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S2 结束时）
+## 1. 对齐率基线（S3 第一批结束时）
 
-| 指标 | S0 | S1 | **S2** |
-|---|---|---|---|
-| Windows 公开名总数 | 141 | 141 | **141** |
-| A 级（可对齐） | 56 | 55 | 55 |
-| B 级（有偏差） | 77 | 78 | **78** |
-| C 级（不可行） | 8 | 8 | **8** |
-| 可达分母（141 − C） | 133 | 133 | **133** |
-| 已实现 | 11 | 23 | **28** |
-| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | **21.05%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% |
+| 指标 | S0 | S1 | S2 | **S3-1** |
+|---|---|---|---|---|
+| Windows 公开名总数 | 141 | 141 | 141 | **141** |
+| A 级（可对齐） | 56 | 55 | 55 | 55 |
+| B 级（有偏差） | 77 | 78 | 78 | **78** |
+| C 级（不可行） | 8 | 8 | 8 | **8** |
+| 可达分母（141 − C） | 133 | 133 | 133 | **133** |
+| 已实现 | 11 | 23 | 28 | **43** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | **32.33%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% |
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +105,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 28 项
+## 6. 已实现的 43 项
 
 ### S0（11 项）
 
@@ -150,6 +150,24 @@ src/pyweixin/linux/
 | `utils.At` | 群里 @ 成员（逐字触发弹层） | 待测试群 |
 | `utils.At_all` | @所有人 | 待测试群 |
 
+### S3 第一批（15 项新增）
+
+| 名字 | 说明 | 备注 |
+|---|---|---|
+| `Tools.where_wxid_folder` 等 5 个 `where_*` | 账号目录 / db / msg / 聊天文件 / video / 收藏缓存 | 纯文件系统 |
+| `Tools.get_current_wxid` | 由"热点文件 mtime 最新"的账号目录推导 | 不读进程参数 |
+| `Tools.match_duration` | `'30s'/'2min'/'1h'` → 秒 | 复用 `empirical.parse_duration` |
+| `Tools.is_scrollable` | 滚一下看首末项是否变化，然后恢复 | 有副作用（滚动），只读 |
+| `Tools.get_next_item` | 取列表项的下一个 | 纯函数 |
+| `Navigator.open_contacts` | 打开通讯录（只读导航） | 返回**定位器**而非元素 |
+| `Contacts.get_friends_info` | 联系人分区名称列表 | 虚拟列表滚动 + 去重 |
+| `Contacts.get_groups_info` | 群聊分区名称列表 | 先点分区头展开 |
+| `Messages.pull_messages` | 向上滚动读历史（原型） | 重叠合并，不做名字去重 |
+| `Messages.dump_chat_history` | 同上 + 关键字过滤（原型） | —— |
+
+> 原型指标（真机 L1）：通讯录滚 3 屏 → 每屏 17/16/16/17 行、去重后 23 个名字、重复命中 34；
+> 文件传输助手滚 5 屏 → 12 条消息，时间正序、无丢失。
+
 ### Linux 扩展接口（不在 141 项里）
 
 这些是 Linux 侧为了好用额外提供的，Windows 没有同名方法：
@@ -174,7 +192,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
 | **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
 | **S2**（已完成 5/32） | 媒体发送、引用、@、转发 | +5 | **21.05%** | 其余（自动回复、save_media、监听封装）留待后续 |
-| **S3** | 历史、联系人、群：滚动导出、通讯录、群成员、好友设置 | +39 | **78.9%** | 工作量最大 |
+| **S3**（进行中 15/39） | 零风险工具 + 通讯录只读枚举 + 历史滚动原型 | +15 | **32.33%** | 剩余：群成员、好友设置、save_chatfiles、搜索聊天记录 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
 
 > "累计对齐率" = 该阶段结束时已可达项 / 133。目标是 **≥85%**，即做到 S3 收尾
@@ -211,7 +229,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `Navigator.open_chatfiles` | A | planned | S1 |  |
 | `Navigator.open_chatinfo` | A | planned | S1 |  |
 | `Navigator.open_collections` | A | planned | S1 |  |
-| `Navigator.open_contacts` | A | planned | S1 |  |
+| `Navigator.open_contacts` | A | implemented | S1 |  |
 | `Navigator.open_contacts_manage` | A | planned | S1 |  |
 | `Navigator.open_dialog_window` | A | implemented | S0 | 已实现：按名字打开会话（幂等） |
 | `Navigator.open_friend_profile` | A | planned | S1 |  |
@@ -228,24 +246,24 @@ python3 -m unittest discover -s tests    # 全绿
 | `Tools.collapse_contact_manage` | A | planned | S2 |  |
 | `Tools.collapse_contacts` | A | planned | S2 |  |
 | `Tools.find_Popover` | A | planned | S2 |  |
-| `Tools.get_current_wxid` | A | planned | S2 |  |
-| `Tools.get_next_item` | A | planned | S2 |  |
+| `Tools.get_current_wxid` | A | implemented | S2 |  |
+| `Tools.get_next_item` | A | implemented | S2 |  |
 | `Tools.get_search_result` | A | planned | S2 |  |
 | `Tools.get_weixin_version` | A | implemented | S0 | 已实现：扫二进制版本号 |
-| `Tools.is_scrollable` | A | planned | S2 |  |
+| `Tools.is_scrollable` | A | implemented | S2 |  |
 | `Tools.is_weixin_running` | A | implemented | S0 | 已实现：扫描 /proc |
 | `Tools.language_detector` | A | implemented | S0 | 已实现：读 WeChatAppEx --lang= |
-| `Tools.match_duration` | A | planned | S2 |  |
+| `Tools.match_duration` | A | implemented | S2 |  |
 | `Tools.move_window_to_center` | A | implemented | S0 | 已实现：xdotool 摆位 |
 | `Tools.select_chatHistoryList` | A | planned | S2 |  |
 | `Tools.select_chatList` | A | planned | S2 |  |
-| `Tools.where_chatfiles_folder` | A | planned | S2 |  |
-| `Tools.where_db_folder` | A | planned | S2 |  |
-| `Tools.where_favoriteTemp_folder` | A | planned | S2 |  |
-| `Tools.where_msg_folder` | A | planned | S2 |  |
-| `Tools.where_video_folder` | A | planned | S2 |  |
+| `Tools.where_chatfiles_folder` | A | implemented | S2 |  |
+| `Tools.where_db_folder` | A | implemented | S2 |  |
+| `Tools.where_favoriteTemp_folder` | A | implemented | S2 |  |
+| `Tools.where_msg_folder` | A | implemented | S2 |  |
+| `Tools.where_video_folder` | A | implemented | S2 |  |
 | `Tools.where_weixin` | A | implemented | S0 | 已实现：固定路径探测 |
-| `Tools.where_wxid_folder` | A | planned | S2 |  |
+| `Tools.where_wxid_folder` | A | implemented | S2 |  |
 | `WeChatAuto.Files.export_videos` | A | planned | S4 | 纯文件系统操作，直接读 ~/.xwechat 与 ~/Documents/xwechat_files |
 | `WeChatAuto.Files.export_wxfiles` | A | planned | S4 | 纯文件系统操作 |
 | `WeChatAuto.Messages.dump_recent_sessions` | A | implemented | S1 |  |
@@ -285,9 +303,9 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Contacts.get_common_groups` | B | planned | S3 | 资料页「共同群聊」区块 |
 | `WeChatAuto.Contacts.get_friend_profile` | B | planned | S3 | 资料页自绘内容 |
 | `WeChatAuto.Contacts.get_friends_detail` | B | planned | S3 | 资料页多为自绘标签，字段完整性需实测 |
-| `WeChatAuto.Contacts.get_friends_info` | B | planned | S3 |  |
+| `WeChatAuto.Contacts.get_friends_info` | B | implemented | S3 |  |
 | `WeChatAuto.Contacts.get_groupMembers_info` | B | planned | S3 |  |
-| `WeChatAuto.Contacts.get_groups_info` | B | planned | S3 | 依赖搜索结果面板结构 |
+| `WeChatAuto.Contacts.get_groups_info` | B | implemented | S3 | 依赖搜索结果面板结构 |
 | `WeChatAuto.Contacts.get_offAcc_detail` | B | planned | S3 | 同上 |
 | `WeChatAuto.Contacts.get_offAcc_info` | B | planned | S3 |  |
 | `WeChatAuto.Contacts.get_recent_groups` | B | planned | S3 |  |
@@ -312,9 +330,9 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.FriendSettings.star_friend` | B | planned | S3 |  |
 | `WeChatAuto.Messages.accept_group_invitation` | B | planned | S3 | 邀请卡片为自绘控件，靠文本定位 |
 | `WeChatAuto.Messages.check_new_messages` | B | implemented | S1 | 无 UIA 私有属性，未读只能按 [N条] 文本推断 |
-| `WeChatAuto.Messages.dump_chat_history` | B | planned | S3 | 同上；长历史需反复滚动 |
+| `WeChatAuto.Messages.dump_chat_history` | B | implemented | S3 | 同上；长历史需反复滚动 |
 | `WeChatAuto.Messages.message_chain` | B | planned | S2 | 接龙面板控件结构需实测 |
-| `WeChatAuto.Messages.pull_messages` | B | planned | S3 | 列表虚拟化，需滚动 + 等待重绘 |
+| `WeChatAuto.Messages.pull_messages` | B | implemented | S3 | 列表虚拟化，需滚动 + 等待重绘 |
 | `WeChatAuto.Messages.save_media` | B | planned | S2 | 右键另存为 + GTK 文件对话框 |
 | `WeChatAuto.Messages.search_chat_history` | B | planned | S3 | 搜索窗口结构需按版本适配 |
 | `WeChatAuto.Moments.dump_friend_posts` | B | planned | S4 | 同上 |
