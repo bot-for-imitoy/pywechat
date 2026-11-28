@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "f99e77e",
+  "git_head": "b2c8d4c",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 50,
-      "planned": 83,
+      "implemented": 58,
+      "planned": 75,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 50,
-    "alignment_rate": 0.3759,
-    "alignment_rate_vs_total": 0.3546
+    "implemented": 58,
+    "alignment_rate": 0.4361,
+    "alignment_rate_vs_total": 0.4113
   },
   "entries": [
     {
@@ -613,8 +613,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -649,10 +649,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
-        "phase": "S2",
-        "note": ""
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S3",
+        "note": "裸 Xvfb 无窗口管理器时返回 False（不报错）"
       }
     },
     {
@@ -669,8 +669,8 @@
         "grade_label": "可对齐",
         "status": "planned",
         "status_label": "计划中",
-        "phase": "S2",
-        "note": ""
+        "phase": "S3",
+        "note": "实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证"
       }
     },
     {
@@ -686,8 +686,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -702,8 +702,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -756,8 +756,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -969,8 +969,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1680,8 +1680,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
         "note": "纯文件系统操作，直接读 ~/.xwechat 与 ~/Documents/xwechat_files"
       }
@@ -1700,8 +1700,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
         "note": "纯文件系统操作"
       }

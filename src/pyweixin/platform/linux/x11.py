@@ -336,6 +336,15 @@ class X11:
         if x is not None and y is not None:
             self._run([xdotool, 'windowmove', str(wid), str(int(x)), str(int(y))])
 
+    def remove_window_above(self, wid) -> bool:
+        """取消窗口置顶（EWMH `_NET_WM_STATE_ABOVE`）。裸 Xvfb 无 WM 时会失败。"""
+        xdotool = self._which('xdotool')
+        try:
+            self._run([xdotool, 'windowstate', '--remove', 'ABOVE', str(wid)])
+            return True
+        except subprocess.CalledProcessError:
+            return False
+
     def focus_window(self, wid: str) -> None:
         '''尽力而为:没有窗口管理器时 windowactivate 会失败,退回 windowfocus。'''
         xdotool = self._which('xdotool')

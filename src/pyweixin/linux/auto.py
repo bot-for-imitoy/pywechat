@@ -347,6 +347,128 @@ class Tools:
         """当前登录账号的 wxid（由"热点文件 mtime 最新"的账号目录推导）。"""
         return Tools._paths().wxid
 
+    # ---- 只查不点 / 纯导航 --------------------------------------------- #
+    @staticmethod
+    def find_Popover():
+        """找当前可见的浮层（弹层/菜单）。找不到返回 None，**不点击**。"""
+        rt = _rt()
+        try:
+            win = rt.client.main_window().resolve()
+            win_rect = win.rectangle()
+        except Exception:
+            win_rect = None
+        # 主界面那几个常驻列表不是浮层，必须排除，否则会误报
+        main_lists = set(empirical.SESSION_LIST_TITLES) | set(empirical.MESSAGE_LIST_TITLES) \
+            | set(empirical.CONTACTS_LIST)
+        for el in rt.app_elements():
+            if el.role not in ('list', 'menu', 'frame', 'dialog'):
+                continue
+            if not el.is_visible():
+                continue
+            if el.role == 'list' and (el.window_text() or '').strip() in main_lists:
+                continue
+            try:
+                rect = el.rectangle()
+            except Exception:
+                continue
+            if win_rect and rect.width * rect.height > 0.5 * win_rect.width * win_rect.height:
+                continue
+            if el.role in ('frame', 'dialog') and (el.window_text() or '') in empirical.MAIN_WINDOW_TITLES:
+                continue
+            return el
+        return None
+
+    @staticmethod
+    def collapse_contacts(main_window=None, contact_list=None):
+        """把通讯录里已展开的分区逐个收起（纯导航）。返回收起的个数。"""
+        rt = _rt()
+        if contact_list is None:
+            try:
+                contact_list, _ = Navigator.open_contacts()
+            except Exception:
+                return 0
+        count = 0
+        for el in list(contact_list.children()):
+            name = (el.window_text() or '').strip()
+            if not contacts.is_section_header(name):
+                continue
+            if contacts.is_collapsed(contact_list, el):
+                continue
+            rt.click_element(el)
+            time.sleep(0.25)
+            count += 1
+        return count
+
+    @staticmethod
+    def collapse_contact_manage(contacts_manage=None):
+        """通讯录管理窗口的分区收起（纯导航）。没有该窗口时抛 not_found。"""
+        rt = _rt()
+        container = contacts_manage
+        if container is None:
+            for el in rt.app_elements():
+                if el.role == 'list' and el.is_visible() and '管理' in (el.window_text() or ''):
+                    container = el
+                    break
+        if container is None:
+            raise LinuxRuntimeError('not_found',
+                                    '没有找到通讯录管理窗口（入口未开放，见 DEVIATIONS 6.15）')
+        return Tools.collapse_contacts(contact_list=container)
+
+    @staticmethod
+    def cancel_pin(main_window=None):
+        """取消主窗口置顶。裸 Xvfb 无窗口管理器时返回 False（不报错）。"""
+        rt = _rt()
+        hwnd = Tools.get_weixin_hwnd()
+        if hwnd is None:
+            return False
+        try:
+            return bool(rt.x11.remove_window_above(hwnd))
+        except Exception:
+            return False
+
+    @staticmethod
+    def activate_chatList(chatList=None):
+        """把焦点放到消息列表上（点一下列表中部，只读）。"""
+        rt = _rt()
+        el = chatList if chatList is not None else rt.client.message_list()
+        target = el.resolve() if hasattr(el, 'resolve') else el
+        target.click_input()
+        return True
+
+    @staticmethod
+    def select_chatList(main_window=None):
+        """选中消息列表里最新的一条非系统消息（只读，不打开任何会话）。"""
+        rt = _rt()
+        container = rt.client.message_list()
+        items = [el for el in container.children()
+                 if (el.window_text() or '').strip()
+                 and not empirical.TIME_ONLY.match((el.window_text() or '').strip())]
+        if not items:
+            return None
+        last = items[-1]
+        last.click_input()
+        return last
+
+    @staticmethod
+    def get_search_result(friend: str, search_result=None):
+        """在已展开的搜索结果列表里按名字查找（**只读，不点击**）。"""
+        rt = _rt()
+        target = (friend or '').strip()
+        if not target:
+            return None
+        container = search_result
+        if container is None:
+            for el in rt.app_elements():
+                if el.role == 'list' and el.is_visible():
+                    container = el
+                    break
+        if container is None:
+            return None
+        for el in container.children():
+            if target in (el.window_text() or ''):
+                return el
+        return None
+
     # ---- 纯函数工具 ---------------------------------------------------- #
     @staticmethod
     def match_duration(duration: str):
@@ -595,6 +717,30 @@ class Contacts:
 @compat.finalize
 class Files:
     """文件发送与导出。"""
+
+    @staticmethod
+    def export_wxfiles(year=None, month=None, target_folder: str = '',
+                       *, dry_run: bool = True, kinds=None,
+                       max_files: int = 2000, max_bytes: int = 2 * 1024 ** 3):
+        """导出本地聊天文件（纯文件系统，不碰 UI）。
+
+        **必须显式给 target_folder**；默认 ``dry_run=True`` 只返回清单。
+        """
+        from . import exporter, files
+        lib = files.FileLibrary()
+        return exporter.export(lib, target_folder, year=year, month=month,
+                               kinds=kinds, max_files=max_files,
+                               max_bytes=max_bytes, dry_run=dry_run)
+
+    @staticmethod
+    def export_videos(year=None, month=None, target_folder: str = '',
+                      *, dry_run: bool = True, max_files: int = 2000,
+                      max_bytes: int = 2 * 1024 ** 3):
+        """导出本地聊天视频（同上，只取 video 类）。"""
+        return Files.export_wxfiles(year=year, month=month,
+                                    target_folder=target_folder, dry_run=dry_run,
+                                    kinds={'video'}, max_files=max_files,
+                                    max_bytes=max_bytes)
 
     @staticmethod
     def send_files_to_friend(friend: str, files: list,

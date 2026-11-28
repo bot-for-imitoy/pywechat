@@ -123,6 +123,8 @@ OVERRIDES = {
     'Tools.is_group_chat': ('B', 'S1', '群聊标题栏是否有可读成员数 label 待实测'),
     'Navigator.find_friend_in_SessionList': ('B', 'S1', '第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形）'),
     'Tools.is_sns_at_bottom': ('B', 'S4', '朋友圈列表底部判定'),
+    'Tools.collapse_contact_manage': ('A', 'S3', '实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证'),
+    'Tools.cancel_pin': ('A', 'S3', '裸 Xvfb 无窗口管理器时返回 False（不报错）'),
     'utils.At': ('B', 'S2', '@ 弹层需逐字输入触发，剪贴板粘贴大概率无效'),
     'utils.At_all': ('B', 'S2', '同上'),
     'utils.get_new_message_num': ('B', 'S1', '无 FullDescription(30159)，只能逐项累加'),
@@ -209,6 +211,15 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Messages.search_chat_history',
     'utils.parse_chat_history',
     'utils.traverse_chatList',
+    # ---- S3 零许可组 2 ----
+    'WeChatAuto.Files.export_wxfiles',
+    'WeChatAuto.Files.export_videos',
+    'Tools.find_Popover',
+    'Tools.collapse_contacts',
+    'Tools.cancel_pin',
+    'Tools.activate_chatList',
+    'Tools.select_chatList',
+    'Tools.get_search_result',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
