@@ -174,6 +174,81 @@ class X11:
         self.key('ctrl+v')
         time.sleep(0.05)
 
+    # -- 剪贴板 ----------------------------------------------------------- #
+    def _xclip_set(self, payload: bytes, target: Optional[str] = None) -> None:
+        """把字节写进 CLIPBOARD。xclip 会 fork 常驻持有选区，不能用 PIPE 等待。"""
+        xclip = self._which('xclip')
+        cmd = [xclip, '-selection', 'clipboard']
+        if target:
+            cmd += ['-t', target]
+        cmd += ['-in', '-loops', '0']
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, env=self._env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+        try:
+            proc.stdin.write(payload)
+            proc.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+        time.sleep(0.08)
+
+    def clipboard_targets(self) -> list[str]:
+        """当前剪贴板支持的 MIME/目标列表（xclip -o -t TARGETS）。"""
+        xclip = self._which('xclip')
+        try:
+            out = self._run([xclip, '-selection', 'clipboard', '-o', '-t', 'TARGETS'],
+                            check=False, timeout=3)
+        except Exception:
+            return []
+        text = (out.stdout or b'').decode('utf-8', 'ignore')
+        return [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+    def get_clipboard(self, target: str = 'UTF8_STRING') -> bytes:
+        """读剪贴板的某个目标；不存在返回 b''。"""
+        xclip = self._which('xclip')
+        try:
+            out = self._run([xclip, '-selection', 'clipboard', '-o', '-t', target],
+                            check=False, timeout=3)
+        except Exception:
+            return b''
+        return out.stdout or b''
+
+    def set_clipboard_text(self, text: str) -> None:
+        self._xclip_set(text.encode('utf-8'), target='UTF8_STRING')
+
+    def set_clipboard_uris(self, paths) -> None:
+        """按 X11 惯例写入 text/uri-list（`file:///abs/path`，CRLF 分隔）。"""
+        from urllib.parse import quote as _quote
+        lines = []
+        for p in paths:
+            p = os.path.abspath(str(p))
+            lines.append('file://' + _quote(p))
+        self._xclip_set(('\r\n'.join(lines) + '\r\n').encode('utf-8'),
+                        target='text/uri-list')
+
+    def set_clipboard_png(self, data: bytes) -> None:
+        self._xclip_set(data, target='image/png')
+
+    def clipboard_text_or_none(self) -> Optional[str]:
+        """尽力读取文本剪贴板；读不到返回 None（不抛异常）。"""
+        for target in ('UTF8_STRING', 'text/plain;charset=utf-8', 'STRING'):
+            data = self.get_clipboard(target)
+            if data:
+                try:
+                    return data.decode('utf-8')
+                except UnicodeDecodeError:
+                    continue
+        return None
+
+    def restore_clipboard_text(self, text: Optional[str]) -> None:
+        """把文本写回剪贴板；None 表示原本不是文本，只能尽力不破坏。"""
+        if text is None:
+            return
+        try:
+            self.set_clipboard_text(text)
+        except Exception:
+            pass
+
     # -- 截图 ------------------------------------------------------------- #
     def screenshot(self, path: str, region: Optional[tuple[int, int, int, int]] = None) -> str:
         '''截图到 `path`(PNG)。`region` 为 (x, y, w, h),None 表示整屏。'''

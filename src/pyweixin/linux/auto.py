@@ -17,7 +17,8 @@ from __future__ import annotations
 
 from typing import Optional
 
-from . import compat, empirical, monitor, parsing, pixels, sessions
+from . import (actions, compat, empirical, media, mention, monitor, parsing,
+               pixels, sessions)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -51,17 +52,69 @@ class Messages:
         与 Windows 的差异：`at_members` / `at_all` 尚未实现（B 级，S2），
         传了会抛 NotImplementedError 而不是静默忽略。
         '''
-        if at_members or at_all:
-            raise NotImplementedError(
-                '[pyweixin.linux] @群成员 尚未实现（等级 B，阶段 S2）：'
-                'mention 弹层需要逐字输入触发，见 docs/DEVIATIONS.md')
         if not messages:
             raise ValueError('messages 不能为空')
         rt = _rt()
         results = []
-        for text in messages:
+        pending = list(messages)
+        if at_members or at_all:
+            head = pending.pop(0)
+            if at_all:
+                results.append(mention.send_at_all(rt, friend, head))
+            else:
+                results.append(mention.send_at(rt, friend, at_members, head))
+        for text in pending:
             results.append(rt.send_text(friend, text))
         return results[-1] if len(results) == 1 else results
+
+    # ---- 以下是 Linux 侧新增的便捷入口（Windows 没有同名方法） ---------- #
+    @staticmethod
+    def send_file(friend: str, file: str, *, verify: bool = True,
+                  strategy: str = 'auto'):
+        """发单个文件（剪贴板 text/uri-list 优先，失败可改 strategy="dialog"）。"""
+        return media.send(_rt(), friend, [file], strategy=strategy, verify=verify)
+
+    @staticmethod
+    def send_image(friend: str, image: str, *, verify: bool = True,
+                   strategy: str = 'auto'):
+        """发单张图片（PNG 走 image/png，其它格式走 uri-list）。"""
+        return media.send(_rt(), friend, [image], strategy=strategy,
+                          image=True, verify=verify)
+
+    @staticmethod
+    def send_files(friend: str, files: list, *, verify: bool = True,
+                   strategy: str = 'auto'):
+        """一次发多个文件（一个 uri-list 里带多个 path）。"""
+        return media.send(_rt(), friend, list(files), strategy=strategy,
+                          verify=verify)
+
+    @staticmethod
+    def reply_with_quote(friend: str, quote_text: str, reply_messages: list,
+                         at_members: list = None, at_all: bool = False,
+                         search_pages=None, clear=None, send_delay=None,
+                         is_maximize=None, close_weixin=None):
+        """引用回复。`at_members` / `at_all` 暂不支持（会抛 NotImplementedError）。"""
+        if at_members or at_all:
+            raise NotImplementedError(
+                '[pyweixin.linux] 引用 + @ 的组合尚未实现（阶段 S2 后续）')
+        return actions.reply_with_quote(_rt(), friend, quote_text, reply_messages)
+
+    @staticmethod
+    def forward_message(source: str, target: str, quote_text: str, **kwargs):
+        """转发一条文本消息（Linux 扩展入口；Windows 4.x 没有转发 API）。"""
+        return actions.forward_message(_rt(), source, target, quote_text,
+                                       **{k: v for k, v in kwargs.items()
+                                          if k in ('timeout', 'verify')})
+
+    @staticmethod
+    def send_at(friend: str, members: list, message: str = '', **kwargs):
+        """在群里 @ 指定成员（Linux 扩展入口）。"""
+        return mention.send_at(_rt(), friend, members, message, **kwargs)
+
+    @staticmethod
+    def send_at_all(friend: str, message: str = '', **kwargs):
+        """@所有人（Linux 扩展入口；需要群主/管理员）。"""
+        return mention.send_at_all(_rt(), friend, message, **kwargs)
 
 
     @staticmethod
@@ -309,7 +362,47 @@ class Contacts:
 
 @compat.finalize
 class Files:
-    '''文件发送与导出。'''
+    """文件发送与导出。"""
+
+    @staticmethod
+    def send_files_to_friend(friend: str, files: list,
+                             with_messages: bool = False,
+                             messages: list = None, messages_first: bool = False,
+                             send_delay=None, is_maximize=None, close_weixin=None,
+                             *, strategy: str = 'auto', verify: bool = True):
+        """给单个会话发文件；可选先/后附文本。"""
+        rt = _rt()
+        result = media.send(rt, friend, list(files), strategy=strategy,
+                            verify=verify)
+        if with_messages and messages:
+            if messages_first:
+                # 先发文本需要重排：这里退化为"文本在前"的两次调用
+                for text in messages:
+                    rt.send_text(friend, text)
+                return result
+            for text in messages:
+                rt.send_text(friend, text)
+        return result
+
+    @staticmethod
+    def send_files_to_friends(friends: list, files_list: list,
+                              with_messages: bool = False,
+                              messages_list: list = None,
+                              messages_first: bool = False, send_delay=None,
+                              is_maximize=None, close_weixin=None,
+                              *, strategy: str = 'auto', verify: bool = True):
+        """给多个会话各发一批文件。"""
+        if len(friends) != len(files_list):
+            raise ValueError('friends 与 files_list 长度必须一致')
+        rt = _rt()
+        out = []
+        for idx, (friend, files) in enumerate(zip(friends, files_list)):
+            msgs = (messages_list[idx] if messages_list and idx < len(messages_list)
+                    else None)
+            out.append(Files.send_files_to_friend(
+                friend, files, with_messages=with_messages, messages=msgs,
+                messages_first=messages_first, strategy=strategy, verify=verify))
+        return out
 
 
 @compat.finalize
@@ -437,6 +530,32 @@ def _utils_parse_messages(details):
     return parsing.parse_messages(details)
 
 
+def _friend_from(window) -> Optional[str]:
+    """从 Windows 风格的 main_window 参数推导会话名（Linux 侧可能不传）。"""
+    if window is None:
+        return _rt().current_chat()
+    if isinstance(window, str):
+        return window
+    try:
+        return window.window_text()
+    except Exception:
+        return _rt().current_chat()
+
+
+def _utils_At(main_window=None, at_members: list = None):
+    """在群里 @ 指定成员（对应 Windows utils.At）。"""
+    rt = _rt()
+    return mention.send_at(rt, _friend_from(main_window), at_members or [])
+
+
+def _utils_At_all(main_window=None):
+    """@所有人（对应 Windows utils.At_all）。"""
+    rt = _rt()
+    return mention.send_at_all(rt, _friend_from(main_window))
+
+
+utils.At = _utils_At
+utils.At_all = _utils_At_all
 utils.get_new_message_num = _utils_get_new_message_num
 utils.scan_for_new_messages = _utils_scan_for_new_messages
 utils.parse_messages = _utils_parse_messages

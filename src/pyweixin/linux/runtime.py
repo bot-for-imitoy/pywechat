@@ -14,6 +14,7 @@ pyweixin.linux.runtime
 '''
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -153,6 +154,46 @@ class Runtime:
         from .empirical import parse_chat_row
         rows = self._call(self.client.session_rows)
         return [parse_chat_row(r) for r in rows]
+
+    # -- 供编排层（media / mention / actions）使用的最小原语 --------------- #
+    def key(self, spec: str) -> None:
+        self.x11.key(spec)
+
+    def type_text(self, text: str) -> None:
+        self.x11.type_text(text)
+
+    def paste_text(self, text: str) -> None:
+        self.x11.paste_text(text)
+
+    def focus_input(self) -> None:
+        """聚焦聊天输入框。"""
+        el = self._call(self.client.input_box)
+        el.set_focus()
+        time.sleep(0.1)
+
+    def click_element(self, element) -> None:
+        element.click_input()
+
+    def dismiss_error_dialog(self) -> bool:
+        """关掉微信的"发送失败"模态框（有就关，返回 True）。"""
+        try:
+            return bool(self._call(self.client.dismiss_error_dialog))
+        except Exception:
+            return False
+
+    def open_file_dialog(self) -> None:
+        """点工具栏「发送文件」打开 GTK 选择器（备选发送路径用）。"""
+        from . import empirical
+        for el in self.app_elements():
+            if el.role in ('push button', 'button') and el.is_visible() \
+                    and (el.window_text() or '').strip() in empirical.BTN_SEND_FILE:
+                el.click_input()
+                return
+        raise LinuxRuntimeError('not_found', '找不到「发送文件」按钮')
+
+    def app_elements(self) -> list:
+        """整个应用的可见元素（找菜单/弹层/对话框）。"""
+        return self._call(self.client.app_elements)
 
     def message_elements(self) -> list:
         """当前会话消息项元素（带 rect），供方向判定使用。"""

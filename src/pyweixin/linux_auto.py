@@ -480,6 +480,27 @@ class LinuxWeChat:
         except Exception:      # 极端情况下退回纯文本，不影响正文
             return 'text'
 
+    def input_box(self):
+        """聊天输入框元素（公开包装，供媒体/@ 等编排复用）。"""
+        return self._input_box()
+
+    def app_elements(self) -> list:
+        """整个应用里所有可见元素（用于找弹层/菜单/对话框）。
+
+        只读快照，不点击。
+        """
+        from .platform.linux.element import LinuxElement
+        win = self.main_window()
+        snap = win.resolve()._snap
+        return [LinuxElement(n, snap, self.backend.session, self.backend.x11)
+                for n in snap.nodes if n.visible]
+
+    def dismiss_error_dialog(self) -> bool:
+        """关掉"发送失败/我知道了"这类模态框；关掉了返回 True。"""
+        before = len([n for n in self.app_elements() if n.window_text() == '我知道了'])
+        self._dismiss_error_dialog()
+        return before > 0
+
     def message_items(self) -> list:
         """当前会话可见消息项的原始元素（带 rect），用于方向判定/截图。
 

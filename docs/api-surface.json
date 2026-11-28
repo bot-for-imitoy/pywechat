@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "a583a23",
+  "git_head": "919a634",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 23,
-      "planned": 110,
+      "implemented": 28,
+      "planned": 105,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 23,
-    "alignment_rate": 0.1729,
-    "alignment_rate_vs_total": 0.1631
+    "implemented": 28,
+    "alignment_rate": 0.2105,
+    "alignment_rate_vs_total": 0.1986
   },
   "entries": [
     {
@@ -1747,8 +1747,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": "微信是否接受 text/uri-list 未验证；退路是原生文件对话框"
       }
@@ -1772,8 +1772,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": "同上"
       }
@@ -2179,8 +2179,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": ""
       }
@@ -2276,7 +2276,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S0",
-        "note": "已实现：发文本 + 回读校验"
+        "note": "已实现：发文本 + 回读校验；支持 at_members/at_all"
       }
     },
     {
@@ -2659,8 +2659,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": "@ 弹层需逐字输入触发，剪贴板粘贴大概率无效"
       }
@@ -2677,8 +2677,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": "同上"
       }

@@ -141,7 +141,7 @@ OVERRIDES = {
     'Navigator.connect_weixin': ('A', 'S0', '已实现：附着已运行的主窗口'),
     'Navigator.capture_Login_QRCode': ('A', 'S0', '已实现：登录二维码截图'),
     'Navigator.open_dialog_window': ('A', 'S0', '已实现：按名字打开会话（幂等）'),
-    'WeChatAuto.Messages.send_messages_to_friend': ('A', 'S0', '已实现：发文本 + 回读校验'),
+    'WeChatAuto.Messages.send_messages_to_friend': ('A', 'S0', '已实现：发文本 + 回读校验；支持 at_members/at_all'),
     'Tools.is_weixin_running': ('A', 'S0', '已实现：扫描 /proc'),
     'Tools.where_weixin': ('A', 'S0', '已实现：固定路径探测'),
     'Tools.get_weixin_version': ('A', 'S0', '已实现：扫二进制版本号'),
@@ -176,6 +176,12 @@ IMPLEMENTED = frozenset({
     'utils.get_new_message_num',
     'utils.scan_for_new_messages',
     'utils.parse_messages',
+    # ---- S2 ----
+    'WeChatAuto.Files.send_files_to_friend',
+    'WeChatAuto.Files.send_files_to_friends',
+    'WeChatAuto.Messages.reply_with_quote',
+    'utils.At',
+    'utils.At_all',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
