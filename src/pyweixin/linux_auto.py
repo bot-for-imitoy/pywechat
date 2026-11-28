@@ -200,6 +200,15 @@ class LinuxWeChat:
             raise NotFoundError('找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)')
         return spec
 
+    def session_rows(self) -> list[str]:
+        """枚举会话列表项的原始 name（形如 ``备注\\n预览\\n时间``）。
+
+        只读、不点击。解析交给 `pyweixin.linux.empirical.parse_chat_row`，
+        这样"格式怎么解析"与"怎么读 UI"分开，改版时只动前者。
+        """
+        lst = self._session_list()
+        return [(item.window_text() or '') for item in lst.children()]
+
     def open_chat(self, friend: str):
         """按会话列表项的名字打开会话(名字匹配"备注\n最后一条消息\n时间"的首行)。
 
@@ -531,3 +540,19 @@ def read_messages(count: int = 10) -> list[dict]:
 
 def capture_login_qrcode(path: str = 'qr_login.png') -> str:
     return client().capture_login_qrcode(path)
+
+
+# --------------------------------------------------------------------------- #
+# 别名：Linux 门面（``from pyweixin.linux_auto import LinuxAuto``）
+# --------------------------------------------------------------------------- #
+def __getattr__(name):
+    """惰性提供 ``LinuxAuto`` 别名。
+
+    直接写 ``LinuxAuto = WeChatAuto`` 会造成循环导入（``pyweixin.linux.auto``
+    反过来要用本模块的 ``LinuxWeChat``）；PEP 562 的模块级 ``__getattr__``
+    两种导入顺序都能工作。
+    """
+    if name == 'LinuxAuto':
+        from .linux import WeChatAuto
+        return WeChatAuto
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

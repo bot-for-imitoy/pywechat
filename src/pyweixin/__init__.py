@@ -91,7 +91,28 @@ else:
     # 非 Windows 平台上不导入 pywinauto 系模块,保持 `import pyweixin` 可用
     from pyweixin.Config import GlobalConfig
 
+    #: Linux 门面里与 Windows 同名的类（`from pyweixin import Messages` 也能用）
+    _LINUX_FLAT = frozenset({
+        'AutoReply', 'Call', 'Collections', 'Contacts', 'Files',
+        'FriendSettings', 'Messages', 'Moments', 'Monitor', 'Settings',
+    })
+
+    def _linux_module():
+        import importlib
+        return importlib.import_module('pyweixin.linux')
+
     def __getattr__(name):
+        # 懒加载 pyweixin.linux:import 阶段不碰 AT-SPI / DISPLAY
+        if PLATFORM == 'linux':
+            if name == 'linux':
+                return _linux_module()
+            if name in ('WeChatAuto', 'Tools', 'Navigator', 'utils'):
+                return getattr(_linux_module(), name)
+            if name in _LINUX_FLAT:
+                return getattr(_linux_module().WeChatAuto, name)
+            if name == 'linux_auto':
+                import importlib
+                return importlib.import_module('pyweixin.linux_auto')
         if name in WINDOWS_ONLY_NAMES:
             raise _windows_only_error(name)
         if name == 'linux_auto' and PLATFORM != 'linux':
@@ -99,7 +120,12 @@ else:
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
     def __dir__():
-        return sorted(list(globals()) + ['linux_auto'])
+        extra = ['linux_auto']
+        if PLATFORM == 'linux':
+            extra += ['linux', 'WeChatAuto', 'Tools', 'Navigator', 'utils',
+                      'AutoReply', 'Call', 'Collections', 'Contacts', 'Files',
+                      'FriendSettings', 'Messages', 'Moments', 'Monitor', 'Settings']
+        return sorted(set(list(globals()) + extra))
 
 
 __all__ = ['GlobalConfig', 'platform']
@@ -108,7 +134,9 @@ if PLATFORM == 'windows':
                 'FriendSettings', 'Messages', 'Moments', 'Monitor', 'Settings',
                 'Tools', 'Navigator', 'SystemSettings']
 elif PLATFORM == 'linux':
-    __all__ += ['linux_auto']
+    __all__ += ['linux_auto', 'linux', 'WeChatAuto', 'Tools', 'Navigator', 'utils',
+                'AutoReply', 'Call', 'Collections', 'Contacts', 'Files',
+                'FriendSettings', 'Messages', 'Moments', 'Monitor', 'Settings']
 
 #Author:Hello-Mr-Crab
 #Contributor:Viper,Chanpoe,mrhan1993,nmhjklnm,clen1,guanjt3,Yjppj,SamCheng0717
