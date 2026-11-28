@@ -6,7 +6,7 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S3 免许可组结束时）
+## 1. 对齐率基线（S3 零许可组 2 结束时）
 
 | 指标 | S0 | S1 | S2 | S3-1 | **S3-A** |
 |---|---|---|---|---|---|
@@ -15,9 +15,9 @@
 | B 级（有偏差） | 77 | 78 | 78 | 78 | **78** |
 | C 级（不可行） | 8 | 8 | 8 | 8 | **8** |
 | 可达分母（141 − C） | 133 | 133 | 133 | 133 | **133** |
-| 已实现 | 11 | 23 | 28 | 43 | **50** |
-| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **37.59%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 35.46% |
+| 已实现 | 11 | 23 | 28 | 43 | **58** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **43.61%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 41.13% |
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +105,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 50 项
+## 6. 已实现的 58 项
 
 ### S0（11 项）
 
@@ -203,6 +203,30 @@ src/pyweixin/linux/
 > （实测点击后 FOCUSED 落在它的容器 filler 上、名字为空）；确认不了就抛
 > `SearchUnsafe` 放弃输入；**全程不按回车**（回车会选中第一个结果并打开会话）。
 
+### S3 零许可组 2（8 项新增）
+
+| 名字 | 说明 | 真机 |
+|---|---|---|
+| `Files.export_wxfiles` | 本地聊天文件导出（纯文件系统） | ✅ 清单预览 18 个 / 2.7 MB |
+| `Files.export_videos` | 同上，只取 video | ✅ 同机制 |
+| `Tools.find_Popover` | 找可见浮层，**不点** | ✅ 无误报（返回 None） |
+| `Tools.collapse_contacts` | 收起已展开的通讯录分区 | ✅ 收起 1 个 |
+| `Tools.cancel_pin` | 取消窗口置顶（EWMH） | ✅ 返回 True |
+| `Tools.activate_chatList` | 聚焦消息列表 | ✅ |
+| `Tools.select_chatList` | 选中最新一条非系统消息 | ✅ 命中最后一条 |
+| `Tools.get_search_result` | 在已展开的搜索结果里查名字，**不点** | ✅ 无列表时返回 None |
+
+> `Tools.collapse_contact_manage` **仍是 planned**：代码已就绪，但通讯录管理窗口入口未开放
+> （DEVIATIONS 6.15），无法真机验证，不冒充完成。
+
+**导出的三条硬规则**（见 `linux/exporter.py`）：
+
+1. **必须显式传 `target_folder`**，没有默认目录（避免静默批量拷贝）；
+2. **先清单后复制**：清单阶段就校验 `max_files` / `max_bytes`，超限直接报错，**一个文件都不拷**；
+3. **拒绝把目标设在微信数据目录内**（或其上级），防止自我复制/污染。
+
+默认 `dry_run=True`：只返回清单（文件名/数量/字节），不复制。
+
 ### 本地文件库（`linux/files.py`，不计入 141 项）
 
 | 能力 | 说明 |
@@ -240,7 +264,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
 | **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
 | **S2**（已完成 5/32） | 媒体发送、引用、@、转发 | +5 | **21.05%** | 其余（自动回复、save_media、监听封装）留待后续 |
-| **S3**（进行中 22/39） | 零风险工具 + 通讯录枚举 + 历史滚动 + 搜索/遍历 | +22 | **37.59%** | 剩余：资料页/群成员/设置类，均需授权 |
+| **S3**（进行中 30/39） | 零风险工具 + 通讯录枚举 + 历史滚动 + 搜索/遍历 + 本地导出 | +30 | **43.61%** | 剩余：资料页/群成员/设置类，均需授权 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
 
 > "累计对齐率" = 该阶段结束时已可达项 / 133。目标是 **≥85%**，即做到 S3 收尾
@@ -288,15 +312,15 @@ python3 -m unittest discover -s tests    # 全绿
 | `Navigator.open_weixin` | A | implemented | S0 | 已实现：启动/附着主窗口 |
 | `Navigator.search_friend` | A | planned | S1 |  |
 | `Tools.activate_chatHistoryList` | A | planned | S2 |  |
-| `Tools.activate_chatList` | A | planned | S2 |  |
+| `Tools.activate_chatList` | A | implemented | S2 |  |
 | `Tools.activate_momentsList` | A | planned | S2 |  |
-| `Tools.cancel_pin` | A | planned | S2 |  |
-| `Tools.collapse_contact_manage` | A | planned | S2 |  |
-| `Tools.collapse_contacts` | A | planned | S2 |  |
-| `Tools.find_Popover` | A | planned | S2 |  |
+| `Tools.cancel_pin` | A | implemented | S3 | 裸 Xvfb 无窗口管理器时返回 False（不报错） |
+| `Tools.collapse_contact_manage` | A | planned | S3 | 实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证 |
+| `Tools.collapse_contacts` | A | implemented | S2 |  |
+| `Tools.find_Popover` | A | implemented | S2 |  |
 | `Tools.get_current_wxid` | A | implemented | S2 |  |
 | `Tools.get_next_item` | A | implemented | S2 |  |
-| `Tools.get_search_result` | A | planned | S2 |  |
+| `Tools.get_search_result` | A | implemented | S2 |  |
 | `Tools.get_weixin_version` | A | implemented | S0 | 已实现：扫二进制版本号 |
 | `Tools.is_scrollable` | A | implemented | S2 |  |
 | `Tools.is_weixin_running` | A | implemented | S0 | 已实现：扫描 /proc |
@@ -304,7 +328,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `Tools.match_duration` | A | implemented | S2 |  |
 | `Tools.move_window_to_center` | A | implemented | S0 | 已实现：xdotool 摆位 |
 | `Tools.select_chatHistoryList` | A | planned | S2 |  |
-| `Tools.select_chatList` | A | planned | S2 |  |
+| `Tools.select_chatList` | A | implemented | S2 |  |
 | `Tools.where_chatfiles_folder` | A | implemented | S2 |  |
 | `Tools.where_db_folder` | A | implemented | S2 |  |
 | `Tools.where_favoriteTemp_folder` | A | implemented | S2 |  |
@@ -312,8 +336,8 @@ python3 -m unittest discover -s tests    # 全绿
 | `Tools.where_video_folder` | A | implemented | S2 |  |
 | `Tools.where_weixin` | A | implemented | S0 | 已实现：固定路径探测 |
 | `Tools.where_wxid_folder` | A | implemented | S2 |  |
-| `WeChatAuto.Files.export_videos` | A | planned | S4 | 纯文件系统操作，直接读 ~/.xwechat 与 ~/Documents/xwechat_files |
-| `WeChatAuto.Files.export_wxfiles` | A | planned | S4 | 纯文件系统操作 |
+| `WeChatAuto.Files.export_videos` | A | implemented | S4 | 纯文件系统操作，直接读 ~/.xwechat 与 ~/Documents/xwechat_files |
+| `WeChatAuto.Files.export_wxfiles` | A | implemented | S4 | 纯文件系统操作 |
 | `WeChatAuto.Messages.dump_recent_sessions` | A | implemented | S1 |  |
 | `WeChatAuto.Messages.dump_sessions` | A | implemented | S1 |  |
 | `WeChatAuto.Messages.reply_with_quote` | A | implemented | S1 |  |
