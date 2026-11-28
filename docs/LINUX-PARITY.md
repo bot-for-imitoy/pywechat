@@ -6,18 +6,21 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S0 结束时）
+## 1. 对齐率基线（S1 结束时）
 
-| 指标 | 值 |
-|---|---|
-| Windows 公开名总数 | **141** |
-| A 级（可对齐） | 56 |
-| B 级（有偏差） | 77 |
-| C 级（不可行） | **8** |
-| 可达分母（141 − C） | **133** |
-| 已实现 | **11** |
-| **对齐率（已实现 / 可达）** | **8.27%** |
-| 对齐率（已实现 / 全部） | 7.80% |
+| 指标 | S0 | **S1** |
+|---|---|---|
+| Windows 公开名总数 | 141 | **141** |
+| A 级（可对齐） | 56 | 55 |
+| B 级（有偏差） | 77 | 78 |
+| C 级（不可行） | 8 | **8** |
+| 可达分母（141 − C） | 133 | **133** |
+| 已实现 | 11 | **23** |
+| **对齐率（已实现 / 可达）** | 8.27% | **17.29%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% |
+
+> A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
+> 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
 
 > 分母排除 C 级是刻意的：把"不可能"算进分母会让对齐率永远上不去，也不反映真实进度。
 
@@ -102,7 +105,9 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. S0 已实现的 11 项
+## 6. 已实现的 23 项
+
+### S0（11 项）
 
 | 名字 | 说明 |
 |---|---|
@@ -118,6 +123,23 @@ src/pyweixin/linux/
 | `Tools.get_weixin_hwnd` | 返回 X11 window id（B 级：语义等价非等同） |
 | `Tools.move_window_to_center` | `xdotool` 摆位 |
 
+### S1（12 项新增）
+
+| 名字 | 说明 |
+|---|---|
+| `Messages.dump_sessions` | 会话列表全量 dump（名称/时间/预览） |
+| `Messages.dump_recent_sessions` | 按 Today/Yesterday/Week/Month/Year 过滤 |
+| `Messages.send_messages_to_friends` | 批量发送，逐条过安全闸 |
+| `Messages.check_new_messages` | 未读汇总；默认**不打开**会话 |
+| `Navigator.find_friend_in_SessionList` | 只读查找，返回 (bool, ChatRow) |
+| `Tools.is_my_bubble` | 截图看头像判方向（与 Windows 同一套启发式） |
+| `Monitor.listen_on_sessionList` | 会话列表监听（可中断） |
+| `Monitor.listen_on_newMessages` | 同上，带变化明细 |
+| `Monitor.listen_on_chat` | 当前会话内新消息监听（可中断） |
+| `utils.get_new_message_num` | 未读总数，**无未读返回 0** |
+| `utils.scan_for_new_messages` | 扫一遍返回 {会话: 未读数} |
+| `utils.parse_messages` | 正文/发送者/类型三元组 |
+
 C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_friend`、
 `utils.process_audios`、`Navigator.open_channels`、`Navigator.search_channels`、
 `Navigator.open_miniprogram_pane`、`Navigator.search_miniprogram`。
@@ -127,7 +149,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 | 阶段 | 范围 | 可达项 | 累计对齐率 | 备注 |
 |---|---|---|---|---|
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
-| **S1** | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +22 | **25.6%** | 全部 A/B，无 C |
+| **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
 | **S2** | 发送与媒体：文件/图片、@、监听封装、自动回复 | +32 | **49.6%** | 另有 2 项 C（发语音） |
 | **S3** | 历史、联系人、群：滚动导出、通讯录、群成员、好友设置 | +39 | **78.9%** | 工作量最大 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
@@ -156,13 +178,12 @@ python3 -m unittest discover -s tests    # 全绿
 
 ## 附录 A：全量清单（141 条）
 
-> 由 `scripts/gen_api_surface.py` 同源数据生成，改注册表后本文档需重新生成。
+> 由 `scripts/gen_api_surface.py` 同源数据生成，改注册表后需重新生成。
 
 | 名字 | 等级 | 状态 | 阶段 | 备注 |
 |---|---|---|---|---|
 | `Navigator.capture_Login_QRCode` | A | implemented | S0 | 已实现：登录二维码截图 |
 | `Navigator.connect_weixin` | A | implemented | S0 | 已实现：附着已运行的主窗口 |
-| `Navigator.find_friend_in_SessionList` | A | planned | S1 |  |
 | `Navigator.open_add_friend_panel` | A | planned | S1 |  |
 | `Navigator.open_chatfiles` | A | planned | S1 |  |
 | `Navigator.open_chatinfo` | A | planned | S1 |  |
@@ -204,11 +225,11 @@ python3 -m unittest discover -s tests    # 全绿
 | `Tools.where_wxid_folder` | A | planned | S2 |  |
 | `WeChatAuto.Files.export_videos` | A | planned | S4 | 纯文件系统操作，直接读 ~/.xwechat 与 ~/Documents/xwechat_files |
 | `WeChatAuto.Files.export_wxfiles` | A | planned | S4 | 纯文件系统操作 |
-| `WeChatAuto.Messages.dump_recent_sessions` | A | planned | S1 |  |
-| `WeChatAuto.Messages.dump_sessions` | A | planned | S1 |  |
+| `WeChatAuto.Messages.dump_recent_sessions` | A | implemented | S1 |  |
+| `WeChatAuto.Messages.dump_sessions` | A | implemented | S1 |  |
 | `WeChatAuto.Messages.reply_with_quote` | A | planned | S1 |  |
 | `WeChatAuto.Messages.send_messages_to_friend` | A | implemented | S0 | 已实现：发文本 + 回读校验 |
-| `WeChatAuto.Messages.send_messages_to_friends` | A | planned | S1 | 多会话循环发送 |
+| `WeChatAuto.Messages.send_messages_to_friends` | A | implemented | S1 | 多会话循环发送 |
 | `WeChatAuto.Settings.Log_out` | A | planned | S4 |  |
 | `WeChatAuto.Settings.auto_download_size` | A | planned | S4 |  |
 | `WeChatAuto.Settings.change_fontsize` | A | planned | S4 |  |
@@ -216,6 +237,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Settings.change_style` | A | planned | S4 |  |
 | `WeChatAuto.Settings.notification_alert` | A | planned | S4 |  |
 | `utils.get_focused_element` | A | planned | S3 | AT-SPI 有 FOCUSED 状态可用 |
+| `Navigator.find_friend_in_SessionList` | B | implemented | S1 | 第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形） |
 | `Navigator.open_chatSearch_window` | B | planned | S3 | 搜索窗口结构需适配 |
 | `Navigator.open_chat_history` | B | planned | S3 | 聊天记录窗口 + 虚拟列表 |
 | `Navigator.open_friend_moments` | B | planned | S4 | 同上 |
@@ -225,7 +247,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `Tools.about_weixin` | B | planned | S4 | 关于页信息需解析 |
 | `Tools.get_weixin_hwnd` | B | implemented | S0 | 返回 X11 window id 而非 HWND（语义等价） |
 | `Tools.is_group_chat` | B | planned | S1 | 群聊标题栏是否有可读成员数 label 待实测 |
-| `Tools.is_my_bubble` | B | planned | S0 | 截图 + 像素判定（与 Windows 同一套启发式） |
+| `Tools.is_my_bubble` | B | implemented | S0 | 截图 + 像素判定（与 Windows 同一套启发式） |
 | `Tools.is_sns_at_bottom` | B | planned | S4 | 朋友圈列表底部判定 |
 | `Tools.where_userlib_folder` | B | planned | S4 | 路径需从进程参数推导 |
 | `WeChatAuto.AutoReply.auto_reply_messages` | B | planned | S2 | 依赖未读识别，精度低于 Windows |
@@ -266,7 +288,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.FriendSettings.pin_chat` | B | planned | S3 |  |
 | `WeChatAuto.FriendSettings.star_friend` | B | planned | S3 |  |
 | `WeChatAuto.Messages.accept_group_invitation` | B | planned | S3 | 邀请卡片为自绘控件，靠文本定位 |
-| `WeChatAuto.Messages.check_new_messages` | B | planned | S1 | 无 UIA 私有属性，未读只能按 [N条] 文本推断 |
+| `WeChatAuto.Messages.check_new_messages` | B | implemented | S1 | 无 UIA 私有属性，未读只能按 [N条] 文本推断 |
 | `WeChatAuto.Messages.dump_chat_history` | B | planned | S3 | 同上；长历史需反复滚动 |
 | `WeChatAuto.Messages.message_chain` | B | planned | S2 | 接龙面板控件结构需实测 |
 | `WeChatAuto.Messages.pull_messages` | B | planned | S3 | 列表虚拟化，需滚动 + 等待重绘 |
@@ -278,19 +300,19 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Moments.like_posts` | B | planned | S4 | Windows 本身就用像素识别按钮，Linux 可照做 |
 | `WeChatAuto.Moments.post_moments` | B | planned | S4 | 选图走文件对话框；发布面板自绘 |
 | `WeChatAuto.Moments.post_notes` | B | planned | S4 | 同上 |
-| `WeChatAuto.Monitor.listen_on_chat` | B | planned | S2 | 用「列表项 name 序列 diff」替代 runtime_id |
+| `WeChatAuto.Monitor.listen_on_chat` | B | implemented | S2 | 用「列表项 name 序列 diff」替代 runtime_id |
 | `WeChatAuto.Monitor.listen_on_newMemberJoin` | B | planned | S3 | 无 class_name，退化为文本前缀匹配 |
-| `WeChatAuto.Monitor.listen_on_newMessages` | B | planned | S2 |  |
-| `WeChatAuto.Monitor.listen_on_sessionList` | B | planned | S2 |  |
+| `WeChatAuto.Monitor.listen_on_newMessages` | B | implemented | S2 |  |
+| `WeChatAuto.Monitor.listen_on_sessionList` | B | implemented | S2 |  |
 | `utils.At` | B | planned | S2 | @ 弹层需逐字输入触发，剪贴板粘贴大概率无效 |
 | `utils.At_all` | B | planned | S2 | 同上 |
 | `utils.ColorMatch.click_gray_ellipsis_button` | B | planned | S4 | 同上 |
 | `utils.ColorMatch.click_green_send_button` | B | planned | S4 | ffmpeg 截图 + RGB 判定 |
 | `utils.NativeChooseFolder` | B | planned | S2 | 换成 GTK portal 文件对话框 |
-| `utils.get_new_message_num` | B | planned | S1 | 无 FullDescription(30159)，只能逐项累加 |
+| `utils.get_new_message_num` | B | implemented | S1 | 无 FullDescription(30159)，只能逐项累加 |
 | `utils.parse_chat_history` | B | planned | S3 | 同上 |
-| `utils.parse_messages` | B | planned | S1 | 无 class_name，按文本前缀推断类型 |
-| `utils.scan_for_new_messages` | B | planned | S1 | 无 automation_id，靠名称正则 |
+| `utils.parse_messages` | B | implemented | S1 | 无 class_name，按文本前缀推断类型 |
+| `utils.scan_for_new_messages` | B | implemented | S1 | 无 automation_id，靠名称正则 |
 | `utils.traverse_chatHistoryList` | B | planned | S3 | 同上 |
 | `utils.traverse_chatList` | B | planned | S3 | 无焦点元素接口，改列表枚举 + 滚动 |
 | `Navigator.open_channels` | C | infeasible | S4 | 视频号是重 Web 容器（WeChatAppEx），无头下渲染与 a11y 树不可靠 |

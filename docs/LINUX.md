@@ -322,7 +322,7 @@ AT-SPI 的 `Component.GetExtents` 以 96 DPI 为基准，而 Xvfb 不给 `-dpi` 
 
 ```
 [OK] 登录态检测: {"is_logged_in": true}
-[OK] 白名单拦截: {"rejected": "25王超越", "error": "RecipientNotAllowed"}  # 当时显式传了白名单
+[OK] 白名单拦截: {"rejected": "<非白名单会话>", "error": "RecipientNotAllowed"}  # 当时显式传了白名单
 [OK] 打开会话: {"friend": "文件传输助手"}
 [OK] 发送并回读: {"sent": "[pyweixin][linux] 闭环测试 2026-11-26 20:27:59",
                  "read_back": "[pyweixin][linux] 闭环测试 2026-11-26 20:27:59", "type": "文本"}
