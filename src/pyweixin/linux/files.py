@@ -1,0 +1,193 @@
+'''
+pyweixin.linux.files
+====================
+**本地文件库直读**（不碰 UI）。对应 Windows 的
+`Files.export_wxfiles` / `export_videos` / `Tools.where_*_folder` ——
+这些在 Windows 上也是直接读磁盘，所以 Linux 侧反而最容易对齐（A 级）。
+
+目录结构（微信 4.x Linux 实测）::
+
+    ~/Documents/xwechat_files/
+        wxid_xxxxxxxx_abcd/           <- 账号
+            msg/
+                file/<conversation>/   <- 聊天文件
+                attach/<conversation>/ <- 图片/语音等附件
+                video/<conversation>/  <- 视频
+            db_storage/                <- 数据库（本模块**只读不解析**）
+
+约束：
+* 只读，不写、不删、不改 mtime；
+* 不跟随指向根目录之外的符号链接；
+* 不解析 db_storage 里的 SQLite（那属于协议层，S4 之后的事）。
+'''
+from __future__ import annotations
+
+import os
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Iterable, Iterator, Optional
+
+#: 扩展名 -> 类别
+KIND_BY_EXT = {
+    '.jpg': 'image', '.jpeg': 'image', '.png': 'image', '.gif': 'image',
+    '.webp': 'image', '.bmp': 'image', '.heic': 'image',
+    '.mp4': 'video', '.mov': 'video', '.mkv': 'video', '.avi': 'video',
+    '.amr': 'voice', '.silk': 'voice', '.mp3': 'voice', '.wav': 'voice',
+    '.m4a': 'voice', '.ogg': 'voice',
+    '.pdf': 'doc', '.doc': 'doc', '.docx': 'doc', '.xls': 'doc',
+    '.xlsx': 'doc', '.ppt': 'doc', '.pptx': 'doc', '.txt': 'doc',
+    '.md': 'doc', '.csv': 'doc', '.zip': 'archive', '.rar': 'archive',
+    '.7z': 'archive', '.tar': 'archive', '.gz': 'archive',
+}
+
+#: 微信根目录候选（按顺序探测，取第一个存在的）
+DEFAULT_ROOTS = (
+    '~/Documents/xwechat_files',
+    '~/文档/xwechat_files',
+    '~/xwechat_files',
+)
+
+#: 附件子目录名
+ATTACH_DIRS = ('file', 'attach', 'video')
+
+
+@dataclass(frozen=True)
+class FileEntry:
+    '''一个本地文件。'''
+
+    path: str
+    name: str
+    ext: str
+    kind: str
+    size: int
+    mtime: float
+    account: str = ''
+    conversation: str = ''
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def kind_of(path: str) -> str:
+    return KIND_BY_EXT.get(Path(path).suffix.lower(), 'other')
+
+
+class FileLibrary:
+    '''只读索引 `~/Documents/xwechat_files`。'''
+
+    def __init__(self, root: Optional[str] = None, max_files: int = 200_000):
+        self.root = Path(root).expanduser() if root else self._discover_root()
+        self.max_files = int(max_files)
+
+    # -- 探测 ------------------------------------------------------------- #
+    @staticmethod
+    def _discover_root() -> Optional[Path]:
+        env = os.environ.get('PYWEIXIN_FILES_ROOT')
+        if env and os.path.isdir(os.path.expanduser(env)):
+            return Path(env).expanduser()
+        for cand in DEFAULT_ROOTS:
+            p = Path(cand).expanduser()
+            if p.is_dir():
+                return p
+        return None
+
+    @property
+    def available(self) -> bool:
+        return self.root is not None and self.root.is_dir()
+
+    # -- 枚举 ------------------------------------------------------------- #
+    def accounts(self) -> list[str]:
+        '''账号目录名（形如 `wxid_xxx_abcd`）。'''
+        if not self.available:
+            return []
+        return sorted(p.name for p in self.root.iterdir()
+                      if p.is_dir() and p.name.startswith('wxid_'))
+
+    def conversations(self, account: Optional[str] = None) -> list[str]:
+        '''会话目录名（父目录是 file/attach/video）。'''
+        if not self.available:
+            return []
+        out: set[str] = set()
+        for acc in ([account] if account else self.accounts()):
+            for sub in ATTACH_DIRS:
+                base = self.root / acc / 'msg' / sub
+                if not base.is_dir():
+                    continue
+                for child in base.iterdir():
+                    if child.is_dir():
+                        out.add(child.name)
+        return sorted(out)
+
+    def _iter_candidates(self, account: Optional[str],
+                         conversation: Optional[str]) -> Iterator[Path]:
+        for acc in ([account] if account else self.accounts()):
+            for sub in ATTACH_DIRS:
+                base = self.root / acc / 'msg' / sub
+                if not base.is_dir():
+                    continue
+                if conversation:
+                    yield from self._walk(base / conversation)
+                else:
+                    yield from self._walk(base)
+
+    def _walk(self, base: Path) -> Iterator[Path]:
+        if not base.is_dir():
+            return
+        real_root = (self.root or base).resolve()
+        count = 0
+        for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
+            p = Path(dirpath)
+            # 防符号链接逃逸
+            try:
+                p.resolve().relative_to(real_root)
+            except ValueError:
+                dirnames[:] = []
+                continue
+            for fn in filenames:
+                if count >= self.max_files:
+                    return
+                count += 1
+                yield p / fn
+
+    def iter_files(self, conversation: Optional[str] = None,
+                   account: Optional[str] = None,
+                   kind: Optional[str] = None,
+                   limit: Optional[int] = None) -> Iterator[FileEntry]:
+        '''按 mtime 倒序产出文件条目。'''
+        entries: list[FileEntry] = []
+        for path in self._iter_candidates(account, conversation):
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            k = kind_of(path.name)
+            if kind and k != kind:
+                continue
+            entries.append(FileEntry(
+                path=str(path), name=path.name, ext=path.suffix.lower(), kind=k,
+                size=st.st_size, mtime=st.st_mtime,
+                account=path.relative_to(self.root).parts[0] if self.root else '',
+                conversation=path.parent.name,
+            ))
+        entries.sort(key=lambda e: e.mtime, reverse=True)
+        if limit is not None:
+            entries = entries[:int(limit)]
+        yield from entries
+
+    def stats(self) -> dict:
+        '''统计各类型文件数量与总大小（只读扫描）。'''
+        counts: dict[str, int] = {}
+        sizes: dict[str, int] = {}
+        total = 0
+        for e in self.iter_files():
+            counts[e.kind] = counts.get(e.kind, 0) + 1
+            sizes[e.kind] = sizes.get(e.kind, 0) + e.size
+            total += e.size
+        return {'root': str(self.root) if self.root else None,
+                'accounts': self.accounts(), 'counts': counts,
+                'sizes': sizes, 'total_bytes': total, 'total_files': sum(counts.values())}
+
+
+def default_library() -> FileLibrary:
+    '''按默认根目录创建索引器（不做扫描，扫描发生在调用时）。'''
+    return FileLibrary()

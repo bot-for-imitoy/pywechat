@@ -1,0 +1,165 @@
+'''
+pyweixin.linux.empirical
+========================
+**经验常量集中地**。凡是"从真机观察出来的、不是从文档推出来的"东西都放这里，
+并注明观测环境与样本量，方便以后微信改版时一处更新。
+
+当前观测环境：wechat-bin 4.1.13.29 / Xvfb :99 1600x1000 `-dpi 96` / 简体中文，
+样本：会话列表 27 行、消息列表 13 行（2026-11-28）。
+
+不要把这些常量散落到各个实现里 —— 改版时只改这一个文件。
+'''
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from .models import ChatRow
+
+# --------------------------------------------------------------------------- #
+# 会话列表
+# --------------------------------------------------------------------------- #
+#: 未读标记。**注意**：Windows 侧正则找的是 ``N条新消息``（来自 UIA 的
+#: automation_id 文本），Linux 侧实测是 ``[N条]``，出现在第二行预览区。
+#: 样本：27 行里 ``[N条]`` 命中 3 行，``N条新消息`` 命中 0 行。
+UNREAD_BRACKET = re.compile(r'\[(\d+)条\]')
+UNREAD_TEXT = re.compile(r'(\d+)条新消息')
+
+#: 免打扰标记（独立一行）。样本：27 行里命中 4 行。
+MUTE_MARKERS = ('消息免打扰',)
+
+#: 置顶标记。样本：命中 0 行（该账号无置顶会话），存在性待补测。
+PIN_MARKERS = ('已置顶',)
+
+#: 纯时间分割行（消息列表里混入，不是消息）
+TIME_ONLY = re.compile(
+    r'^(\d{1,2}:\d{2}'
+    r'|昨天\s*\d{1,2}:\d{2}'
+    r'|前天\s*\d{1,2}:\d{2}'
+    r'|星期[一二三四五六日]\s*\d{1,2}:\d{2}'
+    r'|\d{4}年\d{1,2}月\d{1,2}日(\s*\d{1,2}:\d{2})?'
+    r'|\d{1,2}月\d{1,2}日(\s*\d{1,2}:\d{2})?)$')
+
+#: 消息类型前缀 -> 语义。AT-SPI 没有 class_name，只能按文本推断。
+#: 顺序有意义：长前缀优先匹配（'[聊天记录]' 比 '[聊天' 更具体）。
+TYPE_PREFIXES: tuple[tuple[str, str], ...] = (
+    ('[图片]', 'image'),
+    ('[视频]', 'video'),
+    ('[文件]', 'file'),
+    ('[链接]', 'link'),
+    ('[小程序]', 'miniprogram'),
+    ('[动画表情]', 'emoji'),
+    ('[表情]', 'emoji'),
+    ('[语音]', 'voice'),
+    ('[视频号]', 'channels'),
+    ('[聊天记录]', 'chat_history'),
+    ('[微信红包]', 'redpacket'),
+    ('[微信转账]', 'transfer'),
+    ('[位置]', 'location'),
+    ('[名片]', 'card'),
+)
+
+
+def parse_chat_row(raw_name: str) -> ChatRow:
+    '''把会话列表项的 ``name`` 解析成 `ChatRow`。
+
+    输入形如::
+
+        文件传输助手\\n\\n\\n
+        公众号\\n[5条] 迷你世界粉丝阵地: ...\\n20:00\\n
+        VIP550群【...】\\n\\n\\n消息免打扰\\n
+    '''
+    raw = raw_name or ''
+    lines = [ln.strip() for ln in raw.split('\n')]
+    while lines and lines[-1] == '':
+        lines.pop()
+    name = lines[0] if lines else ''
+    preview = lines[1] if len(lines) > 1 else ''
+    ts = lines[2] if len(lines) > 2 else ''
+    muted = any(m in raw for m in MUTE_MARKERS)
+    pinned = any(m in raw for m in PIN_MARKERS)
+
+    unread = 0
+    for pattern, source in ((UNREAD_BRACKET, preview), (UNREAD_TEXT, preview)):
+        m = pattern.search(source)
+        if m:
+            unread = int(m.group(1))
+            break
+    if unread == 0:
+        m = UNREAD_BRACKET.search(raw) or UNREAD_TEXT.search(raw)
+        if m:
+            unread = int(m.group(1))
+    return ChatRow(name=name, preview=preview, ts=ts, unread=unread,
+                   muted=muted, pinned=pinned)
+
+
+def classify_text(content: str) -> str:
+    '''按文本前缀推断消息类型。返回 'text' 表示普通文本。'''
+    text = (content or '').lstrip()
+    for prefix, kind in TYPE_PREFIXES:
+        if text.startswith(prefix):
+            return kind
+    return 'text'
+
+
+# --------------------------------------------------------------------------- #
+# 消息方向（对应 Windows 的 Tools.is_my_bubble）
+# --------------------------------------------------------------------------- #
+#: 左侧头像检测区宽度（像素）。Windows 默认 65，微信头像一般在最左 50-80px。
+BUBBLE_LEFT_WIDTH = 65
+#: 判定阈值：左侧区域"非背景"像素数超过它 → 认为有头像 → 对方发的。
+BUBBLE_THRESHOLD = 120
+#: 背景色（深色/浅色主题各一套），与 Windows 取色一致。
+BG_DARK = (0x1E, 0x1E, 0x1F)
+BG_LIGHT = (0xFA, 0xFA, 0xFA)
+#: 自己气泡的绿色特征（用于超长消息 top<0 时的兜底判定）。
+GREEN_MIN_G = 140
+GREEN_DELTA = 30
+
+
+def is_self_bubble_from_pixels(pixels, width: int, height: int,
+                               left_width: int = BUBBLE_LEFT_WIDTH,
+                               threshold: int = BUBBLE_THRESHOLD) -> Optional[bool]:
+    '''纯逻辑版的 ``is_my_bubble``：给一批 RGB 像素判断是否自己发的。
+
+    :param pixels: 可迭代的 ``(r, g, b)``，按行优先，长度 = width*height
+    :return: True=自己 / False=对方 / None=证据不足
+
+    与 Windows 的实现保持同一套启发式；真正的取像素由调用方完成
+    （ffmpeg 截图或 Pillow），这样本函数可以离线单测。
+    '''
+    if width <= 0 or height <= 0:
+        return None
+    limit = min(left_width, width)
+    non_bg = 0
+    for y in range(height):
+        row = y * width
+        for x in range(limit):
+            idx = row + x
+            try:
+                r, g, b = pixels[idx]
+            except (IndexError, TypeError, ValueError):
+                return None
+            d1 = ((r - BG_DARK[0]) ** 2 + (g - BG_DARK[1]) ** 2 + (b - BG_DARK[2]) ** 2) ** 0.5
+            d2 = ((r - BG_LIGHT[0]) ** 2 + (g - BG_LIGHT[1]) ** 2 + (b - BG_LIGHT[2]) ** 2) ** 0.5
+            if d1 > threshold and d2 > threshold:
+                non_bg += 1
+                if non_bg >= threshold * 2:
+                    break
+        if non_bg >= threshold * 2:
+            break
+    has_avatar_on_left = non_bg >= threshold
+    return not has_avatar_on_left
+
+
+# --------------------------------------------------------------------------- #
+# 界面标识（判断群聊 / 会话窗口形态）
+# --------------------------------------------------------------------------- #
+#: 主窗口标题（多语言）。用于把"会话窗口"和主窗口区分开。
+MAIN_WINDOW_TITLES = ('微信', 'Weixin', 'WeChat')
+
+#: 消息列表的 AT-SPI 名称（多语言）。
+MESSAGE_LIST_TITLES = ('消息', 'Messages', '訊息')
+
+#: 会话列表的 AT-SPI 名称（多语言）。
+SESSION_LIST_TITLES = ('会话', 'Chats', '對話')
