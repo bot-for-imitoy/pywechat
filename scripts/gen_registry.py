@@ -122,6 +122,7 @@ OVERRIDES = {
     'Tools.is_my_bubble': ('B', 'S0', '截图 + 像素判定（与 Windows 同一套启发式）'),
     'Tools.is_group_chat': ('B', 'S1', '群聊标题栏是否有可读成员数 label 待实测'),
     'Navigator.find_friend_in_SessionList': ('B', 'S1', '第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形）'),
+    'Navigator.search_friend': ('B', 'S1', '只搜索不打开会话（Windows 会切换到该聊天）'),
     'Tools.is_sns_at_bottom': ('B', 'S4', '朋友圈列表底部判定'),
     'Tools.collapse_contact_manage': ('A', 'S3', '实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证'),
     'Tools.cancel_pin': ('A', 'S3', '裸 Xvfb 无窗口管理器时返回 False（不报错）'),
@@ -220,6 +221,9 @@ IMPLEMENTED = frozenset({
     'Tools.activate_chatList',
     'Tools.select_chatList',
     'Tools.get_search_result',
+    # ---- S3 打开窗口（只读，已授权） ----
+    'Navigator.open_collections',
+    'Navigator.search_friend',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）

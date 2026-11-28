@@ -36,9 +36,14 @@ class El:
 
 
 class FakeList:
+    role = 'list'
+
     def __init__(self, rows, name='通讯录'):
         self._rows = list(rows)
         self._name = name
+
+    def is_visible(self):
+        return True
 
     def children(self):
         return list(self._rows)
@@ -58,6 +63,7 @@ class FakeRT:
         self._app = list(app_elements or [])
         self.clicks = []
         self._msg_list = FakeList([], name='消息')
+        self.keys = []
         self.client = self
 
     def app_elements(self):
@@ -66,6 +72,9 @@ class FakeRT:
     def click_element(self, el):
         self.clicks.append(el)
         el.click_input()
+
+    def key(self, spec):
+        self.keys.append(spec)
 
     def message_list(self):
         return getattr(self, '_msg_list', FakeList([], name='消息'))
@@ -273,3 +282,53 @@ class TestRegistryS3C(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class TestPanels(unittest.TestCase):
+    def _install(self, rt):
+        from pyweixin.linux.runtime import set_default_runtime
+        set_default_runtime(rt)
+        self.addCleanup(lambda: set_default_runtime(None))
+
+    def _collections_rt(self):
+        btn = El('push button', '收藏')
+        rows = [El('list item', '笔记一'), El('list item', '链接二')]
+        lst = FakeList(rows, name='收藏')
+        rt = FakeRT([btn, lst, El('push button', '微信')])
+        rt._rows = rows
+        return rt, btn, lst
+
+    def test_open_collections_reads_items(self):
+        from pyweixin.linux import panels
+        rt, btn, lst = self._collections_rt()
+        self._install(rt)
+        out = panels.open_collections(rt, settle=0)
+        self.assertTrue(out['opened'])
+        self.assertEqual(out['items'], ['笔记一', '链接二'])
+        self.assertEqual(btn.clicks, 1)
+
+    def test_open_collections_missing_entry(self):
+        from pyweixin.linux import panels
+        rt = FakeRT([El('push button', '微信')])
+        self._install(rt)
+        with self.assertRaises(panels.PanelUnavailable):
+            panels.open_collections(rt, settle=0)
+
+    def test_restore_presses_escape_and_home(self):
+        from pyweixin.linux import panels
+        rt, _, _ = self._collections_rt()
+        self._install(rt)
+        panels.restore(rt, settle=0)
+        self.assertIn('Escape', rt.keys if hasattr(rt, 'keys') else [])
+        # restore 会点侧边栏「微信」
+        self.assertTrue(any(e.window_text() == '微信' for e in rt.clicks))
+
+    def test_search_friend_only_searches(self):
+        from pyweixin.linux import panels
+        rt = FakeRT()
+        self._install(rt)
+        from unittest import mock
+        with mock.patch('pyweixin.linux.search.search',
+                        lambda rt, kw, number=10, settle=1.0: [{'name': '结果A'}]):
+            out = panels.search_friend(rt, '好友')
+        self.assertEqual(out, ['结果A'])

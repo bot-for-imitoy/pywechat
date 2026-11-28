@@ -19,7 +19,7 @@ import time
 from typing import Optional
 
 from . import (actions, compat, contacts, empirical, history, media, mention,
-               monitor, parsing, pixels, search, sessions)
+               monitor, panels, parsing, pixels, search, sessions)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -581,6 +581,16 @@ class Navigator:
         rt = _rt()
         row = sessions.find_session_row(rt.session_rows(), friend)
         return (row is not None, row)
+
+    @staticmethod
+    def open_collections(is_maximize: Optional[bool] = None):
+        """打开收藏面板并读取条目（**只读，不点任何条目**）。"""
+        return panels.open_collections(_rt())
+
+    @staticmethod
+    def search_friend(friend: str, is_maximize: Optional[bool] = None):
+        """搜索好友：**只输入关键字并返回结果，不选中、不回车、不打开会话**。"""
+        return panels.search_friend(_rt(), friend)
 
     @staticmethod
     def open_contacts(is_maximize: Optional[bool] = None):

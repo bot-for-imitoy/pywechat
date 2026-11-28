@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "b2c8d4c",
+  "git_head": "24a1454",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -19,20 +19,20 @@
   "summary": {
     "total": 141,
     "grades": {
-      "A": 55,
-      "B": 78,
+      "A": 54,
+      "B": 79,
       "C": 8
     },
     "statuses": {
-      "implemented": 58,
-      "planned": 75,
+      "implemented": 60,
+      "planned": 73,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 58,
-    "alignment_rate": 0.4361,
-    "alignment_rate_vs_total": 0.4113
+    "implemented": 60,
+    "alignment_rate": 0.4511,
+    "alignment_rate_vs_total": 0.4255
   },
   "entries": [
     {
@@ -222,8 +222,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": ""
       }
@@ -516,12 +516,12 @@
       ],
       "doc": "该方法用来直接在微信顶部搜索并切换至好友的对话框",
       "linux": {
-        "grade": "A",
-        "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "只搜索不打开会话（Windows 会切换到该聊天）"
       }
     },
     {
