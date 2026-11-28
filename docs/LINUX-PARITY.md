@@ -6,18 +6,18 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S1 结束时）
+## 1. 对齐率基线（S2 结束时）
 
-| 指标 | S0 | **S1** |
-|---|---|---|
-| Windows 公开名总数 | 141 | **141** |
-| A 级（可对齐） | 56 | 55 |
-| B 级（有偏差） | 77 | 78 |
-| C 级（不可行） | 8 | **8** |
-| 可达分母（141 − C） | 133 | **133** |
-| 已实现 | 11 | **23** |
-| **对齐率（已实现 / 可达）** | 8.27% | **17.29%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% |
+| 指标 | S0 | S1 | **S2** |
+|---|---|---|---|
+| Windows 公开名总数 | 141 | 141 | **141** |
+| A 级（可对齐） | 56 | 55 | 55 |
+| B 级（有偏差） | 77 | 78 | **78** |
+| C 级（不可行） | 8 | 8 | **8** |
+| 可达分母（141 − C） | 133 | 133 | **133** |
+| 已实现 | 11 | 23 | **28** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | **21.05%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% |
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +105,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 23 项
+## 6. 已实现的 28 项
 
 ### S0（11 项）
 
@@ -140,6 +140,29 @@ src/pyweixin/linux/
 | `utils.scan_for_new_messages` | 扫一遍返回 {会话: 未读数} |
 | `utils.parse_messages` | 正文/发送者/类型三元组 |
 
+### S2（5 项新增）
+
+| 名字 | 说明 | 真机状态 |
+|---|---|---|
+| `Files.send_files_to_friend` | 单会话发文件（剪贴板 uri-list / 对话框两条路） | 待许可 |
+| `Files.send_files_to_friends` | 多会话发文件 | 待许可 |
+| `Messages.reply_with_quote` | 右键 → 引用 → 回复 | 待许可 |
+| `utils.At` | 群里 @ 成员（逐字触发弹层） | 待测试群 |
+| `utils.At_all` | @所有人 | 待测试群 |
+
+### Linux 扩展接口（不在 141 项里）
+
+这些是 Linux 侧为了好用额外提供的，Windows 没有同名方法：
+
+| 名字 | 说明 |
+|---|---|
+| `Messages.send_file(friend, file)` | 发单个文件 |
+| `Messages.send_image(friend, image)` | 发单张图片 |
+| `Messages.send_files(friend, files)` | 一次发多个文件 |
+| `Messages.send_at(friend, members, message)` | @ 成员的便捷入口 |
+| `Messages.send_at_all(friend, message)` | @所有人 |
+| `Messages.forward_message(source, target, quote_text)` | 转发文本（Windows 4.x 无转发 API） |
+
 C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_friend`、
 `utils.process_audios`、`Navigator.open_channels`、`Navigator.search_channels`、
 `Navigator.open_miniprogram_pane`、`Navigator.search_miniprogram`。
@@ -150,7 +173,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 |---|---|---|---|---|
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
 | **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
-| **S2** | 发送与媒体：文件/图片、@、监听封装、自动回复 | +32 | **49.6%** | 另有 2 项 C（发语音） |
+| **S2**（已完成 5/32） | 媒体发送、引用、@、转发 | +5 | **21.05%** | 其余（自动回复、save_media、监听封装）留待后续 |
 | **S3** | 历史、联系人、群：滚动导出、通讯录、群成员、好友设置 | +39 | **78.9%** | 工作量最大 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
 
@@ -227,8 +250,8 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Files.export_wxfiles` | A | planned | S4 | 纯文件系统操作 |
 | `WeChatAuto.Messages.dump_recent_sessions` | A | implemented | S1 |  |
 | `WeChatAuto.Messages.dump_sessions` | A | implemented | S1 |  |
-| `WeChatAuto.Messages.reply_with_quote` | A | planned | S1 |  |
-| `WeChatAuto.Messages.send_messages_to_friend` | A | implemented | S0 | 已实现：发文本 + 回读校验 |
+| `WeChatAuto.Messages.reply_with_quote` | A | implemented | S1 |  |
+| `WeChatAuto.Messages.send_messages_to_friend` | A | implemented | S0 | 已实现：发文本 + 回读校验；支持 at_members/at_all |
 | `WeChatAuto.Messages.send_messages_to_friends` | A | implemented | S1 | 多会话循环发送 |
 | `WeChatAuto.Settings.Log_out` | A | planned | S4 |  |
 | `WeChatAuto.Settings.auto_download_size` | A | planned | S4 |  |
@@ -275,8 +298,8 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Contacts.get_wecom_friends_info` | B | planned | S3 |  |
 | `WeChatAuto.Files.export_recent_files` | B | planned | S3 | 同上 |
 | `WeChatAuto.Files.save_chatfiles` | B | planned | S3 | 聊天文件窗口遍历 + 另存 |
-| `WeChatAuto.Files.send_files_to_friend` | B | planned | S2 | 微信是否接受 text/uri-list 未验证；退路是原生文件对话框 |
-| `WeChatAuto.Files.send_files_to_friends` | B | planned | S2 | 同上 |
+| `WeChatAuto.Files.send_files_to_friend` | B | implemented | S2 | 微信是否接受 text/uri-list 未验证；退路是原生文件对话框 |
+| `WeChatAuto.Files.send_files_to_friends` | B | implemented | S2 | 同上 |
 | `WeChatAuto.FriendSettings.add_new_friend` | B | planned | S3 | 可行但有封号风险 |
 | `WeChatAuto.FriendSettings.block_friend` | B | planned | S3 | 同上 |
 | `WeChatAuto.FriendSettings.change_privacy` | B | planned | S3 | 权限面板需逐项适配 |
@@ -304,8 +327,8 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Monitor.listen_on_newMemberJoin` | B | planned | S3 | 无 class_name，退化为文本前缀匹配 |
 | `WeChatAuto.Monitor.listen_on_newMessages` | B | implemented | S2 |  |
 | `WeChatAuto.Monitor.listen_on_sessionList` | B | implemented | S2 |  |
-| `utils.At` | B | planned | S2 | @ 弹层需逐字输入触发，剪贴板粘贴大概率无效 |
-| `utils.At_all` | B | planned | S2 | 同上 |
+| `utils.At` | B | implemented | S2 | @ 弹层需逐字输入触发，剪贴板粘贴大概率无效 |
+| `utils.At_all` | B | implemented | S2 | 同上 |
 | `utils.ColorMatch.click_gray_ellipsis_button` | B | planned | S4 | 同上 |
 | `utils.ColorMatch.click_green_send_button` | B | planned | S4 | ffmpeg 截图 + RGB 判定 |
 | `utils.NativeChooseFolder` | B | planned | S2 | 换成 GTK portal 文件对话框 |

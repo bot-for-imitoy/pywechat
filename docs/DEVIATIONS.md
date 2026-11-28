@@ -160,6 +160,43 @@ B 级共 **77 项**，根因只有 6 类：
 * **影响**：按 Windows 写法解包第二项并当窗口用的代码需要调整。
 * **可接受性**：中（因此从 A 级下调为 B 级）。
 
+## 6.6 媒体发送：剪贴板路径未经真机验证
+
+* **Windows**：`CF_HDROP`（文件）/ `CF_DIB`（图片）写剪贴板 → `Ctrl+V` → `alt+s`。
+* **Linux**：文件写 `text/uri-list`、PNG 写 `image/png` → `Ctrl+V` → `Enter`。
+* **偏差**：**微信 Linux 是否接受 `text/uri-list` 尚未真机验证**。
+  不接受时的现象是"粘贴后聊天框里什么都没有"，代码会在回读阶段抛
+  `MediaSendError` 并提示改用 `strategy="dialog"`。
+* **备选**：`strategy="dialog"` 走工具栏「发送文件」按钮 + GTK portal 对话框，
+  这条路径同样未真机验证，且依赖 portal 的 a11y 树。
+* **剪贴板副作用**：借剪贴板前后会保存/恢复；**只有原本是文本才能完整恢复**，
+  原本是图片/文件时只能记录 TARGETS，无法复原（`ClipboardSnapshot.restorable=False`）。
+* **可接受性**：中（等真机许可后确认）。
+
+## 6.7 右键菜单与弹层依赖文案
+
+* 引用/转发/@ 都要在弹层里按**文案**找条目：
+  `empirical.MENU_QUOTE` / `MENU_FORWARD` / `MENU_SEND` / `MENTION_ALL`。
+* **偏差**：微信改文案（尤其小版本）会让匹配失败；失败时抛
+  `ActionError(kind="menu_missing")` / `MentionNotFound`，不会误点。
+* **缓解**：文案集中在 `empirical.py`；匹配采用"精确 → 前缀"两级。
+* **可接受性**：中高。
+
+## 6.8 @ 弹层依赖逐字输入
+
+* 微信的 mention 弹层由**按键**触发，剪贴板粘贴不弹。
+* 因此 `send_at` 用 `xdotool type` 逐字输入成员名前缀；输入法不会介入（XTest 层）。
+* **偏差**：名字里有空格/emoji 时只能匹配第一个空格前的部分
+  （与 Windows `utils.At` 的限制相同）。
+* **失败保护**：弹层里找不到成员时，按 `BackSpace` 撤回已输入内容再抛
+  `MentionNotFound`，**不会把半截 `@xxx` 发出去**。
+
+## 6.9 转发只支持文本
+
+* `forward_message` 是基于右键菜单 + 选择器的 Linux 扩展（Windows 4.x 本来没有转发 API）。
+* **偏差**：只转发文本消息；图片/文件转发未实现。
+* **可接受性**：中（按需再扩展）。
+
 ## 7. 其它
 
 | 项 | 偏差 |
