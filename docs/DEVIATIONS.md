@@ -1,0 +1,163 @@
+# B 级偏差登记（Linux vs Windows）
+
+> B 级的含义：**能实现，但做不到和 Windows 一模一样**。
+> 每一条都必须写清楚"差在哪、影响多大、怎么缓解"，避免以后把偏差当成 bug 反复排查。
+>
+> 对应分级见 [`LINUX-PARITY.md`](LINUX-PARITY.md)；机器可读版本见 [`api-surface.json`](api-surface.json)。
+
+## 0. 汇总
+
+B 级共 **77 项**，根因只有 6 类：
+
+| 根因 | 涉及接口数（约） | 本质 |
+|---|---|---|
+| 1. 没有 `class_name` / UIA 私有属性 | 22 | AT-SPI 不暴露控件内部类名 |
+| 2. 列表虚拟化 | 12 | 只渲染可见项，历史要滚 |
+| 3. 像素/截图启发式 | 14 | 与 Windows 同源，但依赖主题与 DPI |
+| 4. 文件与对话框 | 10 | `CF_HDROP` → `text/uri-list`；`#32770` → GTK portal |
+| 5. WebView 容器 | 12 | 朋友圈/公众号/小程序在 Chromium 里 |
+| 6. 输入法/快捷键差异 | 7 | XTest 不过输入法；`alt+s` vs `Enter` |
+
+---
+
+## 1. 控件标识能力缺失
+
+### 1.1 `class_name` 不存在
+
+* **Windows**：`mmui::ChatTextItemView` / `mmui::ChatBubbleItemView` 精确区分消息类型。
+* **Linux**：AT-SPI 的 `Accessible.GetAttributes()` 返回空字典，**没有类名**。
+* **影响**：消息类型只能按 `name` 文本前缀推断（`[图片]`/`[文件]`/`[链接]`…）。
+* **偏差**：用户真的发一条以 `[图片]` 开头的纯文本，会被误判为图片。
+* **缓解**：`empirical.TYPE_PREFIXES` 集中管理；`Message.raw` 保留原始 name 供回溯；
+  误判只影响 `kind` 字段，**不影响正文**。
+* **可接受性**：高。跨版本反而更稳（不依赖内部类名）。
+
+### 1.2 `runtime_id` 不存在
+
+* **Windows**：`element_info.runtime_id` 用于列表去重、判断到底/到顶。
+* **Linux**：没有该属性，节点只在单次快照内有效。
+* **影响**：`pull_messages` / `listen_on_chat` 改按"列表项 name 序列"做 diff。
+* **偏差**：连续两条内容完全相同的消息，diff 可能漏计。
+* **缓解**：diff 时带序号与位置；必要时加 `ts` 行辅助。
+* **可接受性**：中高。
+
+### 1.3 `FullDescription(30159)` 不存在
+
+* **Windows**：侧边栏按钮的 UIA 属性里直接带"`N` 条新消息"。
+* **Linux**：AT-SPI 无等价物。
+* **影响**：`utils.get_new_message_num` 只能逐项累加。
+* **偏差**：折叠会话、免打扰会话的计数口径与 Windows 不同；性能 O(会话数)。
+* **缓解**：`empirical.parse_chat_row` 统一解析 `[N条]`；明确排除 `消息免打扰`。
+* **可接受性**：中。
+
+---
+
+## 2. 列表虚拟化
+
+* **涉及**：`Messages.pull_messages`、`dump_chat_history`、`Contacts.*`、`Files.save_chatfiles`。
+* **Windows**：UIA 的 `runtime_id` + 焦点游走可以直接遍历整个列表。
+* **Linux**：只渲染可见项，必须滚动 + 等重绘。
+* **偏差**：读长历史需要多次滚动，速度慢；滚动步长与微信版本相关。
+* **缓解**：`X11.scroll()` + 固定等待 + 首项/末项变化检测；对调用方暴露 `max_scroll`。
+* **可接受性**：中。功能可达，性能差。
+
+---
+
+## 3. 像素/截图启发式
+
+### 3.1 消息方向（`Tools.is_my_bubble`）
+
+* **Windows**：截消息左侧 65px，统计"非背景"像素判断有没有头像。
+* **Linux**：同一套逻辑（`empirical.is_self_bubble_from_pixels`），但：
+  * 需要 Pillow 或 ffmpeg `rgb24` 解码（当前环境未装 Pillow）；
+  * 深色/浅色主题背景色写死在 `BG_DARK` / `BG_LIGHT`；
+  * 1600×1000 下一条消息约 937×57，逐像素比较需降采样。
+* **偏差**：换主题/换 DPI 后阈值可能需要重标定。
+* **缓解**：阈值集中在 `empirical.py`；提供 `PYWEIXIN_BUBBLE_*` 环境覆盖；
+  降采样到 1/2 或 1/4 再判定。
+* **可接受性**：高（与 Windows 同级精度）。
+
+### 3.2 朋友圈按钮识别（`ColorMatch.*`）
+
+* 同样是像素法，Windows 用 `pyautogui.screenshot`，Linux 用 `ffmpeg x11grab`。
+* **偏差**：截图延迟略高；深浅色主题下"绿色"判据需微调。
+
+---
+
+## 4. 文件与文件对话框
+
+### 4.1 发文件
+
+* **Windows**：`CF_HDROP` 写剪贴板 → `Ctrl+V` → `alt+s`。
+* **Linux**：X11 对应 `text/uri-list`，但**微信 Linux 是否接受尚未验证**。
+* **退路**：点"发送文件" → GTK 文件对话框（xdg-desktop-portal）→ 输入路径 → 回车。
+* **偏差**：退路更慢，且依赖 portal 的 a11y 树。
+* **可接受性**：中高（有待实测）。
+
+### 4.2 保存文件
+
+* **Windows**：`#32770` 原生对话框 + `ToolbarWindow32` 路径栏。
+* **Linux**：GTK portal 对话框，控件结构完全不同。
+* **偏差**：`utils.NativeChooseFolder` 必须重写，不能复用坐标。
+
+---
+
+## 5. WebView 容器
+
+* **涉及**：朋友圈、公众号、搜一搜、视频号、小程序、收藏里的文章。
+* **本质**：内容由 `WeChatAppEx`（内嵌 Chromium）渲染。
+* **偏差**：
+  * 不加 `--force-renderer-accessibility` 时几乎拿不到 a11y 树；
+  * 加了之后树也偏"网页语义"，与 Qt 控件语义不一致；
+  * 无头下视频/大图渲染慢。
+* **缓解**：朋友圈走"列表项文本 + 截图 + OCR 兜底"；视频号/小程序判为 C 级。
+* **可接受性**：朋友圈中；视频号/小程序不可接受，已列 C。
+
+---
+
+## 6. 输入法、快捷键、多语言
+
+### 6.1 输入法
+
+* XTest 注入的按键**不经过输入法**（ibus/fcitx），因此：
+  * 中文必须走剪贴板粘贴；
+  * `xdotool type` 的中文是 keysym 重映射，长文本易丢字。
+* **偏差**：无法触发输入法的联想/候选，`@` mention 只能靠逐字输入。
+
+### 6.2 快捷键
+
+| 动作 | Windows | Linux（实测） |
+|---|---|---|
+| 发送 | `alt+s` | `Enter` |
+| 换行 | `shift+enter` | 待测 |
+| 搜索 | `ctrl+f` | 待测 |
+
+* **偏差**：所有依赖快捷键的地方必须按平台分支，不能共用常量。
+* **缓解**：快捷键集中在 `empirical.py`（TODO：S1 补 `SHORTCUTS` 表）。
+
+### 6.3 多语言
+
+* `GlobalConfig.language` 依赖 `WeChatAppEx --lang=`，与 Windows 同源，通常可用。
+* **偏差**：登录窗口期 `WeChatAppEx` 的 renderer 未起，探测会失败并回退"简体中文"。
+* **缓解**：`Uielements` 的三套选择器表已按语言区分；回退时打 warning。
+
+---
+
+## 7. 其它
+
+| 项 | 偏差 |
+|---|---|
+| `Tools.get_weixin_hwnd` | 返回 X11 window id，不是 Win32 HWND；语义等价但类型不同，不能喂给 win32 API |
+| `Tools.move_window_to_center` | 裸 Xvfb 无窗口管理器，只能 `xdotool` 摆位，无"居中"语义保证 |
+| `Navigator.open_weixin` 的 `is_maximize` | 依赖 EWMH，裸 Xvfb 下去窗口管理器时无效（S1 补） |
+| 波特率/音量 | `pactl` 替代 `pycaw`；无桌面音频时无意义 |
+
+---
+
+## 8. 维护约定
+
+新增 B 级实现时，**必须**同步做三件事：
+
+1. 在 `docs/DEVIATIONS.md` 加一节，写清"差在哪、影响、缓解"；
+2. 在 `scripts/gen_registry.py` 的 `OVERRIDES` 里补 `note`（会进 `api-surface.json`）；
+3. 在 `tests/` 里补一条能证明"偏差可接受"的测试（例如像素判定的固定样本）。

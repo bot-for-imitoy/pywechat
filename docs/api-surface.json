@@ -1,0 +1,2895 @@
+{
+  "generated_by": "scripts/gen_api_surface.py",
+  "git_head": "e954cc5",
+  "source_modules": [
+    "pyweixin/WeChatAuto.py",
+    "pyweixin/WeChatTools.py",
+    "pyweixin/utils.py"
+  ],
+  "grading": {
+    "A": "可对齐：现有 AT-SPI + XTest 即可，行为可与 Windows 一致",
+    "B": "有偏差：可实现，但需截图/OCR/滚动/剪贴板/WebView 等额外手段，行为有已知差异",
+    "C": "不可行：无头环境缺设备，或重 Web 容器不可靠；调用抛 NotImplementedError"
+  },
+  "status": {
+    "implemented": "S0 起已可用",
+    "planned": "可行，尚未实现（抛 NotImplementedError 并提示阶段）",
+    "infeasible": "不可行（抛 NotImplementedError 并说明原因）"
+  },
+  "summary": {
+    "total": 141,
+    "grades": {
+      "A": 56,
+      "B": 77,
+      "C": 8
+    },
+    "statuses": {
+      "implemented": 11,
+      "planned": 122,
+      "infeasible": 8
+    },
+    "reachable": 133,
+    "infeasible": 8,
+    "implemented": 11,
+    "alignment_rate": 0.0827,
+    "alignment_rate_vs_total": 0.078
+  },
+  "entries": [
+    {
+      "name": "Navigator.capture_Login_QRCode",
+      "class": "Navigator",
+      "member": "capture_Login_QRCode",
+      "kind": "method",
+      "params": [
+        "img_path"
+      ],
+      "doc": "该方法用来保存微信登录二维码",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：登录二维码截图"
+      }
+    },
+    {
+      "name": "Navigator.connect_weixin",
+      "class": "Navigator",
+      "member": "connect_weixin",
+      "kind": "method",
+      "params": [],
+      "doc": "不打开微信的方式下连接到微信,",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：附着已运行的主窗口"
+      }
+    },
+    {
+      "name": "Navigator.find_friend_in_SessionList",
+      "class": "Navigator",
+      "member": "find_friend_in_SessionList",
+      "kind": "method",
+      "params": [
+        "friend",
+        "is_maximize",
+        "search_pages"
+      ],
+      "doc": "该方法用于在会话列表中寻找好友(非公众号)。",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_add_friend_panel",
+      "class": "Navigator",
+      "member": "open_add_friend_panel",
+      "kind": "method",
+      "params": [
+        "is_maximize"
+      ],
+      "doc": "该方法用于打开添加好友窗口",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_channels",
+      "class": "Navigator",
+      "member": "open_channels",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "window_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开微信视频号",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S4",
+        "note": "视频号是重 Web 容器（WeChatAppEx），无头下渲染与 a11y 树不可靠"
+      }
+    },
+    {
+      "name": "Navigator.open_chatSearch_window",
+      "class": "Navigator",
+      "member": "open_chatSearch_window",
+      "kind": "method",
+      "params": [
+        "keyword",
+        "window_maximize",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来在微信顶部搜索关键字然后打开聊天记录搜索窗口",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "搜索窗口结构需适配"
+      }
+    },
+    {
+      "name": "Navigator.open_chat_history",
+      "class": "Navigator",
+      "member": "open_chat_history",
+      "kind": "method",
+      "params": [
+        "friend",
+        "TabItem",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开好友聊天记录界面",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "聊天记录窗口 + 虚拟列表"
+      }
+    },
+    {
+      "name": "Navigator.open_chatfiles",
+      "class": "Navigator",
+      "member": "open_chatfiles",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "window_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来打开微信聊天文件。",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_chatinfo",
+      "class": "Navigator",
+      "member": "open_chatinfo",
+      "kind": "method",
+      "params": [
+        "friend",
+        "is_maximize",
+        "search_pages"
+      ],
+      "doc": "该方法用来打开好友或群聊的聊天信息界面,即在聊天界面中点击···后右侧弹出的界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_collections",
+      "class": "Navigator",
+      "member": "open_collections",
+      "kind": "method",
+      "params": [
+        "is_maximize"
+      ],
+      "doc": "该方法用于打开收藏界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_contacts",
+      "class": "Navigator",
+      "member": "open_contacts",
+      "kind": "method",
+      "params": [
+        "is_maximize"
+      ],
+      "doc": "该方法用于打开微信通信录界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_contacts_manage",
+      "class": "Navigator",
+      "member": "open_contacts_manage",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "window_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开微信通讯录管理界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_dialog_window",
+      "class": "Navigator",
+      "member": "open_dialog_window",
+      "kind": "method",
+      "params": [
+        "friend",
+        "select",
+        "is_maximize",
+        "search_pages"
+      ],
+      "doc": "该方法用于打开某个好友(非公众号)的聊天窗口",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：按名字打开会话（幂等）"
+      }
+    },
+    {
+      "name": "Navigator.open_friend_moments",
+      "class": "Navigator",
+      "member": "open_friend_moments",
+      "kind": "method",
+      "params": [
+        "friend",
+        "search_pages",
+        "is_maximize"
+      ],
+      "doc": "该方法用来打开好友朋友圈,注意",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "Navigator.open_friend_profile",
+      "class": "Navigator",
+      "member": "open_friend_profile",
+      "kind": "method",
+      "params": [
+        "friend",
+        "is_maximize",
+        "search_pages"
+      ],
+      "doc": "该方法用来打开好友的个人简介界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_miniprogram_pane",
+      "class": "Navigator",
+      "member": "open_miniprogram_pane",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "window_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来打开小程序面板",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S4",
+        "note": "小程序是重 Web 容器，无头下不可靠"
+      }
+    },
+    {
+      "name": "Navigator.open_moments",
+      "class": "Navigator",
+      "member": "open_moments",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开微信朋友圈",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "需 --force-renderer-accessibility 才有 a11y 树"
+      }
+    },
+    {
+      "name": "Navigator.open_my_profile",
+      "class": "Navigator",
+      "member": "open_my_profile",
+      "kind": "method",
+      "params": [
+        "is_maximize"
+      ],
+      "doc": "该方法用来打开个人简介界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_note",
+      "class": "Navigator",
+      "member": "open_note",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开新建笔记界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_search",
+      "class": "Navigator",
+      "member": "open_search",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "window_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开微信搜一搜",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "搜一搜为独立 Web 窗口"
+      }
+    },
+    {
+      "name": "Navigator.open_seperate_dialog_window",
+      "class": "Navigator",
+      "member": "open_seperate_dialog_window",
+      "kind": "method",
+      "params": [
+        "friend",
+        "select",
+        "is_maximize",
+        "window_minimize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于单独打开某个好友(非公众号)的聊天窗口(主要用于监听消息)",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_settings",
+      "class": "Navigator",
+      "member": "open_settings",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来打开微信设置界面",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.open_weixin",
+      "class": "Navigator",
+      "member": "open_weixin",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "window_size"
+      ],
+      "doc": "打开微信(微信需要提前登录)",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：启动/附着主窗口"
+      }
+    },
+    {
+      "name": "Navigator.search_channels",
+      "class": "Navigator",
+      "member": "search_channels",
+      "kind": "method",
+      "params": [
+        "search_content",
+        "load_delay",
+        "is_maximize",
+        "window_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于打开视频号并搜索指定内容",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "Navigator.search_friend",
+      "class": "Navigator",
+      "member": "search_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "is_maximize"
+      ],
+      "doc": "该方法用来直接在微信顶部搜索并切换至好友的对话框",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "Navigator.search_miniprogram",
+      "class": "Navigator",
+      "member": "search_miniprogram",
+      "kind": "method",
+      "params": [
+        "name",
+        "load_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于搜索并打开指定小程序",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "Navigator.search_official_account",
+      "class": "Navigator",
+      "member": "search_official_account",
+      "kind": "method",
+      "params": [
+        "name",
+        "load_delay",
+        "subscribe",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于搜索打开指定的微信公众号窗口",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "文章内容在 Web 容器内"
+      }
+    },
+    {
+      "name": "Tools.about_weixin",
+      "class": "Tools",
+      "member": "about_weixin",
+      "kind": "method",
+      "params": [],
+      "doc": "获取关于微信的一些基本信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "关于页信息需解析"
+      }
+    },
+    {
+      "name": "Tools.activate_chatHistoryList",
+      "class": "Tools",
+      "member": "activate_chatHistoryList",
+      "kind": "method",
+      "params": [
+        "chat_history_list"
+      ],
+      "doc": "点击激活聊天记录列表,这样后续可以按键选中",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.activate_chatList",
+      "class": "Tools",
+      "member": "activate_chatList",
+      "kind": "method",
+      "params": [
+        "chatList"
+      ],
+      "doc": "主界面或聊天窗口右侧的消息列表滑块激活并至于底部",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.activate_momentsList",
+      "class": "Tools",
+      "member": "activate_momentsList",
+      "kind": "method",
+      "params": [
+        "moments_list"
+      ],
+      "doc": "点击一下激活好友朋友圈列表",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.cancel_pin",
+      "class": "Tools",
+      "member": "cancel_pin",
+      "kind": "method",
+      "params": [
+        "main_window"
+      ],
+      "doc": "某些打开独立窗口的函数中需要调用一次该函数",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.collapse_contact_manage",
+      "class": "Tools",
+      "member": "collapse_contact_manage",
+      "kind": "method",
+      "params": [
+        "contacts_manage"
+      ],
+      "doc": "用来逐级收起通讯录管理界面中每个分区:包括\"朋友权限\",\"标签\",\"最近群聊\"",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.collapse_contacts",
+      "class": "Tools",
+      "member": "collapse_contacts",
+      "kind": "method",
+      "params": [
+        "main_window",
+        "contact_list"
+      ],
+      "doc": "用来收起通讯录中每个分区:包括\"新的朋友\",\"群聊\",\"企业微信联系人\",\"联系人\"等",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.find_Popover",
+      "class": "Tools",
+      "member": "find_Popover",
+      "kind": "method",
+      "params": [],
+      "doc": "",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.get_current_wxid",
+      "class": "Tools",
+      "member": "get_current_wxid",
+      "kind": "method",
+      "params": [],
+      "doc": "该方法用来获取当前登录账号的wxid,只有登录后才可以获取到",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.get_next_item",
+      "class": "Tools",
+      "member": "get_next_item",
+      "kind": "method",
+      "params": [
+        "listview",
+        "listitem"
+      ],
+      "doc": "获取当前listview中给定的listitem的下一个,如果该listitem是最后一个或不在该listview则返回None",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.get_search_result",
+      "class": "Tools",
+      "member": "get_search_result",
+      "kind": "method",
+      "params": [
+        "friend",
+        "search_result"
+      ],
+      "doc": "查看顶部搜索列表里有没有名为friend的listitem,只能用来查找联系人,群聊,服务号,公众号",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.get_weixin_hwnd",
+      "class": "Tools",
+      "member": "get_weixin_hwnd",
+      "kind": "method",
+      "params": [],
+      "doc": "获取微信微信窗口句柄,如有多个默认返回首个",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "返回 X11 window id 而非 HWND（语义等价）"
+      }
+    },
+    {
+      "name": "Tools.get_weixin_version",
+      "class": "Tools",
+      "member": "get_weixin_version",
+      "kind": "method",
+      "params": [],
+      "doc": "通过查询注册表来获取微信版本",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：扫二进制版本号"
+      }
+    },
+    {
+      "name": "Tools.is_group_chat",
+      "class": "Tools",
+      "member": "is_group_chat",
+      "kind": "method",
+      "params": [
+        "main_window"
+      ],
+      "doc": "判断当前聊天界面是否是群聊",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": "群聊标题栏是否有可读成员数 label 待实测"
+      }
+    },
+    {
+      "name": "Tools.is_my_bubble",
+      "class": "Tools",
+      "member": "is_my_bubble",
+      "kind": "method",
+      "params": [
+        "bubble",
+        "left_width",
+        "threshold"
+      ],
+      "doc": "判断是否是自己发送的消息（通过检测左侧是否存在头像区域）",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S0",
+        "note": "截图 + 像素判定（与 Windows 同一套启发式）"
+      }
+    },
+    {
+      "name": "Tools.is_scrollable",
+      "class": "Tools",
+      "member": "is_scrollable",
+      "kind": "method",
+      "params": [
+        "list_control",
+        "back"
+      ],
+      "doc": "该方法通过列表滚动首元素的变化情况来判断其是否可以竖直方向滚动",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.is_sns_at_bottom",
+      "class": "Tools",
+      "member": "is_sns_at_bottom",
+      "kind": "method",
+      "params": [
+        "listview",
+        "listitem"
+      ],
+      "doc": "判断一个好友的朋友圈详情页面是否到达底部",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "朋友圈列表底部判定"
+      }
+    },
+    {
+      "name": "Tools.is_weixin_running",
+      "class": "Tools",
+      "member": "is_weixin_running",
+      "kind": "method",
+      "params": [],
+      "doc": "该方法通过检测当前windows系统的进程中",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：扫描 /proc"
+      }
+    },
+    {
+      "name": "Tools.language_detector",
+      "class": "Tools",
+      "member": "language_detector",
+      "kind": "method",
+      "params": [],
+      "doc": "通过WechatAppex的命令行参数判断语言版本",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：读 WeChatAppEx --lang="
+      }
+    },
+    {
+      "name": "Tools.match_duration",
+      "class": "Tools",
+      "member": "match_duration",
+      "kind": "method",
+      "params": [
+        "duration"
+      ],
+      "doc": "该方法用来将字符串类型的时间段转换为秒",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.move_window_to_center",
+      "class": "Tools",
+      "member": "move_window_to_center",
+      "kind": "method",
+      "params": [
+        "Window",
+        "Window_handle"
+      ],
+      "doc": "该方法用来将已打开的界面移动到屏幕中央并返回该窗口的windowspecification实例",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：xdotool 摆位"
+      }
+    },
+    {
+      "name": "Tools.select_chatHistoryList",
+      "class": "Tools",
+      "member": "select_chatHistoryList",
+      "kind": "method",
+      "params": [
+        "chat_history_window"
+      ],
+      "doc": "该方法用来在聊天记录窗口内选中最新一条消息(系统消息不支持选中)",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.select_chatList",
+      "class": "Tools",
+      "member": "select_chatList",
+      "kind": "method",
+      "params": [
+        "main_window"
+      ],
+      "doc": "该方法用来选中主界面聊天区域最新一条非系统消息(系统消息不支持选中)",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.where_chatfiles_folder",
+      "class": "Tools",
+      "member": "where_chatfiles_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "该方法用来获取微信聊天文件存放路径(文件夹)",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.where_db_folder",
+      "class": "Tools",
+      "member": "where_db_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "该方法用来获取微信db_storage文件夹路径",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.where_favoriteTemp_folder",
+      "class": "Tools",
+      "member": "where_favoriteTemp_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "该方法用来获取微信收藏的缓存文件夹路径(收藏界面内预览过的所有东西都会存在这里)",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.where_msg_folder",
+      "class": "Tools",
+      "member": "where_msg_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "该方法用来获取微信msg文件夹路径",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.where_userlib_folder",
+      "class": "Tools",
+      "member": "where_userlib_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "通过weixin.exe的命令行参数获取微信userlib路径",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "路径需从进程参数推导"
+      }
+    },
+    {
+      "name": "Tools.where_video_folder",
+      "class": "Tools",
+      "member": "where_video_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "该方法用来获取微信Video文件夹路径",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "Tools.where_weixin",
+      "class": "Tools",
+      "member": "where_weixin",
+      "kind": "method",
+      "params": [
+        "copy_to_clipboard"
+      ],
+      "doc": "该方法用来查找微信的路径",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：固定路径探测"
+      }
+    },
+    {
+      "name": "Tools.where_wxid_folder",
+      "class": "Tools",
+      "member": "where_wxid_folder",
+      "kind": "method",
+      "params": [
+        "open_folder"
+      ],
+      "doc": "该方法用来获取当前登录微信的wxid文件夹",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.AutoReply.auto_reply_messages",
+      "class": "AutoReply",
+      "member": "auto_reply_messages",
+      "kind": "method",
+      "params": [
+        "callback",
+        "duration",
+        "chatOnly",
+        "maxPages",
+        "never_reply",
+        "scroll_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来遍历会话列表查找新消息自动回复,最大回复数量=max_pages*(8~10)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "依赖未读识别，精度低于 Windows"
+      }
+    },
+    {
+      "name": "WeChatAuto.AutoReply.auto_reply_to_friend",
+      "class": "AutoReply",
+      "member": "auto_reply_to_friend",
+      "kind": "method",
+      "params": [
+        "dialog_window",
+        "duration",
+        "callback",
+        "contexts",
+        "save_file",
+        "save_media",
+        "target_folder",
+        "close_dialog_window"
+      ],
+      "doc": "该方法通过轮询的方式在指定时间内自动回复会话窗口内的新消息并监听内容",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "依赖监听 diff + 消息方向判定"
+      }
+    },
+    {
+      "name": "WeChatAuto.Call.video_call",
+      "class": "Call",
+      "member": "video_call",
+      "kind": "method",
+      "params": [
+        "friend",
+        "wait",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来给好友拨打视频电话",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S4",
+        "note": "无头服务器无摄像头，通话无意义"
+      }
+    },
+    {
+      "name": "WeChatAuto.Call.voice_call",
+      "class": "Call",
+      "member": "voice_call",
+      "kind": "method",
+      "params": [
+        "friend",
+        "wait",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来给好友拨打语音电话",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S4",
+        "note": "无头服务器无麦克风/扬声器，通话无意义"
+      }
+    },
+    {
+      "name": "WeChatAuto.Collections.cardLink_to_url",
+      "class": "Collections",
+      "member": "cardLink_to_url",
+      "kind": "method",
+      "params": [
+        "number",
+        "delete",
+        "scroll_delay",
+        "load_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取收藏界面内指定数量的卡片链接的url,返回值为字典",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "卡片链接需解析"
+      }
+    },
+    {
+      "name": "WeChatAuto.Collections.collect_offAcc_articles",
+      "class": "Collections",
+      "member": "collect_offAcc_articles",
+      "kind": "method",
+      "params": [
+        "name",
+        "number",
+        "delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取一定数量的某个公众号的文章链接,建议使用4.1.15以上版本!",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "文章列表在 Web 容器内"
+      }
+    },
+    {
+      "name": "WeChatAuto.Collections.save_files",
+      "class": "Collections",
+      "member": "save_files",
+      "kind": "method",
+      "params": [
+        "number",
+        "target_folder",
+        "scroll_delay",
+        "load_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来保存收藏内的文件",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "收藏文件另存"
+      }
+    },
+    {
+      "name": "WeChatAuto.Collections.save_notes",
+      "class": "Collections",
+      "member": "save_notes",
+      "kind": "method",
+      "params": [
+        "number",
+        "target_folder",
+        "scroll_delay",
+        "load_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来将收藏内的笔记导出为MarkDown",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "Markdown 导出需转换"
+      }
+    },
+    {
+      "name": "WeChatAuto.Collections.take_notes",
+      "class": "Collections",
+      "member": "take_notes",
+      "kind": "method",
+      "params": [
+        "text",
+        "files",
+        "share_moments",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来新建一个微信笔记",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "笔记编辑器控件需实测"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.check_my_info",
+      "class": "Contacts",
+      "member": "check_my_info",
+      "kind": "method",
+      "params": [
+        "head_image",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来查看个人信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.check_new_friends",
+      "class": "Contacts",
+      "member": "check_new_friends",
+      "kind": "method",
+      "params": [
+        "verify",
+        "limit",
+        "clear",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来检查一遍通讯录中新的朋友的信息,可以通过验证被动添加好友",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "有账号风险，不建议自动化"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_common_groups",
+      "class": "Contacts",
+      "member": "get_common_groups",
+      "kind": "method",
+      "params": [
+        "friend",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取我与某些好友加入的所有共同群聊名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "资料页「共同群聊」区块"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_friend_profile",
+      "class": "Contacts",
+      "member": "get_friend_profile",
+      "kind": "method",
+      "params": [
+        "friend",
+        "head_image",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取单个好友的个人简介信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "资料页自绘内容"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_friends_detail",
+      "class": "Contacts",
+      "member": "get_friends_detail",
+      "kind": "method",
+      "params": [
+        "interval",
+        "is_maximize",
+        "close_weixin",
+        "is_json"
+      ],
+      "doc": "该方法用来获取通讯录内好友信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "资料页多为自绘标签，字段完整性需实测"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_friends_info",
+      "class": "Contacts",
+      "member": "get_friends_info",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来快速获取通讯录内好友备注名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_groupMembers_info",
+      "class": "Contacts",
+      "member": "get_groupMembers_info",
+      "kind": "method",
+      "params": [
+        "group",
+        "is_maximize",
+        "search_pages",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取群聊内所有成员的名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_groups_info",
+      "class": "Contacts",
+      "member": "get_groups_info",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取我加入的所有群聊,原理是搜索个人昵称在群聊结果一栏中遍历查找",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "依赖搜索结果面板结构"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_offAcc_detail",
+      "class": "Contacts",
+      "member": "get_offAcc_detail",
+      "kind": "method",
+      "params": [
+        "interval",
+        "is_maximize",
+        "close_weixin",
+        "is_json"
+      ],
+      "doc": "该方法用来获取通讯录内公众号信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_offAcc_info",
+      "class": "Contacts",
+      "member": "get_offAcc_info",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来快速获取通讯录内所有公众号名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_recent_groups",
+      "class": "Contacts",
+      "member": "get_recent_groups",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取最近群聊信息(包括群聊名称与群聊人数)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_serAcc_detail",
+      "class": "Contacts",
+      "member": "get_serAcc_detail",
+      "kind": "method",
+      "params": [
+        "interval",
+        "is_maximize",
+        "close_weixin",
+        "is_json"
+      ],
+      "doc": "该方法用来获取通讯录内服务号信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_serAcc_info",
+      "class": "Contacts",
+      "member": "get_serAcc_info",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来快速获取通讯录内所有服务号名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_tags",
+      "class": "Contacts",
+      "member": "get_tags",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取所有标签(包括标签名称与该标签下的人数)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "通讯录管理界面分区遍历"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_wecom_friends_detail",
+      "class": "Contacts",
+      "member": "get_wecom_friends_detail",
+      "kind": "method",
+      "params": [
+        "interval",
+        "is_maximize",
+        "close_weixin",
+        "is_json"
+      ],
+      "doc": "该方法用来获取通讯录内企业微信好友详细信息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Contacts.get_wecom_friends_info",
+      "class": "Contacts",
+      "member": "get_wecom_friends_info",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来快速获取通讯录内企业微信好友备注名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Files.export_recent_files",
+      "class": "Files",
+      "member": "export_recent_files",
+      "kind": "method",
+      "params": [
+        "target_folder",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来导出最近打开使用的文件,过期未下载的无法导出",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Files.export_videos",
+      "class": "Files",
+      "member": "export_videos",
+      "kind": "method",
+      "params": [
+        "year",
+        "month",
+        "target_folder"
+      ],
+      "doc": "该方法用来导出微信保存到本地的聊天视频,只有点击下载过的视频才可以被导出",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "纯文件系统操作，直接读 ~/.xwechat 与 ~/Documents/xwechat_files"
+      }
+    },
+    {
+      "name": "WeChatAuto.Files.export_wxfiles",
+      "class": "Files",
+      "member": "export_wxfiles",
+      "kind": "method",
+      "params": [
+        "year",
+        "month",
+        "target_folder"
+      ],
+      "doc": "该方法用来快速导出微信聊天文件",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "纯文件系统操作"
+      }
+    },
+    {
+      "name": "WeChatAuto.Files.save_chatfiles",
+      "class": "Files",
+      "member": "save_chatfiles",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "target_folder",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来导出与某个好友的聊天文件,过期未下载的无法导出",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "聊天文件窗口遍历 + 另存"
+      }
+    },
+    {
+      "name": "WeChatAuto.Files.send_files_to_friend",
+      "class": "Files",
+      "member": "send_files_to_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "files",
+        "with_messages",
+        "messages",
+        "messages_first",
+        "send_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于给单个好友或群聊发送多个文件",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "微信是否接受 text/uri-list 未验证；退路是原生文件对话框"
+      }
+    },
+    {
+      "name": "WeChatAuto.Files.send_files_to_friends",
+      "class": "Files",
+      "member": "send_files_to_friends",
+      "kind": "method",
+      "params": [
+        "friends",
+        "files_list",
+        "with_messages",
+        "messages_list",
+        "messages_first",
+        "send_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于给多个好友或群聊发送文件",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.add_new_friend",
+      "class": "FriendSettings",
+      "member": "add_new_friend",
+      "kind": "method",
+      "params": [
+        "number",
+        "greetings",
+        "remark",
+        "chat_only",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来添加新朋友,不建议频繁使用,会封号!",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "可行但有封号风险"
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.block_friend",
+      "class": "FriendSettings",
+      "member": "block_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "state",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来将好友添加至黑名单或从黑名单移出",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.change_privacy",
+      "class": "FriendSettings",
+      "member": "change_privacy",
+      "kind": "method",
+      "params": [
+        "friend",
+        "chat_privacy",
+        "sns_privacy",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来设置好友权限",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "权限面板需逐项适配"
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.change_remark",
+      "class": "FriendSettings",
+      "member": "change_remark",
+      "kind": "method",
+      "params": [
+        "friend",
+        "remark",
+        "description",
+        "phoneNum",
+        "clear_phoneNum",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来修改好友备注,描述,电话号码等内容",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.clear_chat_history",
+      "class": "FriendSettings",
+      "member": "clear_chat_history",
+      "kind": "method",
+      "params": [
+        "friend",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来清空与好友的聊天记录",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.delete_friend",
+      "class": "FriendSettings",
+      "member": "delete_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "clear_chat_history",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来删除好友",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "不可逆操作，需 dry_run 保护"
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.get_common_groups",
+      "class": "FriendSettings",
+      "member": "get_common_groups",
+      "kind": "method",
+      "params": [
+        "friend",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取我与某些好友加入的所有共同群聊名称",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同 Contacts.get_common_groups"
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.mute_notification",
+      "class": "FriendSettings",
+      "member": "mute_notification",
+      "kind": "method",
+      "params": [
+        "friend",
+        "mute",
+        "fold_chat",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来将好友消息设置为免打扰和折叠聊天,只有在免打扰开启的时候才可以设置折叠聊天",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.pin_chat",
+      "class": "FriendSettings",
+      "member": "pin_chat",
+      "kind": "method",
+      "params": [
+        "friend",
+        "state",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来将好友聊天置顶",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.FriendSettings.star_friend",
+      "class": "FriendSettings",
+      "member": "star_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "state",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来将好友设为星标朋友或取消星标朋友",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.accept_group_invitation",
+      "class": "Messages",
+      "member": "accept_group_invitation",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "max_num",
+        "is_maximize",
+        "close_weixin",
+        "search_pages"
+      ],
+      "doc": "该方法用来从聊天记录链接中查找入群邀请并加入",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "邀请卡片为自绘控件，靠文本定位"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.check_new_messages",
+      "class": "Messages",
+      "member": "check_new_messages",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "search_pages",
+        "close_weixin"
+      ],
+      "doc": "该方法用来检查一遍微信会话列表内的新消息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": "无 UIA 私有属性，未读只能按 [N条] 文本推断"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.dump_chat_history",
+      "class": "Messages",
+      "member": "dump_chat_history",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "search_content",
+        "is_json",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取一定数量的聊天记录",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上；长历史需反复滚动"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.dump_recent_sessions",
+      "class": "Messages",
+      "member": "dump_recent_sessions",
+      "kind": "method",
+      "params": [
+        "recent",
+        "chat_only",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取会话列表内最近的聊天对象的名称,最后聊天时间",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.dump_sessions",
+      "class": "Messages",
+      "member": "dump_sessions",
+      "kind": "method",
+      "params": [
+        "chat_only",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取会话列表内所有聊天对象的名称,最后聊天时间,以及最后一条聊天消息,使用时建议全屏这样不会有遗漏!",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.message_chain",
+      "class": "Messages",
+      "member": "message_chain",
+      "kind": "method",
+      "params": [
+        "group",
+        "content",
+        "theme",
+        "example",
+        "description",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来在群聊中发起接龙",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "接龙面板控件结构需实测"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.pull_messages",
+      "class": "Messages",
+      "member": "pull_messages",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "is_json",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来从聊天界面向上滚动获取聊天消息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "列表虚拟化，需滚动 + 等待重绘"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.reply_with_quote",
+      "class": "Messages",
+      "member": "reply_with_quote",
+      "kind": "method",
+      "params": [
+        "friend",
+        "quote_text",
+        "reply_messages",
+        "at_members",
+        "at_all",
+        "search_pages",
+        "clear",
+        "send_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.save_media",
+      "class": "Messages",
+      "member": "save_media",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "target_folder",
+        "is_maximize",
+        "close_weixin",
+        "search_pages"
+      ],
+      "doc": "该方法用来保存与某个好友或群聊的图片和视频到指定文件夹中",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "右键另存为 + GTK 文件对话框"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.search_chat_history",
+      "class": "Messages",
+      "member": "search_chat_history",
+      "kind": "method",
+      "params": [
+        "keyword",
+        "number",
+        "with_content",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来在微信顶部搜索关键字然后遍历查找聊天记录",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "搜索窗口结构需按版本适配"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.send_audios_to_friend",
+      "class": "Messages",
+      "member": "send_audios_to_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "audios",
+        "audio_length",
+        "send_delay",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于给单个好友或群聊发送语音",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S2",
+        "note": "发送语音需要录音设备，无头环境不可行"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.send_messages_to_friend",
+      "class": "Messages",
+      "member": "send_messages_to_friend",
+      "kind": "method",
+      "params": [
+        "friend",
+        "messages",
+        "at_members",
+        "at_all",
+        "search_pages",
+        "send_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于给单个好友或群聊发送信息",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
+        "phase": "S0",
+        "note": "已实现：发文本 + 回读校验"
+      }
+    },
+    {
+      "name": "WeChatAuto.Messages.send_messages_to_friends",
+      "class": "Messages",
+      "member": "send_messages_to_friends",
+      "kind": "method",
+      "params": [
+        "friends",
+        "messages",
+        "send_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于给多个好友或群聊发送信息",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": "多会话循环发送"
+      }
+    },
+    {
+      "name": "WeChatAuto.Moments.dump_friend_posts",
+      "class": "Moments",
+      "member": "dump_friend_posts",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "save_detail",
+        "target_folder",
+        "search_pages",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取某个好友的微信朋友圈的内一定数量的内容",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Moments.dump_recent_posts",
+      "class": "Moments",
+      "member": "dump_recent_posts",
+      "kind": "method",
+      "params": [
+        "recent",
+        "number",
+        "with_name",
+        "save_detail",
+        "target_folder",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来获取最近一月内微信朋友圈内好友发布过的具体内容",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "朋友圈是内嵌 Chromium，文本可能拿不全，需 OCR 兜底"
+      }
+    },
+    {
+      "name": "WeChatAuto.Moments.like_friend_posts",
+      "class": "Moments",
+      "member": "like_friend_posts",
+      "kind": "method",
+      "params": [
+        "friend",
+        "number",
+        "callback",
+        "is_maximize",
+        "search_pages",
+        "close_weixin"
+      ],
+      "doc": "该方法用来给某个好友朋友圈内发布的内容点赞和评论",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Moments.like_posts",
+      "class": "Moments",
+      "member": "like_posts",
+      "kind": "method",
+      "params": [
+        "recent",
+        "with_name",
+        "number",
+        "callback",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来给朋友圈内最近发布的内容点赞和评论",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "Windows 本身就用像素识别按钮，Linux 可照做"
+      }
+    },
+    {
+      "name": "WeChatAuto.Moments.post_moments",
+      "class": "Moments",
+      "member": "post_moments",
+      "kind": "method",
+      "params": [
+        "text",
+        "medias",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来发布朋友圈",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "选图走文件对话框；发布面板自绘"
+      }
+    },
+    {
+      "name": "WeChatAuto.Moments.post_notes",
+      "class": "Moments",
+      "member": "post_notes",
+      "kind": "method",
+      "params": [
+        "content",
+        "files",
+        "text",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来新建笔记然后将笔记发布到朋友圈",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "WeChatAuto.Monitor.listen_on_chat",
+      "class": "Monitor",
+      "member": "listen_on_chat",
+      "kind": "method",
+      "params": [
+        "dialog_window",
+        "duration",
+        "groupMembers",
+        "save_file",
+        "save_media",
+        "target_folder",
+        "close_dialog_window"
+      ],
+      "doc": "该方法用来在指定时间内监听会话窗口内的新消息(可以配合多线程使用,一次监听多个会话内的消息)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "用「列表项 name 序列 diff」替代 runtime_id"
+      }
+    },
+    {
+      "name": "WeChatAuto.Monitor.listen_on_newMemberJoin",
+      "class": "Monitor",
+      "member": "listen_on_newMemberJoin",
+      "kind": "method",
+      "params": [
+        "dialog_window",
+        "duration",
+        "close_dialog_window"
+      ],
+      "doc": "该方法用来在指定时间内监听群聊内的出入群消息",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "无 class_name，退化为文本前缀匹配"
+      }
+    },
+    {
+      "name": "WeChatAuto.Monitor.listen_on_newMessages",
+      "class": "Monitor",
+      "member": "listen_on_newMessages",
+      "kind": "method",
+      "params": [
+        "duration",
+        "maxPages",
+        "scroll_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来遍历会话列表监听新消息,最大查找数量=maxPages*(8~10)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Monitor.listen_on_sessionList",
+      "class": "Monitor",
+      "member": "listen_on_sessionList",
+      "kind": "method",
+      "params": [
+        "duration",
+        "maxPages",
+        "scroll_delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来监听会话列表中新消息对应的好友及数量,最大查找数量=maxPages*(8~10)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Settings.Log_out",
+      "class": "Settings",
+      "member": "Log_out",
+      "kind": "method",
+      "params": [
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来退出登录当前登录的微信账号",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Settings.auto_download_size",
+      "class": "Settings",
+      "member": "auto_download_size",
+      "kind": "method",
+      "params": [
+        "size",
+        "state",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来修改微信自动下载文件大小",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Settings.change_fontsize",
+      "class": "Settings",
+      "member": "change_fontsize",
+      "kind": "method",
+      "params": [
+        "value",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来修改微信的字体大小",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Settings.change_language",
+      "class": "Settings",
+      "member": "change_language",
+      "kind": "method",
+      "params": [
+        "language",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来修改微信的语言",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Settings.change_style",
+      "class": "Settings",
+      "member": "change_style",
+      "kind": "method",
+      "params": [
+        "style",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用来修改微信的主题样式",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": ""
+      }
+    },
+    {
+      "name": "WeChatAuto.Settings.notification_alert",
+      "class": "Settings",
+      "member": "notification_alert",
+      "kind": "method",
+      "params": [
+        "alert_map",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该方法用于修改微信设置中的通知或声音标记",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": ""
+      }
+    },
+    {
+      "name": "utils.At",
+      "class": "utils",
+      "member": "At",
+      "kind": "function",
+      "params": [
+        "main_window",
+        "at_members"
+      ],
+      "doc": "在群里@指定的好友,可用于自定义的消息发送函数中",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "@ 弹层需逐字输入触发，剪贴板粘贴大概率无效"
+      }
+    },
+    {
+      "name": "utils.At_all",
+      "class": "utils",
+      "member": "At_all",
+      "kind": "function",
+      "params": [
+        "main_window"
+      ],
+      "doc": "在群里@所有人",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "utils.ColorMatch.click_gray_ellipsis_button",
+      "class": "ColorMatch",
+      "member": "click_gray_ellipsis_button",
+      "kind": "method",
+      "params": [
+        "rectangle",
+        "x_offset",
+        "y_offset"
+      ],
+      "doc": "通过像素颜色识别点击灰色省略号按钮",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "utils.ColorMatch.click_green_send_button",
+      "class": "ColorMatch",
+      "member": "click_green_send_button",
+      "kind": "method",
+      "params": [
+        "rectangle",
+        "x_offset",
+        "y_offset"
+      ],
+      "doc": "通过像素颜色识别点击评论区的绿色发送按钮,识别失败时回退原坐标点击",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S4",
+        "note": "ffmpeg 截图 + RGB 判定"
+      }
+    },
+    {
+      "name": "utils.NativeChooseFolder",
+      "class": "utils",
+      "member": "NativeChooseFolder",
+      "kind": "function",
+      "params": [
+        "folder"
+      ],
+      "doc": "该函数用来在windows选择文件夹界面中选择文件夹(微信点击保存按钮后弹出),Win10,Win11通用",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S2",
+        "note": "换成 GTK portal 文件对话框"
+      }
+    },
+    {
+      "name": "utils.get_focused_element",
+      "class": "utils",
+      "member": "get_focused_element",
+      "kind": "function",
+      "params": [],
+      "doc": "",
+      "linux": {
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "AT-SPI 有 FOCUSED 状态可用"
+      }
+    },
+    {
+      "name": "utils.get_new_message_num",
+      "class": "utils",
+      "member": "get_new_message_num",
+      "kind": "function",
+      "params": [
+        "main_window",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该函数用来获取侧边栏左侧微信按钮上的红色新消息总数",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": "无 FullDescription(30159)，只能逐项累加"
+      }
+    },
+    {
+      "name": "utils.parse_chat_history",
+      "class": "utils",
+      "member": "parse_chat_history",
+      "kind": "function",
+      "params": [
+        "details"
+      ],
+      "doc": "私聊聊天记录消息解析,不是对方发送就是个人发送",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "utils.parse_messages",
+      "class": "utils",
+      "member": "parse_messages",
+      "kind": "function",
+      "params": [
+        "details"
+      ],
+      "doc": "私聊解析聊天界面内的信息,不是自己发的就是对方发的",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": "无 class_name，按文本前缀推断类型"
+      }
+    },
+    {
+      "name": "utils.process_audios",
+      "class": "utils",
+      "member": "process_audios",
+      "kind": "function",
+      "params": [
+        "audios",
+        "audio_length"
+      ],
+      "doc": "Args:",
+      "linux": {
+        "grade": "C",
+        "grade_label": "不可行",
+        "status": "infeasible",
+        "status_label": "不可行",
+        "phase": "S2",
+        "note": "依赖 sounddevice 播放音频以录制语音，无头环境不可行"
+      }
+    },
+    {
+      "name": "utils.scan_for_new_messages",
+      "class": "utils",
+      "member": "scan_for_new_messages",
+      "kind": "function",
+      "params": [
+        "main_window",
+        "delay",
+        "is_maximize",
+        "close_weixin"
+      ],
+      "doc": "该函数用来扫描检查一遍会话列表中的所有新消息,返回发送对象以及新消息数量(不包括免打扰)",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S1",
+        "note": "无 automation_id，靠名称正则"
+      }
+    },
+    {
+      "name": "utils.traverse_chatHistoryList",
+      "class": "utils",
+      "member": "traverse_chatHistoryList",
+      "kind": "function",
+      "params": [
+        "chat_history_window",
+        "number"
+      ],
+      "doc": "该函数用于遍历聊天记录列表获取指定数量聊天记录,并在选中状态下保存图片视频与文件",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "同上"
+      }
+    },
+    {
+      "name": "utils.traverse_chatList",
+      "class": "utils",
+      "member": "traverse_chatList",
+      "kind": "function",
+      "params": [
+        "main_window",
+        "number"
+      ],
+      "doc": "该函数用于遍历聊天窗口内的消息列表获取指定数量文本",
+      "linux": {
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "planned",
+        "status_label": "计划中",
+        "phase": "S3",
+        "note": "无焦点元素接口，改列表枚举 + 滚动"
+      }
+    }
+  ]
+}
