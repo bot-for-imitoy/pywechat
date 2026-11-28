@@ -6,18 +6,18 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S3 第一批结束时）
+## 1. 对齐率基线（S3-A 组结束时）
 
-| 指标 | S0 | S1 | S2 | **S3-1** |
-|---|---|---|---|---|
-| Windows 公开名总数 | 141 | 141 | 141 | **141** |
-| A 级（可对齐） | 56 | 55 | 55 | 55 |
-| B 级（有偏差） | 77 | 78 | 78 | **78** |
-| C 级（不可行） | 8 | 8 | 8 | **8** |
-| 可达分母（141 − C） | 133 | 133 | 133 | **133** |
-| 已实现 | 11 | 23 | 28 | **43** |
-| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | **32.33%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% |
+| 指标 | S0 | S1 | S2 | S3-1 | **S3-A** |
+|---|---|---|---|---|---|
+| Windows 公开名总数 | 141 | 141 | 141 | 141 | **141** |
+| A 级（可对齐） | 56 | 55 | 55 | 55 | 55 |
+| B 级（有偏差） | 77 | 78 | 78 | 78 | **78** |
+| C 级（不可行） | 8 | 8 | 8 | 8 | **8** |
+| 可达分母（141 − C） | 133 | 133 | 133 | 133 | **133** |
+| 已实现 | 11 | 23 | 28 | 43 | **47** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **35.34%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 33.33% |
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +105,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 43 项
+## 6. 已实现的 47 项
 
 ### S0（11 项）
 
@@ -168,6 +168,29 @@ src/pyweixin/linux/
 > 原型指标（真机 L1）：通讯录滚 3 屏 → 每屏 17/16/16/17 行、去重后 23 个名字、重复命中 34；
 > 文件传输助手滚 5 屏 → 12 条消息，时间正序、无丢失。
 
+### S3-A 组（4 项新增）
+
+| 名字 | 说明 | 备注 |
+|---|---|---|
+| `Contacts.get_wecom_friends_info` | 「企业微信联系人」分区 | 展开分区 + 滚动采集 |
+| `Contacts.get_offAcc_info` | 「公众号」分区 | Linux 上公众号/服务号合并为一个分区 |
+| `Contacts.get_serAcc_info` | 「服务号」分区 | 同上，与 `get_offAcc_info` 返回同一份 |
+| `utils.get_focused_element` | 当前键盘焦点元素 | AT-SPI 的 `FOCUSED` 状态 |
+
+真机 L1（1600×1000，窗口 1240×880）：
+
+| 分区 | 表头声明 | 实采 | 说明 |
+|---|---|---|---|
+| 企业微信联系人 | 13 | 11 | 差 2，同名条目被去重 |
+| 公众号、服务号 | 36 | 32 | 两个方法结果一致（合并分区） |
+| 联系人 | 275 | 17 | 原型只取前几屏，未做全量 |
+| 焦点元素 | —— | `tool bar/导航` | 可用 |
+
+> **"A 组 12 项"实际只有 4 项可做**：其余 `get_recent_groups` / `get_tags` 在「通讯录管理」
+> 窗口里，该窗口的入口按钮**没有可读标签**（实测点了也不弹菜单）；`get_*_detail` 系列
+> 需要打开具体联系人的资料页（属 B 组）；`check_new_friends` 需要「新的朋友」页面。
+> 这些都需要额外授权或进一步探测，没有硬做。
+
 ### Linux 扩展接口（不在 141 项里）
 
 这些是 Linux 侧为了好用额外提供的，Windows 没有同名方法：
@@ -192,7 +215,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
 | **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
 | **S2**（已完成 5/32） | 媒体发送、引用、@、转发 | +5 | **21.05%** | 其余（自动回复、save_media、监听封装）留待后续 |
-| **S3**（进行中 15/39） | 零风险工具 + 通讯录只读枚举 + 历史滚动原型 | +15 | **32.33%** | 剩余：群成员、好友设置、save_chatfiles、搜索聊天记录 |
+| **S3**（进行中 19/39） | 零风险工具 + 通讯录枚举（含分区）+ 历史滚动原型 | +19 | **35.34%** | 剩余：资料页/群成员/设置类，均需授权 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
 
 > "累计对齐率" = 该阶段结束时已可达项 / 133。目标是 **≥85%**，即做到 S3 收尾
@@ -277,7 +300,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Settings.change_language` | A | planned | S4 |  |
 | `WeChatAuto.Settings.change_style` | A | planned | S4 |  |
 | `WeChatAuto.Settings.notification_alert` | A | planned | S4 |  |
-| `utils.get_focused_element` | A | planned | S3 | AT-SPI 有 FOCUSED 状态可用 |
+| `utils.get_focused_element` | A | implemented | S3 | AT-SPI 的 FOCUSED 状态，已实现 |
 | `Navigator.find_friend_in_SessionList` | B | implemented | S1 | 第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形） |
 | `Navigator.open_chatSearch_window` | B | planned | S3 | 搜索窗口结构需适配 |
 | `Navigator.open_chat_history` | B | planned | S3 | 聊天记录窗口 + 虚拟列表 |
@@ -307,13 +330,13 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Contacts.get_groupMembers_info` | B | planned | S3 |  |
 | `WeChatAuto.Contacts.get_groups_info` | B | implemented | S3 | 依赖搜索结果面板结构 |
 | `WeChatAuto.Contacts.get_offAcc_detail` | B | planned | S3 | 同上 |
-| `WeChatAuto.Contacts.get_offAcc_info` | B | planned | S3 |  |
+| `WeChatAuto.Contacts.get_offAcc_info` | B | implemented | S3 | Linux 客户端把公众号与服务号合并为一个分区，两个方法返回同一份列表 |
 | `WeChatAuto.Contacts.get_recent_groups` | B | planned | S3 |  |
 | `WeChatAuto.Contacts.get_serAcc_detail` | B | planned | S3 | 同上 |
-| `WeChatAuto.Contacts.get_serAcc_info` | B | planned | S3 |  |
+| `WeChatAuto.Contacts.get_serAcc_info` | B | implemented | S3 | 同上：与 get_offAcc_info 共用「公众号、服务号」分区 |
 | `WeChatAuto.Contacts.get_tags` | B | planned | S3 | 通讯录管理界面分区遍历 |
 | `WeChatAuto.Contacts.get_wecom_friends_detail` | B | planned | S3 | 同上 |
-| `WeChatAuto.Contacts.get_wecom_friends_info` | B | planned | S3 |  |
+| `WeChatAuto.Contacts.get_wecom_friends_info` | B | implemented | S3 |  |
 | `WeChatAuto.Files.export_recent_files` | B | planned | S3 | 同上 |
 | `WeChatAuto.Files.save_chatfiles` | B | planned | S3 | 聊天文件窗口遍历 + 另存 |
 | `WeChatAuto.Files.send_files_to_friend` | B | implemented | S2 | 微信是否接受 text/uri-list 未验证；退路是原生文件对话框 |
