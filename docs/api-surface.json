@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "e954cc5",
+  "git_head": "a583a23",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -19,20 +19,20 @@
   "summary": {
     "total": 141,
     "grades": {
-      "A": 56,
-      "B": 77,
+      "A": 55,
+      "B": 78,
       "C": 8
     },
     "statuses": {
-      "implemented": 11,
-      "planned": 122,
+      "implemented": 23,
+      "planned": 110,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 11,
-    "alignment_rate": 0.0827,
-    "alignment_rate_vs_total": 0.078
+    "implemented": 23,
+    "alignment_rate": 0.1729,
+    "alignment_rate_vs_total": 0.1631
   },
   "entries": [
     {
@@ -81,12 +81,12 @@
       ],
       "doc": "该方法用于在会话列表中寻找好友(非公众号)。",
       "linux": {
-        "grade": "A",
-        "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形）"
       }
     },
     {
@@ -826,8 +826,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S0",
         "note": "截图 + 像素判定（与 Windows 同一套启发式）"
       }
@@ -2039,8 +2039,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": "无 UIA 私有属性，未读只能按 [N条] 文本推断"
       }
@@ -2084,8 +2084,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": ""
       }
@@ -2104,8 +2104,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": ""
       }
@@ -2295,8 +2295,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": "多会话循环发送"
       }
@@ -2456,8 +2456,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": "用「列表项 name 序列 diff」替代 runtime_id"
       }
@@ -2498,8 +2498,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -2520,8 +2520,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -2771,8 +2771,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": "无 FullDescription(30159)，只能逐项累加"
       }
@@ -2807,8 +2807,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": "无 class_name，按文本前缀推断类型"
       }
@@ -2847,8 +2847,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": "无 automation_id，靠名称正则"
       }

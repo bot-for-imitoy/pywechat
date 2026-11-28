@@ -191,6 +191,35 @@ class X11:
         self._run(cmd)
         return path
 
+    def capture_rgb(self, region: tuple[int, int, int, int],
+                    scale: int = 1) -> tuple[int, int, bytes]:
+        """按区域抓图并直接解码成 RGB24 字节流（不落地 PNG、不依赖 Pillow）。
+
+        :param region: (x, y, w, h)，物理像素
+        :param scale: 整数降采样倍数（1=原始）。方向判定不需要高分辨率，
+            降到 2 或 4 能把像素比较量降一个数量级。
+        :return: (width, height, bytes)，bytes 长度为 width*height*3
+
+        实现上让 ffmpeg 输出 ``-f rawvideo -pix_fmt rgb24 -`` 到 stdout，
+        避免 PNG 编解码与临时文件。
+        """
+        ffmpeg = self._which('ffmpeg')
+        x, y, w, h = (int(v) for v in region)
+        w, h = max(w, 1), max(h, 1)
+        scale = max(int(scale), 1)
+        cmd = [ffmpeg, '-loglevel', 'error', '-f', 'x11grab',
+               '-video_size', f'{w}x{h}', '-i', f'{self.display}+{x},{y}',
+               '-frames:v', '1']
+        if scale > 1:
+            cmd += ['-vf', f'scale=iw/{scale}:ih/{scale}:flags=neighbor']
+            w, h = max(w // scale, 1), max(h // scale, 1)
+        cmd += ['-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
+        out = self._run(cmd).stdout
+        need = w * h * 3
+        if len(out) < need:
+            return 0, 0, b''
+        return w, h, out[:need]
+
     # -- 窗口 ------------------------------------------------------------- #
     def screen_size(self) -> tuple[int, int]:
         out = self._run([self._which('xdotool'), 'getdisplaygeometry']).stdout.decode()

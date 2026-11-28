@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from . import compat
+from . import compat, empirical, monitor, parsing, pixels, sessions
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -63,6 +63,80 @@ class Messages:
             results.append(rt.send_text(friend, text))
         return results[-1] if len(results) == 1 else results
 
+
+    @staticmethod
+    def dump_sessions(chat_only: bool = False, is_maximize: Optional[bool] = None,
+                      close_weixin: Optional[bool] = None):
+        """会话列表全量：``[(名称, 最后聊天时间, 最后聊天内容)]``。
+
+        与 Windows 返回结构一致。只读，不点击任何会话。
+        注：Linux 侧会话列表目前不做分页（实测 27 个会话一次性可见）。
+        """
+        rt = _rt()
+        return sessions.dump_sessions(rt.session_rows(), chat_only=chat_only)
+
+    @staticmethod
+    def dump_recent_sessions(recent: str = 'Today', chat_only: bool = False,
+                             is_maximize: Optional[bool] = None,
+                             close_weixin: Optional[bool] = None):
+        """按时间窗口取会话：``Today`` / ``Yesterday`` / ``Week`` / ``Month`` / ``Year``。"""
+        rt = _rt()
+        return sessions.dump_recent_sessions(rt.session_rows(), recent=recent,
+                                             chat_only=chat_only)
+
+    @staticmethod
+    def send_messages_to_friends(friends: list[str], messages: list[list[str]],
+                                 send_delay: Optional[float] = None,
+                                 is_maximize: Optional[bool] = None,
+                                 close_weixin: Optional[bool] = None):
+        """给多个会话各发一批消息。
+
+        **批量不等于绕过安全闸**：每一条都走 `Runtime.send_text` ——
+        白名单、限速、dry_run、以及"当前会话标题必须等于目标"的复核，
+        与单发完全一致。任何一条被拦，整批立即中止（不做静默跳过）。
+        """
+        if not friends or not messages:
+            raise ValueError('friends / messages 不能为空')
+        if len(friends) != len(messages):
+            raise ValueError(f'friends({len(friends)}) 与 messages({len(messages)}) 长度必须一致')
+        rt = _rt()
+        results = []
+        for friend, batch in zip(friends, messages):
+            if isinstance(batch, str) or not hasattr(batch, '__iter__'):
+                raise ValueError(f'{friend!r} 的消息必须是列表')
+            for text in batch:
+                results.append(rt.send_text(friend, text))   # 逐条过闸
+        return results
+
+    @staticmethod
+    def check_new_messages(is_maximize: Optional[bool] = None,
+                           search_pages: Optional[int] = None,
+                           close_weixin: Optional[bool] = None,
+                           *, open_chat: bool = False):
+        """检查会话列表里的新消息。
+
+        :param open_chat: 是否真的打开会话去取正文。
+            **Linux 默认 False**（与 Windows 的差异，见 docs/DEVIATIONS.md）：
+            默认只返回 ``{会话名: 未读数}``，不点击任何会话；传 True 时才逐个打开，
+            且仍然受 AllowList 约束（不在名单里的会话会被跳过并写审计）。
+        """
+        rt = _rt()
+        rows = rt.session_rows()
+        summary = sessions.unread_summary(rows)
+        if not open_chat:
+            return summary
+        out = {}
+        for name, count in summary.items():
+            try:
+                rt.config.policy.allow.check(name)
+            except Exception:
+                rt.config.policy.audit.record('check_new_messages', name,
+                                              dry_run=rt.config.policy.dry_run,
+                                              ok=False, note='not_in_allowlist')
+                continue
+            rt.open_chat(name)
+            out[name] = rt.read_messages(max(count, 1))
+        return out
 
 # --------------------------------------------------------------------------- #
 # 工具
@@ -120,6 +194,23 @@ class Tools:
             return None
 
     @staticmethod
+    def is_my_bubble(bubble, left_width: int = empirical.BUBBLE_LEFT_WIDTH,
+                     threshold: int = empirical.BUBBLE_THRESHOLD):
+        """判断一条消息是否自己发的。
+
+        **Windows 也是这么做的**：`Tools.is_my_bubble` 不读 UIA 属性，而是截图后
+        统计消息左侧 65px 里"非背景"的像素数，有头像就是对方发的；超长消息
+        （top<0）改判右侧绿色像素。Linux 侧沿用同一套启发式，只是截图换成
+        ffmpeg 的 RGB24 直出（不引入 Pillow）。
+
+        :param bubble: `LinuxElement` / `(x, y, w, h)` / 带 `rectangle()` 的对象
+        :return: True=自己 / False=对方 / None=无法判定（矩形空、截图失败）
+        """
+        rt = _rt()
+        return pixels.is_my_bubble(rt.x11, bubble, left_width=left_width,
+                                   threshold=threshold)
+
+    @staticmethod
     def move_window_to_center(Window: dict = None, Window_handle: int = 0):
         '''把主窗口挪到屏幕中央并返回窗口对象。'''
         rt = _rt()
@@ -166,6 +257,19 @@ class Navigator:
         rt = _rt()
         path = rt.client.capture_login_qrcode(img_path)
         return bool(path)
+
+    @staticmethod
+    def find_friend_in_SessionList(friend: str,
+                                   is_maximize: Optional[bool] = None,
+                                   search_pages: Optional[int] = None):
+        """在会话列表里查找好友（**只读，不点击**）。
+
+        :return: ``(is_find, row)``。与 Windows 的差异：第二项返回 `ChatRow`
+            而不是主窗口对象（见 docs/DEVIATIONS.md）。
+        """
+        rt = _rt()
+        row = sessions.find_session_row(rt.session_rows(), friend)
+        return (row is not None, row)
 
     @staticmethod
     def open_dialog_window(friend: str, select: bool = False,
@@ -220,7 +324,53 @@ class Moments:
 
 @compat.finalize
 class Monitor:
-    '''消息监听。'''
+    """消息监听。全部支持 `stop` / `duration` 双重中断，不会死循环。"""
+
+    @staticmethod
+    def listen_on_sessionList(duration: str = '30s', maxPages: Optional[int] = None,
+                              scroll_delay: Optional[float] = None,
+                              is_maximize: Optional[bool] = None,
+                              close_weixin: Optional[bool] = None, *,
+                              stop=None, interval: Optional[float] = None,
+                              on_event=None):
+        """监听会话列表，返回 ``{会话名: 新增未读数}``（不打开会话）。"""
+        rt = _rt()
+        return monitor.listen_on_session_list(
+            rt.client, duration=duration, interval=interval or scroll_delay or 1.0,
+            stop=stop, on_event=on_event)
+
+    @staticmethod
+    def listen_on_newMessages(duration: str = '30s', maxPages: Optional[int] = None,
+                              scroll_delay: Optional[float] = None,
+                              is_maximize: Optional[bool] = None,
+                              close_weixin: Optional[bool] = None, *,
+                              stop=None, interval: Optional[float] = None,
+                              on_event=None):
+        """监听会话列表，返回 ``{会话名: [{'unread','preview','ts'}]}``。"""
+        rt = _rt()
+        return monitor.listen_on_new_messages(
+            rt.client, duration=duration, interval=interval or scroll_delay or 1.0,
+            stop=stop, on_event=on_event)
+
+    @staticmethod
+    def listen_on_chat(dialog_window=None, duration: str = '30s',
+                       groupMembers: Optional[list] = None,
+                       save_file: bool = False, save_media: bool = False,
+                       target_folder: Optional[str] = None,
+                       close_dialog_window: bool = False, *,
+                       stop=None, interval: float = 1.0, on_event=None):
+        """监听**当前已打开**会话里的新消息。
+
+        `groupMembers` / `save_file` / `save_media` / `target_folder` 尚未实现，
+        传了会抛 NotImplementedError（不静默忽略）。
+        """
+        if groupMembers or save_file or save_media or target_folder:
+            raise NotImplementedError(
+                '[pyweixin.linux] listen_on_chat 的 groupMembers/save_file/'
+                'save_media/target_folder 尚未实现（等级 B，阶段 S2）')
+        rt = _rt()
+        return monitor.listen_on_chat(rt.client, dialog_window, duration=duration,
+                                      interval=interval, stop=stop, on_event=on_event)
 
 
 @compat.finalize
@@ -264,3 +414,29 @@ def _attach_flat_helpers() -> None:
 
 
 _attach_flat_helpers()
+
+
+# --------------------------------------------------------------------------- #
+# utils：真实实现（覆盖 compat 挂上的桩）
+# --------------------------------------------------------------------------- #
+def _utils_get_new_message_num(main_window=None, is_maximize: Optional[bool] = None,
+                               close_weixin: Optional[bool] = None) -> int:
+    """未读总数。**没有未读返回 0，不是 None**；默认排除"消息免打扰"会话。"""
+    return sessions.total_unread(_rt().session_rows())
+
+
+def _utils_scan_for_new_messages(main_window=None, delay: float = 0.3,
+                                 is_maximize: Optional[bool] = None,
+                                 close_weixin: Optional[bool] = None) -> dict:
+    """扫一遍会话列表，返回 ``{会话名: 未读数}``（不含免打扰）。"""
+    return sessions.unread_summary(_rt().session_rows())
+
+
+def _utils_parse_messages(details):
+    """``(contents, senders, message_types)``；发送者拿不到就是 None。"""
+    return parsing.parse_messages(details)
+
+
+utils.get_new_message_num = _utils_get_new_message_num
+utils.scan_for_new_messages = _utils_scan_for_new_messages
+utils.parse_messages = _utils_parse_messages

@@ -121,6 +121,7 @@ OVERRIDES = {
     'Tools.where_userlib_folder': ('B', 'S4', '路径需从进程参数推导'),
     'Tools.is_my_bubble': ('B', 'S0', '截图 + 像素判定（与 Windows 同一套启发式）'),
     'Tools.is_group_chat': ('B', 'S1', '群聊标题栏是否有可读成员数 label 待实测'),
+    'Navigator.find_friend_in_SessionList': ('B', 'S1', '第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形）'),
     'Tools.is_sns_at_bottom': ('B', 'S4', '朋友圈列表底部判定'),
     'utils.At': ('B', 'S2', '@ 弹层需逐字输入触发，剪贴板粘贴大概率无效'),
     'utils.At_all': ('B', 'S2', '同上'),
@@ -162,6 +163,19 @@ IMPLEMENTED = frozenset({
     'Tools.language_detector',
     'Tools.get_weixin_hwnd',
     'Tools.move_window_to_center',
+    # ---- S1 ----
+    'WeChatAuto.Messages.dump_sessions',
+    'WeChatAuto.Messages.dump_recent_sessions',
+    'WeChatAuto.Messages.send_messages_to_friends',
+    'WeChatAuto.Messages.check_new_messages',
+    'Navigator.find_friend_in_SessionList',
+    'Tools.is_my_bubble',
+    'WeChatAuto.Monitor.listen_on_sessionList',
+    'WeChatAuto.Monitor.listen_on_newMessages',
+    'WeChatAuto.Monitor.listen_on_chat',
+    'utils.get_new_message_num',
+    'utils.scan_for_new_messages',
+    'utils.parse_messages',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）

@@ -33,11 +33,11 @@ def main() -> int:
 
     # 0) 白名单闸门:陌生人必须在触碰 UI 之前被拒
     try:
-        assert_allowed_recipient('25王超越')
+        assert_allowed_recipient('<非白名单会话>')
         step('白名单拦截', ok=False, note='竟然放行了!')
         return 1
     except RecipientNotAllowed as exc:
-        step('白名单拦截', ok=True, rejected='25王超越', error=type(exc).__name__)
+        step('白名单拦截', ok=True, rejected='<非白名单会话>', error=type(exc).__name__)
 
     text = f'[pyweixin][linux] 闭环测试 {time.strftime("%Y-%m-%d %H:%M:%S")}'
     bot.open_chat('文件传输助手')

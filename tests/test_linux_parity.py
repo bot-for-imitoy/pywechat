@@ -251,14 +251,14 @@ class TestSafetyDefaults(unittest.TestCase):
 
 class TestEmpirical(unittest.TestCase):
     def test_parse_row_with_unread_and_mute(self):
-        row = empirical.parse_chat_row('公众号\n[5条] 迷你世界粉丝阵地: 直播\n20:00\n')
+        row = empirical.parse_chat_row('公众号\n[5条] 某某直播间: 直播\n20:00\n')
         self.assertEqual(row.name, '公众号')
         self.assertEqual(row.unread, 5)
         self.assertFalse(row.muted)
 
     def test_parse_row_muted(self):
-        row = empirical.parse_chat_row('VIP550群【招商信诺】\n\n\n消息免打扰\n')
-        self.assertEqual(row.name, 'VIP550群【招商信诺】')
+        row = empirical.parse_chat_row('测试群B\n\n\n消息免打扰\n')
+        self.assertEqual(row.name, '测试群B')
         self.assertTrue(row.muted)
         self.assertEqual(row.unread, 0)
 

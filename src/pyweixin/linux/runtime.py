@@ -141,6 +141,10 @@ class Runtime:
         if not self.is_logged_in():
             raise LinuxRuntimeError('not_login', '微信未登录（或停在登录窗口）')
 
+    def open_chat(self, friend: str):
+        """打开会话（导航动作，不受白名单限制；发送才受限）。"""
+        return self._call(self.client.open_chat, friend)
+
     def current_chat(self) -> Optional[str]:
         return self._call(self.client.current_chat)
 
@@ -150,9 +154,36 @@ class Runtime:
         rows = self._call(self.client.session_rows)
         return [parse_chat_row(r) for r in rows]
 
+    def message_elements(self) -> list:
+        """当前会话消息项元素（带 rect），供方向判定使用。"""
+        return self._call(self.client.message_items)
+
+    def session_elements(self) -> list:
+        """会话列表项元素（带 rect）。"""
+        return self._call(self.client.session_items)
+
+    @property
+    def x11(self):
+        """X11 原语（截图/RGB 抓取）；会触发驱动创建。"""
+        return self.driver.x11
+
     def read_messages(self, count: int = 10) -> list[Message]:
+        """读当前会话最近 `count` 条消息（只读）。"""
         raw = self._call(self.client.read_messages, count)
-        return [Message(**m) if isinstance(m, dict) else m for m in raw]
+        out: list[Message] = []
+        for item in raw:
+            if isinstance(item, Message):
+                out.append(item)
+                continue
+            out.append(Message(
+                content=item.get('content', ''),
+                kind=item.get('kind') or item.get('type') or 'text',
+                sender=item.get('sender'),
+                is_self=item.get('is_self'),
+                ts=item.get('ts'),
+                raw=item.get('raw'),
+            ))
+        return out
 
     # -- 发送（受策略约束） ------------------------------------------------- #
     def send_text(self, friend: str, text: str) -> Any:

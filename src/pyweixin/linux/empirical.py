@@ -66,8 +66,8 @@ def parse_chat_row(raw_name: str) -> ChatRow:
     输入形如::
 
         文件传输助手\\n\\n\\n
-        公众号\\n[5条] 迷你世界粉丝阵地: ...\\n20:00\\n
-        VIP550群【...】\\n\\n\\n消息免打扰\\n
+        某公众号\\n[5条] 某某直播间: ...\\n20:00\\n
+        某测试群\\n\\n\\n消息免打扰\\n
     '''
     raw = raw_name or ''
     lines = [ln.strip() for ln in raw.split('\n')]
@@ -163,3 +163,82 @@ MESSAGE_LIST_TITLES = ('消息', 'Messages', '訊息')
 
 #: 会话列表的 AT-SPI 名称（多语言）。
 SESSION_LIST_TITLES = ('会话', 'Chats', '對話')
+
+
+# --------------------------------------------------------------------------- #
+# 时间：时长解析与会话时间分类
+# --------------------------------------------------------------------------- #
+_DURATION_UNITS = (('min', 60.0), ('h', 3600.0), ('s', 1.0))
+
+
+def parse_duration(duration) -> Optional[float]:
+    '''把 ``'30s'`` / ``'2min'`` / ``'1h'`` 或数字转成秒。
+
+    与 Windows `Tools.match_duration` 语义一致（单位 min/h/s），但：
+    * 接受数字（直接当作秒）；
+    * 非法输入返回 ``None`` 而不是静默变成别的值（Windows 会返回 None，保持一致）。
+    '''
+    if duration is None:
+        return None
+    if isinstance(duration, (int, float)):
+        return float(duration)
+    text = str(duration).strip().lower()
+    if not text:
+        return None
+    for unit, factor in _DURATION_UNITS:      # 顺序重要：min 必须先于 h/s
+        if text.endswith(unit):
+            try:
+                return float(text[:-len(unit)]) * factor
+            except ValueError:
+                return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+#: 会话时间戳的分类口径
+TS_BUCKETS = ('today', 'yesterday', 'week', 'month', 'year', 'older', 'unknown')
+
+#: `dump_recent_sessions(recent=...)` 的窗口定义
+RECENT_WINDOWS: dict[str, frozenset[str]] = {
+    'Today': frozenset({'today'}),
+    'Yesterday': frozenset({'yesterday'}),
+    'Week': frozenset({'today', 'yesterday', 'week'}),
+    'Month': frozenset({'today', 'yesterday', 'week', 'month'}),
+    'Year': frozenset({'today', 'yesterday', 'week', 'month', 'year'}),
+}
+
+_WEEKDAY_TS = re.compile(r'^星期[一二三四五六日]\s*\d{1,2}:\d{2}$')
+_MONTH_DAY_TS = re.compile(r'^(\d{1,2})月(\d{1,2})日(\s*\d{1,2}:\d{2})?$')
+_FULL_DATE_TS = re.compile(r'^(\d{4})年(\d{1,2})月(\d{1,2})日(\s*\d{1,2}:\d{2})?$')
+
+
+def classify_ts(ts: str, now=None) -> str:
+    '''把一个会话时间戳归类到 `TS_BUCKETS` 之一。
+
+    只做"粗粒度"归类（够 `dump_recent_sessions` 用），不追求精确到分钟：
+    没有年份的 `M月D日` 一律按"今年"处理（跨年那一周会有误差，已记录在偏差里）。
+    '''
+    import datetime as _dt
+
+    text = (ts or '').strip()
+    if not text:
+        return 'unknown'
+    if re.fullmatch(r'\d{1,2}:\d{2}', text):
+        return 'today'
+    if text.startswith('昨天'):
+        return 'yesterday'
+    if text.startswith('前天'):
+        return 'older'
+    if _WEEKDAY_TS.match(text):
+        return 'week'
+    m = _FULL_DATE_TS.match(text)
+    if m:
+        year = int(m.group(1))
+        this_year = (now or _dt.datetime.now()).year
+        return 'year' if year == this_year else 'older'
+    m = _MONTH_DAY_TS.match(text)
+    if m:
+        return 'month'
+    return 'unknown'

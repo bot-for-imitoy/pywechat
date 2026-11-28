@@ -118,14 +118,6 @@ def is_allowed_recipient(friend: str, allowed=None) -> bool:
 class LinuxWeChat:
     '''一个绑定到某个 X display 的微信操作句柄。'''
 
-    #: 消息类型的文本前缀(AT-SPI 没有 class_name,只能按 name 文本推断)
-    _TYPE_PREFIXES = (
-        ('[图片]', '图片'), ('[视频]', '视频'), ('[文件]', '文件'),
-        ('[链接]', '链接'), ('[小程序]', '小程序'), ('[动画表情]', '动画表情'),
-        ('[语音]', '语音'), ('[视频号]', '视频号'), ('[聊天记录]', '聊天记录'),
-        ('[微信红包]', '微信红包'), ('[微信转账]', '微信转账'),
-    )
-
     #: 只含时间的分割行,如 "20:20" / "昨天 08:08" / "2026年11月26日 20:20"
     _TIME_ONLY = re.compile(
         r'^(\d{1,2}:\d{2}|昨天\s*\d{1,2}:\d{2}|前天\s*\d{1,2}:\d{2}'
@@ -199,6 +191,13 @@ class LinuxWeChat:
         if not spec.exists(timeout=2):
             raise NotFoundError('找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)')
         return spec
+
+    def session_items(self) -> list:
+        """会话列表项的原始元素（带 rect），供方向/定位类能力使用。
+
+        只读、不点击。
+        """
+        return self._session_list().children()
 
     def session_rows(self) -> list[str]:
         """枚举会话列表项的原始 name（形如 ``备注\\n预览\\n时间``）。
@@ -474,10 +473,19 @@ class LinuxWeChat:
 
     @classmethod
     def _classify(cls, content: str) -> str:
-        for prefix, kind in cls._TYPE_PREFIXES:
-            if content.startswith(prefix):
-                return kind
-        return '文本'
+        """消息类型推断。统一走 `linux.empirical.classify_text`（返回 text/image/...）。"""
+        try:
+            from .linux.empirical import classify_text
+            return classify_text(content)
+        except Exception:      # 极端情况下退回纯文本，不影响正文
+            return 'text'
+
+    def message_items(self) -> list:
+        """当前会话可见消息项的原始元素（带 rect），用于方向判定/截图。
+
+        与 `read_messages` 的区别：这里返回元素而不是解析后的 dict。
+        """
+        return self._message_list().children()
 
     def read_messages(self, count: int = 10) -> list[dict]:
         '''读取当前会话最近 `count` 条消息。
