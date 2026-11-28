@@ -29,6 +29,7 @@ class ScrollStats:
     rows_per_screen: list[int] = field(default_factory=list)
     added: int = 0
     duplicates: int = 0
+    expected: int = 0        # 分区头声明的条目数（0=未知）
     stopped_reason: str = ''
 
     @property
@@ -39,7 +40,8 @@ class ScrollStats:
     def to_dict(self) -> dict:
         return {'screens': self.screens, 'rows_per_screen': self.rows_per_screen,
                 'avg_rows': round(self.avg_rows, 1), 'added': self.added,
-                'duplicates': self.duplicates, 'stopped_reason': self.stopped_reason}
+                'duplicates': self.duplicates, 'expected': self.expected,
+                'stopped_reason': self.stopped_reason}
 
 
 def _fresh(container):
@@ -65,6 +67,23 @@ def scroll_by(rt, element, clicks: int) -> None:
     '''在元素中心滚动。clicks>0 向上，<0 向下。'''
     x, y = _center(element)
     rt.x11.scroll(x, y, clicks)
+
+
+def scroll_to_top(rt, container, *, clicks: int = 40, settle: float = 0.35) -> None:
+    '''把列表滚回顶部（多滚一些，幂等）。'''
+    try:
+        scroll_by(rt, container, clicks)
+        time.sleep(settle)
+    except Exception:
+        pass
+
+
+def scroll_to_bottom(rt, container, *, clicks: int = 40, settle: float = 0.35) -> None:
+    try:
+        scroll_by(rt, container, -clicks)
+        time.sleep(settle)
+    except Exception:
+        pass
 
 
 def collect_by_scroll(rt, container, *, max_screens: int = 5, step: int = 3,

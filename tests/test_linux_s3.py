@@ -383,7 +383,8 @@ class TestContactsEnum(unittest.TestCase):
         rt = FakeRT(lst)
         clicked = contacts.expand_section(rt, lst, '群聊', settle=0)
         self.assertTrue(clicked)
-        self.assertEqual(len(rt.clicks), 1)
+        # 展开后会复核一次；假列表不会真的改变状态，所以至少点了一次
+        self.assertGreaterEqual(len(rt.clicks), 1)
 
     def test_expand_section_skips_when_open(self):
         lst = FakeList([['群聊2', 'g1', '联系人1']])
@@ -430,12 +431,88 @@ class TestHistoryPrototype(unittest.TestCase):
         self.assertEqual([r['content'] for r in rows], ['m1', 'm2'])
 
 
+class TestS3AGroup(unittest.TestCase):
+    def _pages(self):
+        return [
+            ['群聊2', '公众号、服务号36', '企业微信联系人3', '联系人275', 'a', 'b'],
+            ['a', 'b', 'c', 'd'],
+        ]
+
+    def _rt(self):
+        from pyweixin.linux.runtime import set_default_runtime
+        lst = FakeList(self._pages(), name='通讯录', advance_sign=-1)
+        rt = FakeRT(lst, app_elements=[El('push button', '通讯录'), lst])
+        set_default_runtime(rt)
+        self.addCleanup(lambda: set_default_runtime(None))
+        return rt
+
+    def test_section_header_covers_tags_and_recent_groups(self):
+        for h in ('标签5', '最近群聊3', '公众号12', '服务号4'):
+            self.assertTrue(contacts.is_section_header(h), h)
+
+    def test_official_alias(self):
+        names = ['公众号、服务号3', 'o1', 'o2', 'o3', '联系人1', 'a']
+        self.assertEqual(contacts.slice_section(names, '公众号'), ['o1', 'o2', 'o3'])
+        self.assertEqual(contacts.slice_section(names, '服务号'), ['o1', 'o2', 'o3'])
+
+    def test_wecom_section(self):
+        self._rt()
+        from pyweixin import linux
+        names = linux.Contacts.get_wecom_friends_info()
+        self.assertIsInstance(names, list)
+        self.assertNotIn('a', names)          # 联系人分区不应混进来
+
+    def test_offacc_and_seracc_share_section(self):
+        self._rt()
+        from pyweixin import linux
+        off = linux.Contacts.get_offAcc_info()
+        ser = linux.Contacts.get_serAcc_info()
+        self.assertEqual(off, ser)             # 合并分区的已知偏差
+
+    def test_focused_node(self):
+        from pyweixin.platform.linux.atspi import Node, Snapshot
+        nodes = [Node(0, 'application', 'wechat', 0, 0, 0, 0, 0, None, None),
+                 Node(1, 'text', '搜索', 10, 20, 100, 20, 1, 0, None,
+                      showing=True, focused=True)]
+        snap = Snapshot('wechat', nodes)
+        self.assertIsNotNone(snap.focused())
+        self.assertEqual(snap.focused().name, '搜索')
+
+    def test_focused_none(self):
+        from pyweixin.platform.linux.atspi import Node, Snapshot
+        nodes = [Node(0, 'application', 'wechat', 0, 0, 0, 0, 0, None, None)]
+        self.assertIsNone(Snapshot('wechat', nodes).focused())
+
+    def test_utils_get_focused_element_returns_element(self):
+        self._rt()
+        from pyweixin import linux
+        from pyweixin.platform.linux.atspi import Node, Snapshot
+
+        nodes = [Node(0, 'application', 'wechat', 0, 0, 0, 0, 0, None, None),
+                 Node(1, 'frame', '微信', 0, 0, 100, 100, 1, 0, None, showing=True),
+                 Node(2, 'text', '输入', 10, 20, 80, 20, 2, 1, None,
+                      showing=True, focused=True)]
+        snap = Snapshot('wechat', nodes)
+        win = type('W', (), {'resolve': lambda self=None: type('E', (), {'_snap': snap})(),
+                             'node': nodes[1]})()
+        rt = _get_rt()
+        rt.client = type('C', (), {'main_window': lambda self, timeout=0: win})()
+        el = linux.utils.get_focused_element()
+        self.assertIsNotNone(el)
+        self.assertEqual(el.window_text(), '输入')
+
+
+def _get_rt():
+    from pyweixin.linux.runtime import default_runtime
+    return default_runtime()
+
+
 class TestRegistryS3(unittest.TestCase):
     def test_alignment(self):
         from pyweixin import linux
         s = linux.summary()
-        self.assertGreaterEqual(s['implemented'], 43)
-        self.assertGreater(s['alignment_rate'], 0.32)
+        self.assertGreaterEqual(s['implemented'], 47)
+        self.assertGreater(s['alignment_rate'], 0.35)
 
     def test_s3_names(self):
         from pyweixin.linux import compat

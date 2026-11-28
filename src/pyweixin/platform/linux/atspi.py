@@ -54,10 +54,10 @@ class Node:
 
     __slots__ = ('index', 'role', 'name', 'x', 'y', 'w', 'h', 'depth',
                  'parent', 'children', 'showing', 'sensitive', 'selected',
-                 'obj')
+                 'focused', 'obj')
 
     def __init__(self, index, role, name, x, y, w, h, depth, parent, obj,
-                 showing=False, sensitive=True, selected=False):
+                 showing=False, sensitive=True, selected=False, focused=False):
         self.index = index
         self.role = role
         self.name = name
@@ -71,6 +71,7 @@ class Node:
         self.showing = showing
         self.sensitive = sensitive
         self.selected = selected
+        self.focused = focused
         self.obj = obj
 
     @property
@@ -133,6 +134,13 @@ class Snapshot:
                    visible_only: bool = False) -> Optional[Node]:
         hits = self.find(match, root=root, visible_only=visible_only)
         return hits[0] if hits else None
+
+    def focused(self) -> Optional[Node]:
+        """当前持有键盘焦点的节点（AT-SPI 的 FOCUSED 状态）。"""
+        for n in self.nodes:
+            if n.focused:
+                return n
+        return None
 
     def path_to_root(self, node: Node) -> list[Node]:
         out = [node]
@@ -262,9 +270,10 @@ class AtspiSession:
                 st = obj.get_state_set()
                 return (st.contains(Atspi.StateType.SHOWING),
                         st.contains(Atspi.StateType.SENSITIVE),
-                        st.contains(Atspi.StateType.SELECTED))
+                        st.contains(Atspi.StateType.SELECTED),
+                        st.contains(Atspi.StateType.FOCUSED))
             except Exception:
-                return (False, True, False)
+                return (False, True, False, False)
 
         def make(obj, depth, parent) -> int:
             # 物理像素:AT-SPI 上报的是 96 DPI 逻辑坐标
@@ -272,10 +281,11 @@ class AtspiSession:
             if scale != 1.0:
                 x, y, w, h = (int(round(x * scale)), int(round(y * scale)),
                               int(round(w * scale)), int(round(h * scale)))
-            showing, sensitive, selected = states(obj)
+            showing, sensitive, selected, focused = states(obj)
             idx = len(nodes)
             nodes.append(Node(idx, role_name(obj), node_name(obj), x, y, w, h,
-                              depth, parent, obj, showing, sensitive, selected))
+                              depth, parent, obj, showing, sensitive, selected,
+                              focused))
             return idx
 
         root_idx = make(app, 0, None)

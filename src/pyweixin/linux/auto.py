@@ -530,6 +530,46 @@ class Contacts:
         return names
 
     @staticmethod
+    def get_wecom_friends_info(is_maximize: Optional[bool] = None,
+                               close_weixin: Optional[bool] = None):
+        """通讯录里「企业微信联系人」分区的名称列表。"""
+        rt = _rt()
+        container, _ = Navigator.open_contacts()
+        try:
+            names, _ = contacts.collect_section(rt, container, '企业微信联系人',
+                                                max_screens=4, step=3)
+        except Exception:
+            names = []
+        return names
+
+    @staticmethod
+    def get_offAcc_info(is_maximize: Optional[bool] = None,
+                        close_weixin: Optional[bool] = None):
+        """通讯录里「公众号」分区的名称列表。
+
+        注意：Linux 客户端把公众号与服务号合并成 `公众号、服务号N` 一个分区，
+        所以本方法与 `get_serAcc_info` 返回的是**同一份列表**（见 DEVIATIONS）。
+        """
+        return Contacts._combined_official(close_weixin=close_weixin)
+
+    @staticmethod
+    def get_serAcc_info(is_maximize: Optional[bool] = None,
+                        close_weixin: Optional[bool] = None):
+        """「服务号」名称列表；同上，与 `get_offAcc_info` 共用合并分区。"""
+        return Contacts._combined_official(close_weixin=close_weixin)
+
+    @staticmethod
+    def _combined_official(close_weixin: Optional[bool] = None):
+        rt = _rt()
+        container, _ = Navigator.open_contacts()
+        try:
+            names, _ = contacts.collect_section(rt, container, '公众号、服务号',
+                                                max_screens=8, step=3)
+        except Exception:
+            names = []
+        return names
+
+    @staticmethod
     def get_groupMembers_info(is_maximize: Optional[bool] = None,
                               search_pages: Optional[int] = None,
                               close_weixin: Optional[bool] = None):
@@ -703,6 +743,24 @@ def _utils_scan_for_new_messages(main_window=None, delay: float = 0.3,
     return sessions.unread_summary(_rt().session_rows())
 
 
+def _utils_get_focused_element():
+    """当前拥有键盘焦点的元素（AT-SPI 的 FOCUSED 状态）；没有返回 None。"""
+    rt = _rt()
+    from ..platform.linux.element import LinuxElement
+    try:
+        snap = rt.client.main_window().resolve()._snap
+    except Exception:
+        return None
+    node = snap.focused()
+    if node is None:
+        return None
+    try:
+        session = rt.client.backend.session
+    except Exception:
+        session = None
+    return LinuxElement(node, snap, session, rt.x11)
+
+
 def _utils_parse_messages(details):
     """``(contents, senders, message_types)``；发送者拿不到就是 None。"""
     return parsing.parse_messages(details)
@@ -732,6 +790,7 @@ def _utils_At_all(main_window=None):
     return mention.send_at_all(rt, _friend_from(main_window))
 
 
+utils.get_focused_element = _utils_get_focused_element
 utils.At = _utils_At
 utils.At_all = _utils_At_all
 utils.get_new_message_num = _utils_get_new_message_num

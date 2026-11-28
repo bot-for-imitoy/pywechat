@@ -132,7 +132,9 @@ OVERRIDES = {
     'utils.parse_chat_history': ('B', 'S3', '同上'),
     'utils.traverse_chatList': ('B', 'S3', '无焦点元素接口，改列表枚举 + 滚动'),
     'utils.traverse_chatHistoryList': ('B', 'S3', '同上'),
-    'utils.get_focused_element': ('A', 'S3', 'AT-SPI 有 FOCUSED 状态可用'),
+    'utils.get_focused_element': ('A', 'S3', 'AT-SPI 的 FOCUSED 状态，已实现'),
+    'WeChatAuto.Contacts.get_offAcc_info': ('B', 'S3', 'Linux 客户端把公众号与服务号合并为一个分区，两个方法返回同一份列表'),
+    'WeChatAuto.Contacts.get_serAcc_info': ('B', 'S3', '同上：与 get_offAcc_info 共用「公众号、服务号」分区'),
     'utils.ColorMatch.click_green_send_button': ('B', 'S4', 'ffmpeg 截图 + RGB 判定'),
     'utils.ColorMatch.click_gray_ellipsis_button': ('B', 'S4', '同上'),
 
@@ -198,6 +200,11 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Contacts.get_groups_info',
     'WeChatAuto.Messages.pull_messages',
     'WeChatAuto.Messages.dump_chat_history',
+    # ---- S3-A 组 ----
+    'WeChatAuto.Contacts.get_wecom_friends_info',
+    'WeChatAuto.Contacts.get_offAcc_info',
+    'WeChatAuto.Contacts.get_serAcc_info',
+    'utils.get_focused_element',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）

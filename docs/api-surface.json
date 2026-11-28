@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "bf31450",
+  "git_head": "5f3daed",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 43,
-      "planned": 90,
+      "implemented": 47,
+      "planned": 86,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 43,
-    "alignment_rate": 0.3233,
-    "alignment_rate_vs_total": 0.305
+    "implemented": 47,
+    "alignment_rate": 0.3534,
+    "alignment_rate_vs_total": 0.3333
   },
   "entries": [
     {
@@ -1522,10 +1522,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "Linux 客户端把公众号与服务号合并为一个分区，两个方法返回同一份列表"
       }
     },
     {
@@ -1581,10 +1581,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "同上：与 get_offAcc_info 共用「公众号、服务号」分区"
       }
     },
     {
@@ -1640,8 +1640,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": ""
       }
@@ -2751,10 +2751,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "AT-SPI 有 FOCUSED 状态可用"
+        "note": "AT-SPI 的 FOCUSED 状态，已实现"
       }
     },
     {
