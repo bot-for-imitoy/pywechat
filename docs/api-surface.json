@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "919a634",
+  "git_head": "bf31450",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 28,
-      "planned": 105,
+      "implemented": 43,
+      "planned": 90,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 28,
-    "alignment_rate": 0.2105,
-    "alignment_rate_vs_total": 0.1986
+    "implemented": 43,
+    "alignment_rate": 0.3233,
+    "alignment_rate_vs_total": 0.305
   },
   "entries": [
     {
@@ -240,8 +240,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
         "note": ""
       }
@@ -718,8 +718,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -737,8 +737,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -845,8 +845,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -914,8 +914,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -987,8 +987,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1005,8 +1005,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1023,8 +1023,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1041,8 +1041,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1077,8 +1077,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1113,8 +1113,8 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
         "note": ""
       }
@@ -1442,8 +1442,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": ""
       }
@@ -1482,8 +1482,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "依赖搜索结果面板结构"
       }
@@ -2063,8 +2063,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "同上；长历史需反复滚动"
       }
@@ -2152,8 +2152,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "列表虚拟化，需滚动 + 等待重绘"
       }

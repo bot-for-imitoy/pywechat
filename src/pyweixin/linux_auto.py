@@ -160,7 +160,25 @@ class LinuxWeChat:
         return win
 
     def is_logged_in(self) -> bool:
-        return bool(self.backend.is_logged_in())
+        """是否已登录。
+
+        不能只看「会话」列表：切到通讯录/朋友圈后那个列表会消失，
+        会被误判成未登录。这里改成：主窗口存在，且要么有「会话」列表，
+        要么有侧边栏的「通讯录」按钮（登录窗口没有这些）。
+        """
+        if bool(self.backend.is_logged_in()):
+            return True
+        try:
+            snap = self.main_window().resolve()._snap
+        except Exception:
+            return False
+        for n in snap.iter_nodes():
+            if not n.visible:
+                continue
+            if n.role == 'button' and (n.name or '').strip() in (
+                    '通讯录', 'Contacts', '通訊錄'):
+                return True
+        return False
 
     def require_login(self) -> None:
         if not self.is_logged_in():
@@ -500,6 +518,16 @@ class LinuxWeChat:
         before = len([n for n in self.app_elements() if n.window_text() == '我知道了'])
         self._dismiss_error_dialog()
         return before > 0
+
+    def message_list(self):
+        """当前会话的「消息」列表**定位器**（未绑定快照，便于滚动后重新解析）。
+
+        注意：不能返回已解析的 `LinuxElement` —— 它绑定的是当时那份快照，
+        滚动后读到的仍是旧一屏。
+        """
+        from .Uielements import Lists
+        title = Lists.FriendChatList.get('title', '消息')
+        return self.backend.desktop().window(role='list', title=title)
 
     def message_items(self) -> list:
         """当前会话可见消息项的原始元素（带 rect），用于方向判定/截图。

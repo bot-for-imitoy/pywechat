@@ -1,0 +1,456 @@
+'''
+S3 验收测试（第一批：零风险工具 + 通讯录只读枚举 + 历史滚动原型）。
+
+全部 fake：不连微信、不点任何会话。重点覆盖
+"虚拟列表滚动采集"的边界（重叠、到底、每屏行数）与路径解析。
+'''
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+
+from pyweixin.platform.base import Rect
+from pyweixin.linux import contacts, empirical, history, paths, scrolling
+from pyweixin.linux.runtime import RuntimeConfig
+from pyweixin.linux.safety import AllowList, AuditLog, SafetyPolicy
+
+
+# --------------------------------------------------------------------------- #
+# 假件
+# --------------------------------------------------------------------------- #
+class El:
+    def __init__(self, role, name, rect=(0, 0, 200, 40)):
+        self.role = role
+        self._name = name
+        self._rect = Rect(*rect)
+        self.clicks = 0
+
+    def window_text(self):
+        return self._name
+
+    def rectangle(self):
+        return self._rect
+
+    def is_visible(self):
+        return True
+
+    def click_input(self, coords=None):
+        self.clicks += 1
+
+
+class FakeList:
+    '''按"滚一格翻一页"的假虚拟列表。'''
+
+    def __init__(self, pages, role='list', name='通讯录', rect=(0, 0, 240, 800),
+                 advance_sign=1):
+        # advance_sign: 哪个方向的滚动会让列表前进（通讯录=向下=-1，消息=向上=+1）
+        self.advance_sign = advance_sign
+        self.pages = pages
+        self.page = 0
+        self.role = role
+        self._name = name
+        self._rect = Rect(*rect)
+        self.scrolls = []
+
+    def children(self):
+        return [El('list item', n) for n in self.pages[self.page]]
+
+    def rectangle(self):
+        return self._rect
+
+    def is_visible(self):
+        return True
+
+    def window_text(self):
+        return self._name
+
+    def click_input(self, coords=None):
+        pass
+
+
+class FakeX11:
+    def __init__(self, container=None):
+        self.container = container
+        self.scrolls = []
+
+    def scroll(self, x, y, clicks):
+        self.scrolls.append((x, y, clicks))
+        if self.container is None:
+            return
+        # 正数=向上=下一页；负数=向下=上一页
+        step = clicks * getattr(self.container, 'advance_sign', 1)
+        if step > 0:
+            self.container.page = min(self.container.page + step,
+                                      len(self.container.pages) - 1)
+        elif step < 0:
+            self.container.page = max(self.container.page + step, 0)
+
+
+class FakeSpec:
+    """模拟未绑定快照的定位器：resolve() 每次拿到最新的假列表。"""
+
+    def __init__(self, el):
+        self.el = el
+
+    def exists(self):
+        return True
+
+    def resolve(self):
+        return self.el
+
+    def children(self):
+        return self.el.children()
+
+    def rectangle(self):
+        return self.el.rectangle()
+
+
+class FakeRT:
+    def __init__(self, container=None, app_elements=None):
+        self._tmp = tempfile.mkdtemp(prefix='pyweixin-s3-')
+        self.config = RuntimeConfig(policy=SafetyPolicy(
+            dry_run=True, allow=AllowList({'文件传输助手'}),
+            audit=AuditLog(path=os.path.join(self._tmp, 'a.jsonl'))))
+        self.container = container
+        self.x11 = FakeX11(container)
+        self._app = list(app_elements or [])
+        self.opened = []
+        self.clicks = []
+        self.client = self
+
+    def main_window(self, timeout=0):
+        return El('frame', '微信')
+
+    @property
+    def driver(self):
+        return self
+
+    def desktop(self):
+        return self
+
+    def window(self, **criteria):
+        return FakeSpec(self.container)
+
+    def app_elements(self):
+        return list(self._app)
+
+    def click_element(self, el):
+        self.clicks.append(el)
+        el.click_input()
+
+    def open_chat(self, friend):
+        self.opened.append(friend)
+
+    def require_login(self):
+        return True
+
+    def current_chat(self):
+        return '文件传输助手'
+
+    def read_messages(self, count=10):
+        return []
+
+
+# --------------------------------------------------------------------------- #
+class TestPaths(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='pyweixin-paths-')
+        self.root = os.path.join(self.tmp, 'xwechat_files')
+        self.old_env = {k: os.environ.get(k) for k in
+                        ('PYWEIXIN_FILES_ROOT', 'PYWEIXIN_ACCOUNT')}
+        os.environ['PYWEIXIN_FILES_ROOT'] = self.root
+        os.environ.pop('PYWEIXIN_ACCOUNT', None)
+        paths.clear_cache()
+
+    def tearDown(self):
+        for k, v in self.old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        paths.clear_cache()
+
+    def _account(self, name, hot_age=0):
+        base = os.path.join(self.root, name)
+        os.makedirs(os.path.join(base, 'config'), exist_ok=True)
+        os.makedirs(os.path.join(base, 'db_storage', 'favorite'), exist_ok=True)
+        os.makedirs(os.path.join(base, 'msg', 'file'), exist_ok=True)
+        os.makedirs(os.path.join(base, 'msg', 'video'), exist_ok=True)
+        hot = os.path.join(base, 'config', 'login_configv2.crc')
+        with open(hot, 'w') as fh:
+            fh.write('x')
+        ts = time.time() - hot_age
+        os.utime(hot, (ts, ts))
+        return base
+
+    def test_wxid_strip(self):
+        self.assertEqual(paths.wxid_of('wxid_abc123_d08b'), 'wxid_abc123')
+        self.assertEqual(paths.wxid_of('weird'), 'weird')
+
+    def test_current_account_picks_newest(self):
+        self._account('wxid_old_1111', hot_age=3600)
+        self._account('wxid_new_2222', hot_age=0)
+        self.assertEqual(paths.current_account(self.root), 'wxid_new_2222')
+
+    def test_resolve_paths(self):
+        self._account('wxid_new_2222')
+        p = paths.resolve()
+        self.assertIsNotNone(p)
+        self.assertEqual(p.wxid, 'wxid_new')
+        self.assertTrue(p.db_folder.endswith('db_storage'))
+        self.assertTrue(p.chatfiles_folder.endswith(os.path.join('msg', 'file')))
+        self.assertTrue(p.favorite_temp_folder.endswith(os.path.join('db_storage', 'favorite')))
+
+    def test_env_account_override(self):
+        self._account('wxid_a_1111', hot_age=0)
+        self._account('wxid_b_2222', hot_age=999)
+        os.environ['PYWEIXIN_ACCOUNT'] = 'wxid_b_2222'
+        paths.clear_cache()
+        self.assertEqual(paths.resolve().account, 'wxid_b_2222')
+
+    def test_missing_root(self):
+        os.environ['PYWEIXIN_FILES_ROOT'] = os.path.join(self.tmp, 'nope')
+        paths.clear_cache()
+        self.assertIsNone(paths.resolve())
+        self.assertEqual(paths.list_accounts(os.path.join(self.tmp, 'nope')), [])
+
+
+class TestToolsFacade(unittest.TestCase):
+    def setUp(self):
+        self.rt = FakeRT()
+        from pyweixin.linux.runtime import set_default_runtime
+        set_default_runtime(self.rt)
+        self.tmp = tempfile.mkdtemp(prefix='pyweixin-tools-')
+        self.old = os.environ.get('PYWEIXIN_FILES_ROOT')
+        root = os.path.join(self.tmp, 'xwechat_files')
+        base = os.path.join(root, 'wxid_test_abcd')
+        for sub in ('config', 'db_storage/favorite', 'msg/file', 'msg/video'):
+            os.makedirs(os.path.join(base, sub), exist_ok=True)
+        with open(os.path.join(base, 'config', 'login_configv2.crc'), 'w') as fh:
+            fh.write('x')
+        os.environ['PYWEIXIN_FILES_ROOT'] = root
+        paths.clear_cache()
+
+    def tearDown(self):
+        from pyweixin.linux.runtime import set_default_runtime
+        set_default_runtime(None)
+        if self.old is None:
+            os.environ.pop('PYWEIXIN_FILES_ROOT', None)
+        else:
+            os.environ['PYWEIXIN_FILES_ROOT'] = self.old
+        paths.clear_cache()
+
+    def test_where_folders(self):
+        from pyweixin import linux
+        T = linux.Tools
+        self.assertTrue(T.where_wxid_folder().endswith('wxid_test_abcd'))
+        self.assertTrue(T.where_db_folder().endswith('db_storage'))
+        self.assertTrue(T.where_msg_folder().endswith('msg'))
+        self.assertTrue(T.where_chatfiles_folder().endswith(os.path.join('msg', 'file')))
+        self.assertTrue(T.where_video_folder().endswith(os.path.join('msg', 'video')))
+        self.assertTrue(T.where_favoriteTemp_folder().endswith('favorite'))
+
+    def test_get_current_wxid(self):
+        from pyweixin import linux
+        self.assertEqual(linux.Tools.get_current_wxid(), 'wxid_test')
+
+    def test_match_duration(self):
+        from pyweixin import linux
+        self.assertEqual(linux.Tools.match_duration('30s'), 30.0)
+        self.assertEqual(linux.Tools.match_duration('2min'), 120.0)
+        self.assertIsNone(linux.Tools.match_duration('bad'))
+
+    def test_get_next_item(self):
+        from pyweixin import linux
+        rows = [El('list item', 'a'), El('list item', 'b')]
+        lst = FakeList([['a', 'b']])
+        lst.children = lambda: rows
+        self.assertEqual(linux.Tools.get_next_item(lst, rows[0]).window_text(), 'b')
+        self.assertIsNone(linux.Tools.get_next_item(lst, rows[1]))
+
+    def test_is_scrollable(self):
+        from pyweixin import linux
+        lst = FakeList([['a', 'b'], ['b', 'c'], ['c', 'd']])
+        self.rt.container = lst
+        self.rt.x11.container = lst
+        self.assertTrue(linux.Tools.is_scrollable(lst))
+
+    def test_is_scrollable_empty(self):
+        from pyweixin import linux
+        lst = FakeList([[]])
+        self.rt.container = lst
+        self.rt.x11.container = lst
+        self.assertFalse(linux.Tools.is_scrollable(lst))
+
+
+class TestContactsParsing(unittest.TestCase):
+    def test_is_section_header(self):
+        for s in ('群聊2', '联系人275', '公众号、服务号36', '企业微信联系人13'):
+            self.assertTrue(contacts.is_section_header(s), s)
+        for s in ('张三', '联系人', ''):
+            self.assertFalse(contacts.is_section_header(s), s)
+
+    def test_section_kind(self):
+        self.assertEqual(contacts.section_kind('群聊2'), '群聊')
+        self.assertEqual(contacts.section_kind('联系人275'), '联系人')
+
+    def test_slice_section(self):
+        names = ['群聊2', 'g1', 'g2', '公众号、服务号36', 'o1', '联系人275', 'a', 'b']
+        self.assertEqual(contacts.slice_section(names, '群聊'), ['g1', 'g2'])
+        self.assertEqual(contacts.slice_section(names, '联系人'), ['a', 'b'])
+        self.assertEqual(contacts.slice_section(names, '企业微信联系人'), [])
+
+    def test_slice_section_last(self):
+        names = ['联系人1', 'a', 'b', 'c']
+        self.assertEqual(contacts.slice_section(names, '联系人'), ['a', 'b', 'c'])
+
+
+class TestScrollCollect(unittest.TestCase):
+    def test_collect_dedup_overlap(self):
+        lst = FakeList([['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e'], ['e', 'f']])
+        rt = FakeRT(lst)
+        names, stats = scrolling.collect_by_scroll(rt, lst, max_screens=4, step=1,
+                                                   settle=0)
+        self.assertEqual(names, ['a', 'b', 'c', 'd', 'e', 'f'])
+        self.assertEqual(stats.screens, 4)
+        self.assertGreater(stats.duplicates, 0)
+        self.assertEqual(stats.stopped_reason, 'max_screens')
+
+    def test_collect_stops_when_no_new(self):
+        lst = FakeList([['a', 'b'], ['a', 'b'], ['a', 'b']])
+        rt = FakeRT(lst)
+        names, stats = scrolling.collect_by_scroll(rt, lst, max_screens=5, step=1,
+                                                   settle=0)
+        self.assertEqual(names, ['a', 'b'])
+        self.assertEqual(stats.stopped_reason, 'no_new')
+
+    def test_rows_per_screen_recorded(self):
+        lst = FakeList([['a'], ['a', 'b'], ['b', 'c']])
+        rt = FakeRT(lst)
+        _, stats = scrolling.collect_by_scroll(rt, lst, max_screens=2, step=1,
+                                               settle=0)
+        self.assertEqual(stats.rows_per_screen[:3], [1, 2, 2])
+
+    def test_merge_overlap(self):
+        self.assertEqual(scrolling.merge_overlap(['a', 'b'], ['b', 'c']), ['a', 'b', 'c'])
+        self.assertEqual(scrolling.merge_overlap(['a'], ['b']), ['a', 'b'])
+        self.assertEqual(scrolling.merge_overlap([], ['x']), ['x'])
+
+    def test_merge_overlap_keeps_duplicates(self):
+        # 连发两条相同消息不能被去掉
+        self.assertEqual(scrolling.merge_overlap(['好的', '好的'], ['好的', '新']),
+                         ['好的', '好的', '新'])
+
+
+class TestContactsEnum(unittest.TestCase):
+    def _pages(self):
+        return [
+            ['群聊2', 'g1', '公众号、服务号36', '联系人275', 'a', 'b'],
+            ['a', 'b', 'c', 'd'],
+            ['c', 'd', 'e', 'f'],
+        ]
+
+    def test_get_friends_info(self):
+        from pyweixin import linux
+        lst = FakeList(self._pages(), name='通讯录', advance_sign=-1)
+        rt = FakeRT(lst, app_elements=[El('push button', '通讯录'), lst])
+        from pyweixin.linux.runtime import set_default_runtime
+        set_default_runtime(rt)
+        try:
+            names = linux.Contacts.get_friends_info()
+        finally:
+            set_default_runtime(None)
+        self.assertEqual(names, ['a', 'b', 'c', 'd', 'e', 'f'])
+
+    def test_get_groups_info(self):
+        from pyweixin import linux
+        lst = FakeList(self._pages(), name='通讯录', advance_sign=-1)
+        rt = FakeRT(lst, app_elements=[El('push button', '通讯录'), lst])
+        from pyweixin.linux.runtime import set_default_runtime
+        set_default_runtime(rt)
+        try:
+            names = linux.Contacts.get_groups_info()
+        finally:
+            set_default_runtime(None)
+        self.assertEqual(names, ['g1'])
+
+    def test_expand_section_clicks_header(self):
+        lst = FakeList([['群聊2', '公众号、服务号36', '联系人1']])
+        rt = FakeRT(lst)
+        clicked = contacts.expand_section(rt, lst, '群聊', settle=0)
+        self.assertTrue(clicked)
+        self.assertEqual(len(rt.clicks), 1)
+
+    def test_expand_section_skips_when_open(self):
+        lst = FakeList([['群聊2', 'g1', '联系人1']])
+        rt = FakeRT(lst)
+        self.assertFalse(contacts.expand_section(rt, lst, '群聊', settle=0))
+
+
+class TestHistoryPrototype(unittest.TestCase):
+    def test_collect_history_merges_overlap(self):
+        lst = FakeList([['m4', 'm5'], ['m3', 'm4', 'm5'], ['m1', 'm2', 'm3']],
+                       name='消息')
+        rt = FakeRT(lst)
+        names, stats = history.collect_history(rt, lst, max_screens=3, step=1,
+                                               settle=0, restore_bottom=False)
+        self.assertEqual(names, ['m1', 'm2', 'm3', 'm4', 'm5'])
+        self.assertEqual(stats.screens, 3)      # 第三次到底后没有新内容
+        self.assertEqual(stats.stopped_reason, 'no_new')
+        self.assertGreaterEqual(stats.added, 3)
+
+    def test_collect_history_skips_time_rows(self):
+        lst = FakeList([['20:20', 'm1', '昨天 08:08', 'm2']], name='消息')
+        rt = FakeRT(lst)
+        names, _ = history.collect_history(rt, lst, max_screens=0, step=1,
+                                           settle=0, restore_bottom=False)
+        self.assertEqual(names, ['m1', 'm2'])
+
+    def test_to_messages(self):
+        rows = history.to_messages(['[图片]', 'hello'], limit=1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['content'], 'hello')
+
+    def test_pull_messages_facade(self):
+        from pyweixin import linux
+        lst = FakeList([['m1', 'm2']], name='消息')
+        rt = FakeRT(lst)
+        rt.client = type('C', (), {'message_list': lambda self: lst})()
+        from pyweixin.linux.runtime import set_default_runtime
+        set_default_runtime(rt)
+        try:
+            rows = linux.Messages.pull_messages('文件传输助手', number=5,
+                                                max_screens=1, step=1)
+        finally:
+            set_default_runtime(None)
+        self.assertEqual([r['content'] for r in rows], ['m1', 'm2'])
+
+
+class TestRegistryS3(unittest.TestCase):
+    def test_alignment(self):
+        from pyweixin import linux
+        s = linux.summary()
+        self.assertGreaterEqual(s['implemented'], 43)
+        self.assertGreater(s['alignment_rate'], 0.32)
+
+    def test_s3_names(self):
+        from pyweixin.linux import compat
+        for name in ('Tools.where_wxid_folder', 'Tools.where_db_folder',
+                     'Tools.get_current_wxid', 'Tools.match_duration',
+                     'Tools.is_scrollable', 'Tools.get_next_item',
+                     'Navigator.open_contacts',
+                     'WeChatAuto.Contacts.get_friends_info',
+                     'WeChatAuto.Contacts.get_groups_info',
+                     'WeChatAuto.Messages.pull_messages'):
+            with self.subTest(name=name):
+                spec = compat.get(name)
+                self.assertIsNotNone(spec)
+                self.assertEqual(spec.status, 'implemented')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

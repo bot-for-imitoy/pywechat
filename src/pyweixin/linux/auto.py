@@ -15,10 +15,11 @@ Linux 门面：与 Windows 同名的类，**薄委托**，不含任何 AT-SPI �
 '''
 from __future__ import annotations
 
+import time
 from typing import Optional
 
-from . import (actions, compat, empirical, media, mention, monitor, parsing,
-               pixels, sessions)
+from . import (actions, compat, contacts, empirical, history, media, mention,
+               monitor, parsing, pixels, sessions)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -31,6 +32,11 @@ __all__ = [
 
 def _rt() -> Runtime:
     return default_runtime()
+
+
+def _center_of(element) -> tuple[int, int]:
+    rect = element.rectangle()
+    return rect.left + rect.width // 2, rect.top + rect.height // 2
 
 
 # --------------------------------------------------------------------------- #
@@ -68,6 +74,40 @@ class Messages:
         return results[-1] if len(results) == 1 else results
 
     # ---- 以下是 Linux 侧新增的便捷入口（Windows 没有同名方法） ---------- #
+    @staticmethod
+    def pull_messages(friend: str, number: int = 20, is_json: bool = False,
+                      search_pages: Optional[int] = None,
+                      is_maximize: Optional[bool] = None,
+                      close_weixin: Optional[bool] = None, *,
+                      max_screens: int = 5, step: int = 3):
+        """向上滚动读取当前会话的历史消息（**原型**：滚动 + 重叠合并）。
+
+        只读：只滚动，不点击任何消息。返回 ``[{content,type,sender,role}]``。
+        """
+        rt = _rt()
+        rt.require_login()
+        rt.open_chat(friend)
+        container = rt.client.message_list()
+        names, stats = history.collect_history(rt, container, max_screens=max_screens,
+                                               step=step)
+        rows = history.to_messages(names, limit=number)
+        if is_json:
+            return {'messages': rows, 'stats': stats.to_dict()}
+        return rows
+
+    @staticmethod
+    def dump_chat_history(friend: str, number: int = 20, search_content: str = '',
+                          is_json: bool = False, search_pages: Optional[int] = None,
+                          is_maximize: Optional[bool] = None,
+                          close_weixin: Optional[bool] = None, *,
+                          max_screens: int = 5, step: int = 3):
+        """导出历史消息（原型）；`search_content` 为空时等价于 pull_messages。"""
+        rows = Messages.pull_messages(friend, number=number, is_json=False,
+                                      max_screens=max_screens, step=step)
+        if search_content:
+            rows = [r for r in rows if search_content in r['content']]
+        return rows
+
     @staticmethod
     def send_file(friend: str, file: str, *, verify: bool = True,
                   strategy: str = 'auto'):
@@ -246,6 +286,88 @@ class Tools:
         except (TypeError, ValueError):
             return None
 
+    # ---- 数据目录（纯文件系统，不需要 UI） ---------------------------- #
+    @staticmethod
+    def _paths():
+        from . import paths
+        p = paths.resolve()
+        if p is None:
+            raise LinuxRuntimeError('not_found', '找不到微信数据目录（~/Documents/xwechat_files）')
+        return p
+
+    @staticmethod
+    def where_wxid_folder(open_folder: bool = False) -> str:
+        """当前账号目录 `<root>/<wxid>`。"""
+        path = Tools._paths().wxid_folder
+        if open_folder:
+            raise NotImplementedError('[pyweixin.linux] open_folder=True 需要文件管理器，暂不支持')
+        return path
+
+    @staticmethod
+    def where_msg_folder(open_folder: bool = False) -> str:
+        """`<账号>/msg`。"""
+        return Tools._paths().msg_folder
+
+    @staticmethod
+    def where_db_folder(open_folder: bool = False) -> str:
+        """`<账号>/db_storage`（只读，不解析）。"""
+        return Tools._paths().db_folder
+
+    @staticmethod
+    def where_chatfiles_folder(open_folder: bool = False) -> str:
+        """`<账号>/msg/file` 聊天文件目录。"""
+        return Tools._paths().chatfiles_folder
+
+    @staticmethod
+    def where_video_folder(open_folder: bool = False) -> str:
+        """`<账号>/msg/video`。"""
+        return Tools._paths().video_folder
+
+    @staticmethod
+    def where_favoriteTemp_folder(open_folder: bool = False) -> str:
+        """`<账号>/db_storage/favorite` 收藏缓存。"""
+        return Tools._paths().favorite_temp_folder
+
+    @staticmethod
+    def get_current_wxid() -> str:
+        """当前登录账号的 wxid（由"热点文件 mtime 最新"的账号目录推导）。"""
+        return Tools._paths().wxid
+
+    # ---- 纯函数工具 ---------------------------------------------------- #
+    @staticmethod
+    def match_duration(duration: str):
+        """`'30s'` / `'2min'` / `'1h'` → 秒；非法返回 None。"""
+        return empirical.parse_duration(duration)
+
+    @staticmethod
+    def is_scrollable(list_control, back: str = 'top') -> bool:
+        """列表能否竖直滚动：滚一下看首/末项是否变化，然后恢复。"""
+        rt = _rt()
+        rows = list_control.children()
+        if not rows:
+            return False
+        before = [(el.window_text() or '') for el in rows]
+        try:
+            rt.x11.scroll(*_center_of(list_control), 3)
+            time.sleep(0.4)
+            after = [(el.window_text() or '') for el in list_control.children()]
+        finally:
+            try:
+                rt.x11.scroll(*_center_of(list_control), -6 if back == 'top' else 6)
+            except Exception:
+                pass
+        return before != after
+
+    @staticmethod
+    def get_next_item(listview, listitem):
+        """取列表中某个条目的下一个；已是最后一个或不在列表里返回 None。"""
+        rows = listview.children()
+        for i, el in enumerate(rows):
+            if el.window_text() == listitem.window_text() and \
+                    el.rectangle() == listitem.rectangle():
+                return rows[i + 1] if i + 1 < len(rows) else None
+        return None
+
     @staticmethod
     def is_my_bubble(bubble, left_width: int = empirical.BUBBLE_LEFT_WIDTH,
                      threshold: int = empirical.BUBBLE_THRESHOLD):
@@ -325,6 +447,23 @@ class Navigator:
         return (row is not None, row)
 
     @staticmethod
+    def open_contacts(is_maximize: Optional[bool] = None):
+        """打开通讯录，返回 `(通讯录列表, 主窗口)`（只读导航）。"""
+        rt = _rt()
+        for el in rt.app_elements():
+            if el.role in ('push button', 'button') and el.is_visible() \
+                    and (el.window_text() or '').strip() in empirical.SIDEBAR_CONTACTS:
+                rt.click_element(el)
+                time.sleep(0.8)
+                break
+        # 返回**定位器**而不是元素：滚动后要能重新解析，否则一直读旧快照
+        for title in empirical.CONTACTS_LIST:
+            spec = rt.driver.desktop().window(role='list', title=title)
+            if spec.exists():
+                return spec, rt.client.main_window()
+        raise LinuxRuntimeError('not_found', '没有找到通讯录列表')
+
+    @staticmethod
     def open_dialog_window(friend: str, select: bool = False,
                            is_maximize: Optional[bool] = None,
                            search_pages: Optional[int] = None):
@@ -357,7 +496,46 @@ class Collections:
 
 @compat.finalize
 class Contacts:
-    '''通讯录、联系人、群成员。'''
+    """通讯录、联系人、群成员（只读枚举）。"""
+
+    @staticmethod
+    def get_friends_info(is_maximize: Optional[bool] = None,
+                         close_weixin: Optional[bool] = None):
+        """通讯录里「联系人」分区的备注名列表（``list[str]``）。
+
+        与 Windows 一致：**同名好友只保留一个**（虚拟列表滚动去重导致）。
+        需要滚动统计请用 `get_friends_rows()`。
+        """
+        names, _ = Contacts.get_friends_rows()
+        return names
+
+    @staticmethod
+    def get_friends_rows(is_maximize: Optional[bool] = None,
+                         max_screens: int = 5, step: int = 3,
+                         close_weixin: Optional[bool] = None):
+        """返回 `(名称列表, ScrollStats)`，带滚动统计便于调参。"""
+        rt = _rt()
+        container, _ = Navigator.open_contacts()
+        return contacts.collect_section(rt, container, '联系人',
+                                        max_screens=max_screens, step=step)
+
+    @staticmethod
+    def get_groups_info(is_maximize: Optional[bool] = None,
+                        close_weixin: Optional[bool] = None):
+        """通讯录里「群聊」分区的名称列表。"""
+        rt = _rt()
+        container, _ = Navigator.open_contacts()
+        names, stats = contacts.collect_section(rt, container, '群聊',
+                                                max_screens=8, step=3)
+        return names
+
+    @staticmethod
+    def get_groupMembers_info(is_maximize: Optional[bool] = None,
+                              search_pages: Optional[int] = None,
+                              close_weixin: Optional[bool] = None):
+        raise NotImplementedError(
+            '[pyweixin.linux] get_groupMembers_info 尚未实现（等级 B，阶段 S3）：'
+            '需要打开某个群聊的「群成员」列表，这属于打开会话，需单独授权')
 
 
 @compat.finalize

@@ -182,6 +182,22 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Messages.reply_with_quote',
     'utils.At',
     'utils.At_all',
+    # ---- S3 ----
+    'Tools.where_wxid_folder',
+    'Tools.where_msg_folder',
+    'Tools.where_favoriteTemp_folder',
+    'Tools.where_db_folder',
+    'Tools.where_chatfiles_folder',
+    'Tools.where_video_folder',
+    'Tools.get_current_wxid',
+    'Tools.match_duration',
+    'Tools.is_scrollable',
+    'Tools.get_next_item',
+    'Navigator.open_contacts',
+    'WeChatAuto.Contacts.get_friends_info',
+    'WeChatAuto.Contacts.get_groups_info',
+    'WeChatAuto.Messages.pull_messages',
+    'WeChatAuto.Messages.dump_chat_history',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
