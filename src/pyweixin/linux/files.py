@@ -191,3 +191,92 @@ class FileLibrary:
 def default_library() -> FileLibrary:
     '''按默认根目录创建索引器（不做扫描，扫描发生在调用时）。'''
     return FileLibrary()
+
+
+# --------------------------------------------------------------------------- #
+# 索引 / 清单 / 对账（纯本地，完全不需要 UI）
+# --------------------------------------------------------------------------- #
+def index_by_conversation(entries: Iterable[FileEntry]) -> dict[str, dict]:
+    """按会话聚合：``{会话: {'count': n, 'bytes': n, 'kinds': {...}}}``。"""
+    out: dict[str, dict] = {}
+    for e in entries:
+        slot = out.setdefault(e.conversation or '<unknown>',
+                              {'count': 0, 'bytes': 0, 'kinds': {}})
+        slot['count'] += 1
+        slot['bytes'] += e.size
+        slot['kinds'][e.kind] = slot['kinds'].get(e.kind, 0) + 1
+    return out
+
+
+def index_by_kind(entries: Iterable[FileEntry]) -> dict[str, dict]:
+    """按类型聚合：``{kind: {'count': n, 'bytes': n, 'conversations': n}}``。"""
+    out: dict[str, dict] = {}
+    convs: dict[str, set] = {}
+    for e in entries:
+        slot = out.setdefault(e.kind, {'count': 0, 'bytes': 0, 'conversations': 0})
+        slot['count'] += 1
+        slot['bytes'] += e.size
+        convs.setdefault(e.kind, set()).add(e.conversation)
+    for kind, names in convs.items():
+        out[kind]['conversations'] = len(names)
+    return out
+
+
+def manifest(library: 'FileLibrary', *, limit: Optional[int] = None) -> dict:
+    """导出一份"清单"（可 json.dumps）：路径用相对路径，不写文件内容。
+
+    :param limit: 只取最近 N 个（按 mtime 倒序）
+    """
+    entries = list(library.iter_files(limit=limit))
+    return {
+        'root': str(library.root) if library.root else None,
+        'accounts': library.accounts(),
+        'total_files': len(entries),
+        'total_bytes': sum(e.size for e in entries),
+        'by_conversation': index_by_conversation(entries),
+        'by_kind': index_by_kind(entries),
+        'files': [
+            {'path': os.path.relpath(e.path, library.root) if library.root else e.path,
+             'name': e.name, 'kind': e.kind, 'size': e.size,
+             'mtime': round(e.mtime, 3), 'conversation': e.conversation}
+            for e in entries
+        ],
+    }
+
+
+def ui_file_names(messages: Iterable) -> list[str]:
+    """从聊天消息里挑出"文件卡片"的文件名。
+
+    实测 WeChat 4.x Linux 的文件消息形如 ``[文件] 报告.pdf``。
+    """
+    names: list[str] = []
+    for m in messages:
+        text = (m.get('content', '') if isinstance(m, dict)
+                else getattr(m, 'content', '') or '')
+        text = text.strip()
+        for marker in ('[文件]', '[File]'):
+            if text.startswith(marker):
+                rest = text[len(marker):].strip()
+                if rest:
+                    names.append(rest)
+                break
+    return names
+
+
+def reconcile(library: 'FileLibrary', names: Iterable[str]) -> dict:
+    """把"聊天里看到的文件名"与"本地库里的文件"对账。
+
+    :return: ``{'matched': [...], 'missing_locally': [...], 'unlisted_locally': [...]}``
+        * ``matched``：两边都有
+        * ``missing_locally``：聊天里出现但本地没有（未下载/已过期）
+        * ``unlisted_locally``：本地有但当前聊天里没提到（其它会话的）
+    """
+    local = {}
+    for e in library.iter_files():
+        local.setdefault(e.name, e)
+    wanted = [n for n in (str(x).strip() for x in names) if n]
+    matched = [n for n in wanted if n in local]
+    missing = [n for n in wanted if n not in local]
+    unlisted = sorted(set(local) - set(wanted))
+    return {'matched': matched, 'missing_locally': missing,
+            'unlisted_locally': unlisted}

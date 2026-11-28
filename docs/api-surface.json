@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "5f3daed",
+  "git_head": "f99e77e",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 47,
-      "planned": 86,
+      "implemented": 50,
+      "planned": 83,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 47,
-    "alignment_rate": 0.3534,
-    "alignment_rate_vs_total": 0.3333
+    "implemented": 50,
+    "alignment_rate": 0.3759,
+    "alignment_rate_vs_total": 0.3546
   },
   "entries": [
     {
@@ -2224,8 +2224,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "搜索窗口结构需按版本适配"
       }
@@ -2789,8 +2789,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "同上"
       }
@@ -2885,8 +2885,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "无焦点元素接口，改列表枚举 + 滚动"
       }

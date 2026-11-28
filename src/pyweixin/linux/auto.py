@@ -19,7 +19,7 @@ import time
 from typing import Optional
 
 from . import (actions, compat, contacts, empirical, history, media, mention,
-               monitor, parsing, pixels, sessions)
+               monitor, parsing, pixels, search, sessions)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -74,6 +74,20 @@ class Messages:
         return results[-1] if len(results) == 1 else results
 
     # ---- 以下是 Linux 侧新增的便捷入口（Windows 没有同名方法） ---------- #
+    @staticmethod
+    def search_chat_history(keyword: str, number: int = 10,
+                            with_content: bool = True,
+                            is_maximize: Optional[bool] = None,
+                            close_weixin: Optional[bool] = None):
+        """在顶部搜索框里搜聊天记录，返回可见结果。
+
+        **只搜索、不点结果**：点结果会打开会话，属于需要授权的动作。
+        输入前会确认焦点真的在搜索框（AT-SPI FOCUSED），否则放弃输入并抛
+        `SearchUnsafe`；全程不按回车。
+        """
+        return search.search(_rt(), keyword, number=number,
+                             with_content=with_content)
+
     @staticmethod
     def pull_messages(friend: str, number: int = 20, is_json: bool = False,
                       search_pages: Optional[int] = None,
@@ -761,6 +775,22 @@ def _utils_get_focused_element():
     return LinuxElement(node, snap, session, rt.x11)
 
 
+def _utils_parse_chat_history(details):
+    """带时间戳的聊天记录解析 → (contents, senders, timestamps, types)。"""
+    return parsing.parse_chat_history(details)
+
+
+def _utils_traverse_chatList(main_window=None, number: int = 20):
+    """遍历当前已打开会话的消息（只读，**不打开任何会话**）。
+
+    返回 ``[(正文, 发送者, 类型)]``，对应 Windows 的 (content, sender, class_name)。
+    """
+    rt = _rt()
+    if main_window is None and rt.current_chat() is None:
+        raise LinuxRuntimeError('not_found', '当前没有打开的会话，traverse 需要已有会话')
+    return parsing.traverse_chat_list(rt.read_messages(number))
+
+
 def _utils_parse_messages(details):
     """``(contents, senders, message_types)``；发送者拿不到就是 None。"""
     return parsing.parse_messages(details)
@@ -796,3 +826,5 @@ utils.At_all = _utils_At_all
 utils.get_new_message_num = _utils_get_new_message_num
 utils.scan_for_new_messages = _utils_scan_for_new_messages
 utils.parse_messages = _utils_parse_messages
+utils.parse_chat_history = _utils_parse_chat_history
+utils.traverse_chatList = _utils_traverse_chatList

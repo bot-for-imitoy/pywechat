@@ -64,3 +64,46 @@ def parse_messages(details: Iterable[Any]
 def message_type_of(content: str) -> str:
     '''单条消息的类型推断（供需要逐个判断的调用方使用）。'''
     return classify_text(content)
+
+
+def parse_chat_history(details) -> tuple[list[str], list[Optional[str]], list[str], list[str]]:
+    """解析"带时间戳"的聊天记录行，返回 ``(contents, senders, timestamps, types)``。
+
+    与 `parse_messages` 的区别：这里会**把正文末尾的时间戳抽出来**放到 timestamps，
+    并从正文里删掉（对应 Windows `utils.parse_chat_history`）。
+
+    时间戳抽不到时给 ``'未知'``，不丢这一条（Windows 会给一个固定提示串，
+    这里给中性值，避免上层把"未知时间"当成错误）。
+    """
+    from .empirical import HISTORY_TIMESTAMP
+
+    contents: list[str] = []
+    senders: list[Optional[str]] = []
+    timestamps: list[str] = []
+    types: list[str] = []
+    for raw in details:
+        msg = _normalize(raw)
+        text = (msg.content or '').strip()
+        if not text:
+            continue
+        m = HISTORY_TIMESTAMP.search(text)
+        if m:
+            timestamps.append(m.group(1))
+            text = text[:m.start(1)].strip()
+        else:
+            timestamps.append(msg.ts or '未知')
+        contents.append(text)
+        senders.append(msg.sender)
+        types.append(msg.kind if msg.kind and msg.kind != 'text'
+                     else classify_text(text))
+    return contents, senders, timestamps, types
+
+
+def traverse_chat_list(messages) -> list[tuple[str, Optional[str], str]]:
+    """把读到的消息转成 ``[(正文, 发送者, 类型)]``。
+
+    对应 Windows `utils.traverse_chatList` 的返回结构（那里第三项是 class_name，
+    Linux 没有类名，用类型串代替）。**只读，不打开任何会话。**
+    """
+    contents, senders, types = parse_messages(messages)
+    return list(zip(contents, senders, types))

@@ -205,6 +205,10 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Contacts.get_offAcc_info',
     'WeChatAuto.Contacts.get_serAcc_info',
     'utils.get_focused_element',
+    # ---- S3 免许可组 ----
+    'WeChatAuto.Messages.search_chat_history',
+    'utils.parse_chat_history',
+    'utils.traverse_chatList',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
