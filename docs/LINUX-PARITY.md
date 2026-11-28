@@ -6,7 +6,7 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S3 零许可组 2 结束时）
+## 1. 对齐率基线（S3 打开窗口组结束时）
 
 | 指标 | S0 | S1 | S2 | S3-1 | **S3-A** |
 |---|---|---|---|---|---|
@@ -15,9 +15,9 @@
 | B 级（有偏差） | 77 | 78 | 78 | 78 | **78** |
 | C 级（不可行） | 8 | 8 | 8 | 8 | **8** |
 | 可达分母（141 − C） | 133 | 133 | 133 | 133 | **133** |
-| 已实现 | 11 | 23 | 28 | 43 | **58** |
-| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **43.61%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 41.13% |
+| 已实现 | 11 | 23 | 28 | 43 | **60** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **45.11%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 42.55% |
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +105,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 58 项
+## 6. 已实现的 60 项
 
 ### S0（11 项）
 
@@ -227,6 +227,24 @@ src/pyweixin/linux/
 
 默认 `dry_run=True`：只返回清单（文件名/数量/字节），不复制。
 
+### S3 打开窗口组（2 项）
+
+| 名字 | 说明 | 真机 |
+|---|---|---|
+| `Navigator.open_collections` | 打开收藏面板并读取条目，**不点条目** | ⚠️ 读到 16 条，但期间出现过一次模态框（已取消并复原，见 DEVIATIONS 6.20） |
+| `Navigator.search_friend` | 搜索好友：只输入、**不选中不回车**，返回结果 | ⚠️ 焦点校验在"收藏视图残留"时会安全拒绝（`SearchUnsafe`） |
+
+**其余"打开窗口"类仍是 planned**，原因是入口不可靠定位（实测结论）：
+
+| 入口 | 实测结果 |
+|---|---|
+| 侧边栏「更多」 | 点了没有出现可读菜单项（AT-SPI 里读不到） |
+| 聊天工具栏「聊天记录」 | 该按钮只在特定视图出现，本次未复现 |
+| 「设置 / 笔记 / 聊天文件 / 通讯录管理 / 添加朋友 / 我的资料」 | 入口都在「更多」菜单或图标按钮里，菜单不可读 |
+| 「聊天信息」「独立窗口」 | 需要点聊天标题栏/拖拽，入口未确认 |
+
+按授权里的规矩：**入口不能可靠定位就不硬猜坐标**，所以这些保持 planned 而不是标成已完成。
+
 ### 本地文件库（`linux/files.py`，不计入 141 项）
 
 | 能力 | 说明 |
@@ -264,7 +282,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
 | **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
 | **S2**（已完成 5/32） | 媒体发送、引用、@、转发 | +5 | **21.05%** | 其余（自动回复、save_media、监听封装）留待后续 |
-| **S3**（进行中 30/39） | 零风险工具 + 通讯录枚举 + 历史滚动 + 搜索/遍历 + 本地导出 | +30 | **43.61%** | 剩余：资料页/群成员/设置类，均需授权 |
+| **S3**（进行中 31/39） | 上述 + 打开窗口（收藏/搜索好友） | +31 | **45.11%** | 剩余：资料页/群成员/设置类，均需授权 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
 
 > "累计对齐率" = 该阶段结束时已可达项 / 133。目标是 **≥85%**，即做到 S3 收尾
@@ -300,7 +318,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `Navigator.open_add_friend_panel` | A | planned | S1 |  |
 | `Navigator.open_chatfiles` | A | planned | S1 |  |
 | `Navigator.open_chatinfo` | A | planned | S1 |  |
-| `Navigator.open_collections` | A | planned | S1 |  |
+| `Navigator.open_collections` | A | implemented | S1 |  |
 | `Navigator.open_contacts` | A | implemented | S1 |  |
 | `Navigator.open_contacts_manage` | A | planned | S1 |  |
 | `Navigator.open_dialog_window` | A | implemented | S0 | 已实现：按名字打开会话（幂等） |
@@ -310,7 +328,6 @@ python3 -m unittest discover -s tests    # 全绿
 | `Navigator.open_seperate_dialog_window` | A | planned | S1 |  |
 | `Navigator.open_settings` | A | planned | S1 |  |
 | `Navigator.open_weixin` | A | implemented | S0 | 已实现：启动/附着主窗口 |
-| `Navigator.search_friend` | A | planned | S1 |  |
 | `Tools.activate_chatHistoryList` | A | planned | S2 |  |
 | `Tools.activate_chatList` | A | implemented | S2 |  |
 | `Tools.activate_momentsList` | A | planned | S2 |  |
@@ -356,6 +373,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `Navigator.open_friend_moments` | B | planned | S4 | 同上 |
 | `Navigator.open_moments` | B | planned | S4 | 需 --force-renderer-accessibility 才有 a11y 树 |
 | `Navigator.open_search` | B | planned | S4 | 搜一搜为独立 Web 窗口 |
+| `Navigator.search_friend` | B | implemented | S1 | 只搜索不打开会话（Windows 会切换到该聊天） |
 | `Navigator.search_official_account` | B | planned | S4 | 文章内容在 Web 容器内 |
 | `Tools.about_weixin` | B | planned | S4 | 关于页信息需解析 |
 | `Tools.get_weixin_hwnd` | B | implemented | S0 | 返回 X11 window id 而非 HWND（语义等价） |
