@@ -6,7 +6,7 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S3-A 组结束时）
+## 1. 对齐率基线（S3 免许可组结束时）
 
 | 指标 | S0 | S1 | S2 | S3-1 | **S3-A** |
 |---|---|---|---|---|---|
@@ -15,9 +15,9 @@
 | B 级（有偏差） | 77 | 78 | 78 | 78 | **78** |
 | C 级（不可行） | 8 | 8 | 8 | 8 | **8** |
 | 可达分母（141 − C） | 133 | 133 | 133 | 133 | **133** |
-| 已实现 | 11 | 23 | 28 | 43 | **47** |
-| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **35.34%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 33.33% |
+| 已实现 | 11 | 23 | 28 | 43 | **50** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **37.59%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 35.46% |
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +105,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 47 项
+## 6. 已实现的 50 项
 
 ### S0（11 项）
 
@@ -191,6 +191,31 @@ src/pyweixin/linux/
 > 需要打开具体联系人的资料页（属 B 组）；`check_new_friends` 需要「新的朋友」页面。
 > 这些都需要额外授权或进一步探测，没有硬做。
 
+### S3 免许可组（3 项新增）
+
+| 名字 | 说明 | 真机 |
+|---|---|---|
+| `utils.parse_chat_history` | 解析"正文 + 时间戳"，返回四元组 | 纯函数，单测覆盖 |
+| `utils.traverse_chatList` | 读**当前已打开**会话的消息为 `(正文, 发送者, 类型)` | L1 通过（5 条） |
+| `Messages.search_chat_history` | 顶部搜索框搜索，**只搜不点结果** | L1 通过（3 条结果，会话未切换） |
+
+> 搜索的安全设计：输入前用"名字 + 矩形包含"双重校验焦点是否真的在搜索框
+> （实测点击后 FOCUSED 落在它的容器 filler 上、名字为空）；确认不了就抛
+> `SearchUnsafe` 放弃输入；**全程不按回车**（回车会选中第一个结果并打开会话）。
+
+### 本地文件库（`linux/files.py`，不计入 141 项）
+
+| 能力 | 说明 |
+|---|---|
+| `index_by_conversation` | 按会话聚合数量/字节/类型分布 |
+| `index_by_kind` | 按类型聚合，含涉及多少个会话 |
+| `manifest` | 导出清单（相对路径 + 大小 + mtime + 会话），可 `json.dumps` |
+| `ui_file_names` | 从消息里抽 `[文件] xxx` 的文件名 |
+| `reconcile` | 聊天可见文件 ↔ 本地库对账（matched / missing_locally / unlisted） |
+
+真机：18 个文件（17 other + 1 doc），按会话聚合正常；当前会话无文件卡片，
+对账结果 `unlisted_locally=18`（符合预期）。
+
 ### Linux 扩展接口（不在 141 项里）
 
 这些是 Linux 侧为了好用额外提供的，Windows 没有同名方法：
@@ -215,7 +240,7 @@ C 级 8 项：`Call.voice_call`、`Call.video_call`、`Messages.send_audios_to_f
 | **S0**（本次） | 骨架、注册表、门面、安全、基线 | 12（已实现 11） | **8.3%** | 115 项测试 |
 | **S1**（已完成） | 消息与会话：会话 dump、未读、监听 diff、方向判定、引用 | +12（余 10 项：`reply_with_quote`、`open_*` 系列窗口） | **17.29%** | 12/22 完成 |
 | **S2**（已完成 5/32） | 媒体发送、引用、@、转发 | +5 | **21.05%** | 其余（自动回复、save_media、监听封装）留待后续 |
-| **S3**（进行中 19/39） | 零风险工具 + 通讯录枚举（含分区）+ 历史滚动原型 | +19 | **35.34%** | 剩余：资料页/群成员/设置类，均需授权 |
+| **S3**（进行中 22/39） | 零风险工具 + 通讯录枚举 + 历史滚动 + 搜索/遍历 | +22 | **37.59%** | 剩余：资料页/群成员/设置类，均需授权 |
 | **S4** | 生态：朋友圈、收藏、设置、本地文件导出 | +28 | **100%** | 另有 6 项 C（视频号/小程序/通话） |
 
 > "累计对齐率" = 该阶段结束时已可达项 / 133。目标是 **≥85%**，即做到 S3 收尾
@@ -357,7 +382,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Messages.message_chain` | B | planned | S2 | 接龙面板控件结构需实测 |
 | `WeChatAuto.Messages.pull_messages` | B | implemented | S3 | 列表虚拟化，需滚动 + 等待重绘 |
 | `WeChatAuto.Messages.save_media` | B | planned | S2 | 右键另存为 + GTK 文件对话框 |
-| `WeChatAuto.Messages.search_chat_history` | B | planned | S3 | 搜索窗口结构需按版本适配 |
+| `WeChatAuto.Messages.search_chat_history` | B | implemented | S3 | 搜索窗口结构需按版本适配 |
 | `WeChatAuto.Moments.dump_friend_posts` | B | planned | S4 | 同上 |
 | `WeChatAuto.Moments.dump_recent_posts` | B | planned | S4 | 朋友圈是内嵌 Chromium，文本可能拿不全，需 OCR 兜底 |
 | `WeChatAuto.Moments.like_friend_posts` | B | planned | S4 | 同上 |
@@ -374,11 +399,11 @@ python3 -m unittest discover -s tests    # 全绿
 | `utils.ColorMatch.click_green_send_button` | B | planned | S4 | ffmpeg 截图 + RGB 判定 |
 | `utils.NativeChooseFolder` | B | planned | S2 | 换成 GTK portal 文件对话框 |
 | `utils.get_new_message_num` | B | implemented | S1 | 无 FullDescription(30159)，只能逐项累加 |
-| `utils.parse_chat_history` | B | planned | S3 | 同上 |
+| `utils.parse_chat_history` | B | implemented | S3 | 同上 |
 | `utils.parse_messages` | B | implemented | S1 | 无 class_name，按文本前缀推断类型 |
 | `utils.scan_for_new_messages` | B | implemented | S1 | 无 automation_id，靠名称正则 |
 | `utils.traverse_chatHistoryList` | B | planned | S3 | 同上 |
-| `utils.traverse_chatList` | B | planned | S3 | 无焦点元素接口，改列表枚举 + 滚动 |
+| `utils.traverse_chatList` | B | implemented | S3 | 无焦点元素接口，改列表枚举 + 滚动 |
 | `Navigator.open_channels` | C | infeasible | S4 | 视频号是重 Web 容器（WeChatAppEx），无头下渲染与 a11y 树不可靠 |
 | `Navigator.open_miniprogram_pane` | C | infeasible | S4 | 小程序是重 Web 容器，无头下不可靠 |
 | `Navigator.search_channels` | C | infeasible | S4 | 同上 |
