@@ -200,6 +200,9 @@ def open_session_menu(rt, session_row, *, timeout: float = 1.5) -> list[MenuItem
     rect = session_row.rectangle()
     for x, y in ((rect.left + 90, rect.top + rect.height // 2),
                  (rect.left + rect.width // 2, rect.top + rect.height // 2)):
+        # 关键：必须先悬停 0.3s 再右键，微信才认（立刻右键不弹菜单）
+        rt.x11.move(x, y)
+        time.sleep(0.3)
         rt.x11.click(x, y, button=3)
         items = list_items(timeout=timeout)
         if items:
