@@ -225,3 +225,78 @@ def click_session_item(rt, items: list[MenuItem], name: str, *,
     rt.x11.click(x, y)
     time.sleep(settle)
     return {'clicked': name, 'at': (x, y)}
+
+
+# --------------------------------------------------------------------------- #
+# 稳健版会话菜单打开（轮询 + 多落点 + 顶层窗口校验）
+# --------------------------------------------------------------------------- #
+def _top_level_windows() -> list[str]:
+    """xwininfo -root -tree 的顶层窗口行（用于确认有没有浮层盖住主窗口）。"""
+    import subprocess
+    try:
+        out = subprocess.run(['xwininfo', '-root', '-tree'], capture_output=True,
+                             text=True, timeout=5).stdout
+    except Exception:
+        return []
+    lines = []
+    for ln in out.splitlines():
+        s = ln.strip()
+        if s.startswith('0x') and '"' in s:
+            lines.append(s)
+    return lines
+
+
+def blockers() -> list[str]:
+    """已知会遮住主窗口、且会吃掉点击的顶层窗口（如搜一搜）。"""
+    out = []
+    for ln in _top_level_windows():
+        if '搜一搜' in ln or 'Sogou' in ln:
+            out.append(ln)
+    return out
+
+
+def open_session_menu_robust(rt, session_row, *, attempts: int = 2,
+                             poll_timeout: float = 2.0,
+                             poll_interval: float = 0.2,
+                             hover: float = 0.45) -> dict:
+    """稳健打开会话菜单。
+
+    流程（按用户给的规程）：
+    1. 动态读行矩形（不缓存）；
+    2. 落点依次 left+150 / left+90 / 居中；
+    3. 每个落点：move → 悬停 hover → click 3（move=False）→ **轮询** poll_timeout 秒；
+    4. 轮询期间每 poll_interval 检查 AT-SPI 的 menu item，出现即返回；
+    5. 全部失败则返回诊断信息（不抛），由调用方决定是否重试。
+    """
+    diag = {'attempts': [], 'blockers': blockers()}
+    rect = session_row.rectangle()
+    cy = rect.top + rect.height // 2
+    points = [rect.left + 150, rect.left + 90, rect.left + rect.width // 2]
+
+    for attempt in range(attempts):
+        for x in points:
+            # 动态重读矩形：列表可能因排序/滚动变化
+            try:
+                rect = session_row.rectangle()
+                cy = rect.top + rect.height // 2
+            except Exception:
+                pass
+            rt.x11.move(x, cy)
+            time.sleep(hover)
+            rt.x11.click(x, cy, button=3, move=False)
+            deadline = time.time() + poll_timeout
+            seen = 0
+            while time.time() < deadline:
+                items = list_items(timeout=0.05)
+                if items:
+                    diag['attempts'].append({'x': x, 'y': cy, 'ok': True,
+                                             'items': [i.name for i in items]})
+                    return {'ok': True, 'items': items, 'point': (x, cy),
+                            'attempts': diag['attempts'], 'blockers': diag['blockers']}
+                seen += 1
+                time.sleep(poll_interval)
+            diag['attempts'].append({'x': x, 'y': cy, 'ok': False, 'polls': seen})
+            rt.key('Escape')
+            time.sleep(0.2)
+    return {'ok': False, 'items': [], 'attempts': diag['attempts'],
+            'blockers': diag['blockers']}

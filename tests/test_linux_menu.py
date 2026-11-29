@@ -2,6 +2,8 @@
 import os, sys, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
+from unittest import mock
+
 from pyweixin.linux import menu
 
 
@@ -9,7 +11,7 @@ class FakeX11:
     def __init__(self):
         self.clicks = []
         self.shots = []
-    def click(self, x, y, button=1, count=1):
+    def click(self, x, y, button=1, count=1, move=True):
         self.clicks.append((x, y, button))
     def screenshot(self, path, region=None):
         self.shots.append(path); return path
@@ -117,3 +119,56 @@ class TestFriendSettingsToggle(unittest.TestCase):
         with self.assertRaises(menu.MenuItemBlocked):
             menu.click_session_item(rt, items, '删除')
         self.assertEqual(rt.x11.clicks, [])
+
+
+class TestRobustOpener(unittest.TestCase):
+    def _rt(self):
+        rt = FakeRT()
+        rt.moves = []
+        rt.x11.move = lambda x, y: rt.moves.append((x, y))
+        return rt
+
+    def test_success_on_first_point(self):
+        rt = self._rt()
+        row = type('R', (), {'rectangle': lambda s: type('Q', (), {
+            'left': 241, 'top': 657, 'width': 240, 'height': 65})()})()
+        seq = [[], [menu.MenuItem('置顶', 260, 716, 210, 33)]]
+        with mock.patch.object(menu, 'list_items', side_effect=lambda timeout=0: seq.pop(0) if seq else []):
+            with mock.patch.object(menu, 'blockers', return_value=[]):
+                res = menu.open_session_menu_robust(rt, row, attempts=1, poll_timeout=0.3,
+                                                    poll_interval=0.01, hover=0)
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['items'][0].name, '置顶')
+        self.assertEqual(res['point'], (241 + 150, 657 + 32))   # left+150 优先
+        self.assertEqual(rt.moves[0], (241 + 150, 657 + 32))
+
+    def test_failure_reports_diagnostics(self):
+        rt = self._rt()
+        row = type('R', (), {'rectangle': lambda s: type('Q', (), {
+            'left': 241, 'top': 657, 'width': 240, 'height': 65})()})()
+        with mock.patch.object(menu, 'list_items', return_value=[]):
+            with mock.patch.object(menu, 'blockers', return_value=['搜一搜']):
+                res = menu.open_session_menu_robust(rt, row, attempts=1, poll_timeout=0.1,
+                                                    poll_interval=0.01, hover=0)
+        self.assertFalse(res['ok'])
+        self.assertEqual(len(res['attempts']), 3)      # 三个落点都试过
+        self.assertEqual(res['blockers'], ['搜一搜'])
+
+    def test_dynamic_rect_reread(self):
+        rt = self._rt()
+        calls = {'n': 0}
+        def rect(*_a, **_k):
+            calls['n'] += 1
+            return type('Q', (), {'left': 241, 'top': 657 + (10 if calls['n'] > 2 else 0),
+                                  'width': 240, 'height': 65})()
+        row = type('R', (), {'rectangle': rect})()
+        with mock.patch.object(menu, 'list_items', return_value=[]):
+            with mock.patch.object(menu, 'blockers', return_value=[]):
+                menu.open_session_menu_robust(rt, row, attempts=1, poll_timeout=0.02,
+                                              poll_interval=0.01, hover=0)
+        self.assertGreater(calls['n'], 2)              # 每次点击前重读矩形
+
+    def test_blockers_detects_search_window(self):
+        with mock.patch.object(menu, '_top_level_windows',
+                               return_value=['0x1 "文件传输助手 - 搜一搜"', '0x2 "微信"']):
+            self.assertEqual(len(menu.blockers()), 1)
