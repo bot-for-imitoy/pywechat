@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "448bb96",
+  "git_head": "47de8f4",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 59,
-      "planned": 74,
+      "implemented": 60,
+      "planned": 73,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 59,
-    "alignment_rate": 0.4436,
-    "alignment_rate_vs_total": 0.4184
+    "implemented": 60,
+    "alignment_rate": 0.4511,
+    "alignment_rate_vs_total": 0.4255
   },
   "entries": [
     {
@@ -2179,10 +2179,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "右键上下文菜单未在 AT-SPI 暴露（实测无 menu 元素、X 窗口无新增），无法安全定位"
+        "note": "已真机验证：右键气泡→AT-SPI 找“引用”→点击→粘贴→回车（原先判定为不可用是坐标打偏所致）"
       }
     },
     {

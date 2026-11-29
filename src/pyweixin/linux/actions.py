@@ -19,7 +19,7 @@ from __future__ import annotations
 import time
 from typing import Iterable, Optional, Sequence
 
-from . import empirical
+from . import empirical, menu as menu_mod
 
 
 class ActionError(RuntimeError):
@@ -86,14 +86,14 @@ def reply_with_quote(rt, friend: str, quote_text: str, reply_messages: Sequence[
     if element is None:
         raise ActionError(f'找不到要引用的消息：{quote_text[:30]!r}',
                           kind='quote_target_missing')
-    _right_click_message(rt, element)
-    time.sleep(0.3)
-    menu = _find_menu_item(rt, empirical.MENU_QUOTE, timeout=timeout)
-    if menu is None:
-        rt.key('Escape')
-        raise ActionError('右键菜单里没有"引用"（文案不匹配？见 empirical.MENU_QUOTE）',
-                          kind='menu_missing')
-    rt.click_element(menu)
+
+    # 走 menu 模块：右键气泡 → AT-SPI 找"引用" → 单次点击（安全白名单内）
+    try:
+        items = menu_mod.open_message_menu(rt, element, timeout=timeout)
+        target = menu_mod.find(items, '引用')
+        menu_mod.click(rt, target)
+    except menu_mod.MenuError as exc:
+        raise ActionError(f'引用菜单操作失败：{exc}', kind='menu_missing') from exc
     time.sleep(0.4)
 
     policy.rate.acquire()

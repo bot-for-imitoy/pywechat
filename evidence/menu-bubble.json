@@ -1,0 +1,58 @@
+{
+  "new_windows": [
+    "11 children:",
+    "0x20005c \"wechat\": (\"wechat\" \"wechat\")  162x360+1315+192  +1315+192"
+  ],
+  "menus": [
+    [
+      "wechat",
+      "menu item",
+      "复制"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "放大阅读"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "翻译"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "搜一搜"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "转发..."
+    ],
+    [
+      "wechat",
+      "menu item",
+      "收藏"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "多选"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "提醒"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "引用"
+    ],
+    [
+      "wechat",
+      "menu item",
+      "删除"
+    ]
+  ]
+}

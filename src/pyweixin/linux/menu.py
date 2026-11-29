@@ -1,0 +1,169 @@
+'''
+pyweixin.linux.menu
+===================
+上下文菜单的受控操作层。
+
+**重要更正**：早前结论"右键菜单在 AT-SPI 不可见"是错的 —— 真实原因是右键坐标
+没点在气泡上（消息行宽 900+ px，气泡只占最右侧一小块）。点在气泡上后，菜单是一个
+独立的顶层 X 窗口（`wechat` 162x360），10 个 `menu item` **全部可读、带坐标**。
+
+所以本模块**不走坐标盲点**，而是：
+
+1. 用 AT-SPI 找 `menu item`（名字 + 矩形）；
+2. 每个菜单项都必须**唯一命中**才点，多于一个或零个都报错；
+3. 点之前截图、点之后立刻检查模态框（有就取消并报错）；
+4. 只允许点"无副作用"白名单里的项，其它一律拒绝（默认拒绝，显式放行）。
+
+安全默认：`click()` 只接受 `ALLOWED_SAFE_ITEMS` 里的文案（引用/复制/收藏/多选…）；
+`删除`、`转发`、`翻译` 等不在白名单，调用即抛 `MenuItemBlocked`。
+'''
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Optional
+
+from .panels import abort_if_modal, modal_open
+
+#: 允许点击的"无副作用/可逆"菜单项
+ALLOWED_SAFE_ITEMS = frozenset({
+    '引用', '复制', '收藏', '多选', '提醒', '放大阅读',
+})
+
+#: 明确禁止（需要单独授权 + 人工确认）
+DANGEROUS_ITEMS = frozenset({
+    '删除', '转发...', '转发', '撤回', '举报',
+})
+
+
+class MenuError(RuntimeError):
+    kind = 'menu_error'
+
+    def __init__(self, message: str, kind: Optional[str] = None):
+        if kind:
+            self.kind = kind
+        super().__init__(f'[{self.kind}] {message}')
+
+
+class MenuItemBlocked(MenuError, PermissionError):
+    kind = 'item_blocked'
+
+
+class MenuItemAmbiguous(MenuError):
+    kind = 'ambiguous'
+
+
+@dataclass(frozen=True)
+class MenuItem:
+    name: str
+    x: int
+    y: int
+    w: int
+    h: int
+
+    @property
+    def center(self) -> tuple[int, int]:
+        return self.x + self.w // 2, self.y + self.h // 2
+
+    def to_dict(self) -> dict:
+        return {'name': self.name, 'x': self.x, 'y': self.y,
+                'w': self.w, 'h': self.h}
+
+
+def _fresh_walk():
+    """直接遍历 AT-SPI 桌面（不用缓存快照），返回所有 menu item。"""
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi
+    Atspi.init()
+    desktop = Atspi.get_desktop(0)
+    items: list[MenuItem] = []
+
+    def walk(node, depth=0):
+        try:
+            role = node.get_role_name() or ''
+        except Exception:
+            return
+        if role == 'menu item':
+            try:
+                e = node.get_extents(Atspi.CoordType.SCREEN)
+                items.append(MenuItem(node.get_name() or '', e.x, e.y, e.width, e.height))
+            except Exception:
+                pass
+        if depth > 14:
+            return
+        try:
+            n = node.get_child_count()
+        except Exception:
+            return
+        for i in range(n):
+            child = node.get_child_at_index(i)
+            if child is not None:
+                walk(child, depth + 1)
+
+    for i in range(desktop.get_child_count()):
+        walk(desktop.get_child_at_index(i))
+    return items
+
+
+def list_items(timeout: float = 1.5) -> list[MenuItem]:
+    """等菜单出现并返回条目；超时返回空列表。"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        items = _fresh_walk()
+        if items:
+            return items
+        time.sleep(0.15)
+    return []
+
+
+def open_message_menu(rt, message_element, *, timeout: float = 1.5) -> list[MenuItem]:
+    """对一条消息打开右键菜单。
+
+    坐标取"气泡侧"：自己发的消息气泡右对齐，所以点 `item.right - 100`；
+    对方的消息气泡左对齐，点 `item.left + 100`。这里两种都试。
+    """
+    rect = message_element.rectangle()
+    cy = rect.top + rect.height // 2
+    candidates = [rect.right - 100, rect.left + 100]
+    for x in candidates:
+        rt.x11.click(x, cy, button=3)
+        items = list_items(timeout=timeout)
+        if items:
+            return items
+    raise MenuError('右键后没有出现菜单（坐标可能没落在气泡上）', kind='no_menu')
+
+
+def find(items: list[MenuItem], name: str) -> MenuItem:
+    """按名字找菜单项；必须唯一命中。"""
+    hits = [i for i in items if i.name.strip() == name]
+    if len(hits) != 1:
+        raise MenuItemAmbiguous(
+            f'菜单项 {name!r} 命中 {len(hits)} 个（需唯一）：'
+            f'{[i.name for i in items]}')
+    return hits[0]
+
+
+def click(rt, item: MenuItem, *, allow_safe_only: bool = True,
+          settle: float = 0.6, evidence: Optional[str] = None) -> dict:
+    """单击一个菜单项（默认只允许无副作用项）。"""
+    name = item.name.strip()
+    if allow_safe_only and name not in ALLOWED_SAFE_ITEMS:
+        raise MenuItemBlocked(
+            f'菜单项 {name!r} 不在安全白名单 {sorted(ALLOWED_SAFE_ITEMS)} 内，'
+            f'需要单独授权')
+    if evidence:
+        rt.x11.screenshot(evidence)
+    x, y = item.center
+    rt.x11.click(x, y)
+    time.sleep(settle)
+    if modal_open(rt):
+        abort_if_modal(rt)
+        raise MenuError(f'点击 {name!r} 后出现了模态框，已 Escape 退出',
+                        kind='modal_after_click')
+    return {'clicked': name, 'at': (x, y)}
+
+
+def close(rt, settle: float = 0.4) -> None:
+    rt.key('Escape')
+    time.sleep(settle)

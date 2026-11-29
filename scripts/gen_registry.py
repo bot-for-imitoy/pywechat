@@ -127,7 +127,7 @@ OVERRIDES = {
     'Tools.collapse_contact_manage': ('A', 'S3', '实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证'),
     'Tools.cancel_pin': ('A', 'S3', '裸 Xvfb 无窗口管理器时返回 False（不报错）'),
     'utils.At': ('B', 'S2', '@ 弹层需逐字输入触发；本轮按授权只做 dry_run，未在群里真发'),
-    'WeChatAuto.Messages.reply_with_quote': ('B', 'S2', '右键上下文菜单未在 AT-SPI 暴露（实测无 menu 元素、X 窗口无新增），无法安全定位'),
+    'WeChatAuto.Messages.reply_with_quote': ('B', 'S2', '已真机验证：右键气泡→AT-SPI 找“引用”→点击→粘贴→回车（原先判定为不可用是坐标打偏所致）'),
     'utils.At_all': ('B', 'S2', '同上'),
     'utils.get_new_message_num': ('B', 'S1', '无 FullDescription(30159)，只能逐项累加'),
     'utils.NativeChooseFolder': ('B', 'S2', '换成 GTK portal 文件对话框'),
@@ -224,6 +224,8 @@ IMPLEMENTED = frozenset({
     # ---- S3 打开窗口（只读，已授权） ----
     'Navigator.open_collections',
     'Navigator.search_friend',
+    # ---- 菜单修正后恢复 ----
+    'WeChatAuto.Messages.reply_with_quote',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）

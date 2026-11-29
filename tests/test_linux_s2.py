@@ -367,31 +367,41 @@ class TestActions(unittest.TestCase):
         self.assertEqual(ctx.exception.kind, 'quote_target_missing')
 
     def test_reply_menu_missing(self):
+        from unittest import mock
+        from pyweixin.linux import menu as menu_mod
         rt = FakeRT(dry_run=False,
-                    message_elements=[El('list item', '原消息')],
-                    app_elements=[])
-        with self.assertRaises(actions.ActionError) as ctx:
-            actions.reply_with_quote(rt, '文件传输助手', '原消息', ['回复'], timeout=0.05)
+                    message_elements=[El('list item', '原消息')])
+        with mock.patch.object(menu_mod, 'open_message_menu',
+                               side_effect=menu_mod.MenuError('no menu')):
+            with self.assertRaises(actions.ActionError) as ctx:
+                actions.reply_with_quote(rt, '文件传输助手', '原消息', ['回复'])
         self.assertEqual(ctx.exception.kind, 'menu_missing')
 
     def test_reply_happy_path(self):
+        from unittest import mock
+        from pyweixin.linux import menu as menu_mod
         msg = El('list item', '原消息')
-        menu = El('menu item', '引用')
-        rt = FakeRT(dry_run=False, message_elements=[msg], app_elements=[menu],
-                    messages=[Msg('回复')])
-        out = actions.reply_with_quote(rt, '文件传输助手', '原消息', ['回复'])
+        clicked = []
+        rt = FakeRT(dry_run=False, message_elements=[msg], messages=[Msg('回复')])
+        item = menu_mod.MenuItem('引用', 100, 200, 40, 20)
+        with mock.patch.object(menu_mod, 'open_message_menu', return_value=[item]), \
+                mock.patch.object(menu_mod, 'click',
+                                  side_effect=lambda rt, it, **kw: clicked.append(it)):
+            out = actions.reply_with_quote(rt, '文件传输助手', '原消息', ['回复'])
         self.assertFalse(out['dry_run'])
-        self.assertEqual(len(menu.clicks), 1)
-        self.assertTrue(msg.right_clicks)          # 右键点在消息上
+        self.assertEqual([i.name for i in clicked], ['引用'])
         self.assertIn('Return', rt.keys)
 
     def test_reply_verify_failure(self):
+        from unittest import mock
+        from pyweixin.linux import menu as menu_mod
         msg = El('list item', '原消息')
-        menu = El('menu item', '引用')
-        rt = FakeRT(dry_run=False, message_elements=[msg], app_elements=[menu],
-                    messages=[Msg('完全无关')])
-        with self.assertRaises(actions.ActionError) as ctx:
-            actions.reply_with_quote(rt, '文件传输助手', '原消息', ['回复'])
+        rt = FakeRT(dry_run=False, message_elements=[msg], messages=[Msg('完全无关')])
+        item = menu_mod.MenuItem('引用', 100, 200, 40, 20)
+        with mock.patch.object(menu_mod, 'open_message_menu', return_value=[item]), \
+                mock.patch.object(menu_mod, 'click', return_value={'clicked': '引用'}):
+            with self.assertRaises(actions.ActionError) as ctx:
+                actions.reply_with_quote(rt, '文件传输助手', '原消息', ['回复'])
         self.assertEqual(ctx.exception.kind, 'send_failed')
 
     def test_forward_dry_run(self):
