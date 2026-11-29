@@ -72,9 +72,16 @@ class X11:
     def move(self, x: int, y: int) -> None:
         self._run([self._which('xdotool'), 'mousemove', '--sync', str(int(x)), str(int(y))])
 
-    def click(self, x: int, y: int, button: int = 1, count: int = 1) -> None:
-        self.move(x, y)
-        time.sleep(0.03)
+    def click(self, x: int, y: int, button: int = 1, count: int = 1,
+              move: bool = True) -> None:
+        """点击。
+
+        `move=False` 用于"已经悬停好、不能再移动"的场景：微信的会话行右键要求
+        指针先悬停约 0.45s，若点击前再 mousemove 一次会把悬停状态重置，菜单就不弹了。
+        """
+        if move:
+            self.move(x, y)
+            time.sleep(0.03)
         args = [self._which('xdotool'), 'click', '--repeat', str(int(count)),
                 '--delay', '40', str(int(button))]
         self._run(args)

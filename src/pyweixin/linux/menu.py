@@ -198,12 +198,15 @@ def open_session_menu(rt, session_row, *, timeout: float = 1.5) -> list[MenuItem
     弹不出来就抛 `MenuError(kind='no_menu')`，不重试、不盲点菜单项。
     """
     rect = session_row.rectangle()
-    for x, y in ((rect.left + 90, rect.top + rect.height // 2),
-                 (rect.left + rect.width // 2, rect.top + rect.height // 2)):
-        # 关键：必须先悬停 0.3s 再右键，微信才认（立刻右键不弹菜单）
+    cy = rect.top + rect.height // 2
+    for x, y in ((rect.left + 90, cy),
+                 (rect.left + 150, cy),
+                 (rect.left + rect.width // 2, cy)):
+        # 关键：必须先悬停约 0.45s 再右键，微信才认（立刻右键不弹菜单）
         rt.x11.move(x, y)
-        time.sleep(0.3)
-        rt.x11.click(x, y, button=3)
+        time.sleep(0.45)
+        # 注意 move=False：否则 mousemove 会重置悬停状态，菜单不弹
+        rt.x11.click(x, y, button=3, move=False)
         items = list_items(timeout=timeout)
         if items:
             return items
