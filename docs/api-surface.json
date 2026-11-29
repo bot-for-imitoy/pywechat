@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "47de8f4",
+  "git_head": "d1f0d04",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -19,20 +19,20 @@
   "summary": {
     "total": 141,
     "grades": {
-      "A": 53,
-      "B": 80,
+      "A": 55,
+      "B": 78,
       "C": 8
     },
     "statuses": {
-      "implemented": 60,
-      "planned": 73,
+      "implemented": 62,
+      "planned": 71,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 60,
-    "alignment_rate": 0.4511,
-    "alignment_rate_vs_total": 0.4255
+    "implemented": 62,
+    "alignment_rate": 0.4662,
+    "alignment_rate_vs_total": 0.4397
   },
   "entries": [
     {
@@ -1950,12 +1950,12 @@
       ],
       "doc": "该方法用来将好友消息设置为免打扰和折叠聊天,只有在免打扰开启的时候才可以设置折叠聊天",
       "linux": {
-        "grade": "B",
-        "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "已真机验证：消息免打扰↔允许消息通知，含恢复（文件传输助手）"
       }
     },
     {
@@ -1972,12 +1972,12 @@
       ],
       "doc": "该方法用来将好友聊天置顶",
       "linux": {
-        "grade": "B",
-        "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "grade": "A",
+        "grade_label": "可对齐",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "已真机验证：置顶↔取消置顶，含恢复（文件传输助手）"
       }
     },
     {

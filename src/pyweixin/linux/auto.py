@@ -795,7 +795,71 @@ class Files:
 
 @compat.finalize
 class FriendSettings:
-    '''好友设置（备注、免打扰、置顶、删除/拉黑…）。'''
+    """好友设置。目前只做**可逆**的会话级开关：置顶、免打扰。
+
+    删除/拉黑/改备注需要进入好友资料页，当前未打通（见 DEVIATIONS）。
+    """
+
+    @staticmethod
+    def _session_row(rt, friend: str):
+        for el in rt.app_elements():
+            if el.role == 'list item' and el.is_visible() \
+                    and (el.window_text() or '').startswith(friend) \
+                    and el.rectangle().left < 500:
+                return el
+        raise LinuxRuntimeError('not_found', f'会话列表里找不到 {friend!r}')
+
+    @staticmethod
+    def _toggle(rt, friend: str, on_label: str, off_label: str,
+                want_on: bool, *, verify: bool = True) -> dict:
+        """打开会话菜单 → 点配对项 →（可选）重开菜单验证。"""
+        from . import menu as menu_mod
+        policy = rt.config.policy
+        row = FriendSettings._session_row(rt, friend)
+        items = menu_mod.open_session_menu(rt, row)
+        names = [i.name for i in items]
+        target = on_label if want_on else off_label
+        if target not in names:
+            menu_mod.close(rt)
+            return {'friend': friend, 'changed': False,
+                    'state': 'already', 'menu': names}
+        if policy.dry_run:
+            menu_mod.close(rt)
+            policy.audit.record('session_toggle', friend, dry_run=True, ok=True,
+                                note=target)
+            return {'friend': friend, 'changed': False, 'dry_run': True,
+                    'would_click': target}
+        policy.rate.acquire()
+        menu_mod.click_session_item(rt, items, target)
+        time.sleep(1.0)
+        state = None
+        if verify:
+            row2 = FriendSettings._session_row(rt, friend)
+            names2 = [i.name for i in menu_mod.open_session_menu(rt, row2)]
+            menu_mod.close(rt)
+            state = 'on' if on_label in names2 else ('off' if off_label in names2 else None)
+            policy.audit.record('session_toggle', friend, dry_run=False, ok=True,
+                                note=f'{target} -> {state}')
+        return {'friend': friend, 'changed': True, 'clicked': target, 'state': state}
+
+    @staticmethod
+    def pin_chat(friend: str, state: bool = True, search_pages=None,
+                 is_maximize=None, close_weixin=None):
+        """置顶/取消置顶（会话菜单「置顶 ↔ 取消置顶」）。"""
+        return FriendSettings._toggle(_rt(), friend, '置顶', '取消置顶', bool(state))
+
+    @staticmethod
+    def mute_notification(friend: str, mute: bool = True, fold_chat: bool = False,
+                          search_pages=None, is_maximize=None, close_weixin=None):
+        """消息免打扰/允许消息通知（会话菜单「消息免打扰 ↔ 允许消息通知」）。
+
+        `fold_chat=True` 需要先开免打扰，本函数暂不实现折叠（会抛错）。
+        """
+        if fold_chat:
+            raise NotImplementedError(
+                '[pyweixin.linux] fold_chat 尚未实现（需先免打扰再点"收进折叠的聊天"）')
+        return FriendSettings._toggle(_rt(), friend, '消息免打扰',
+                                      '允许消息通知', bool(mute))
 
 
 @compat.finalize

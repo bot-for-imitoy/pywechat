@@ -123,6 +123,8 @@ OVERRIDES = {
     'Tools.is_group_chat': ('B', 'S1', '群聊标题栏是否有可读成员数 label 待实测'),
     'Navigator.find_friend_in_SessionList': ('B', 'S1', '第二项返回 ChatRow 而非窗口对象（更有用，但不完全同形）'),
     'Navigator.search_friend': ('B', 'S1', '只搜索不打开会话（Windows 会切换到该聊天）'),
+    'WeChatAuto.FriendSettings.pin_chat': ('A', 'S3', '已真机验证：置顶↔取消置顶，含恢复（文件传输助手）'),
+    'WeChatAuto.FriendSettings.mute_notification': ('A', 'S3', '已真机验证：消息免打扰↔允许消息通知，含恢复（文件传输助手）'),
     'Tools.is_sns_at_bottom': ('B', 'S4', '朋友圈列表底部判定'),
     'Tools.collapse_contact_manage': ('A', 'S3', '实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证'),
     'Tools.cancel_pin': ('A', 'S3', '裸 Xvfb 无窗口管理器时返回 False（不报错）'),
@@ -226,6 +228,9 @@ IMPLEMENTED = frozenset({
     'Navigator.search_friend',
     # ---- 菜单修正后恢复 ----
     'WeChatAuto.Messages.reply_with_quote',
+    # ---- 会话菜单（真机验证） ----
+    'WeChatAuto.FriendSettings.pin_chat',
+    'WeChatAuto.FriendSettings.mute_notification',
 })
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）

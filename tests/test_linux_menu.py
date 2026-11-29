@@ -95,3 +95,25 @@ class TestRegistryReplyQuote(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class TestFriendSettingsToggle(unittest.TestCase):
+    def _rt(self, names, dry_run=True):
+        rt = FakeRT()
+        rt.config = type('C', (), {'policy': type('P', (), {
+            'dry_run': dry_run, 'rate': type('R', (), {'acquire': lambda s: None})(),
+            'audit': type('A', (), {'record': lambda *a, **k: None})(),
+        })()})()
+        rt.app_elements = lambda: [menu.MenuItem.__new__(menu.MenuItem)] and []
+        return rt
+
+    def test_pair_labels(self):
+        self.assertEqual(menu.SESSION_TOGGLES['置顶'][0], '取消置顶')
+        self.assertEqual(menu.SESSION_TOGGLES['消息免打扰'][0], '允许消息通知')
+
+    def test_dangerous_blocked(self):
+        rt = FakeRT()
+        items = [menu.MenuItem('删除', 335, 393, 152, 33)]
+        with self.assertRaises(menu.MenuItemBlocked):
+            menu.click_session_item(rt, items, '删除')
+        self.assertEqual(rt.x11.clicks, [])
