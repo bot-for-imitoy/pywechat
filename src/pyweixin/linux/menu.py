@@ -167,3 +167,53 @@ def click(rt, item: MenuItem, *, allow_safe_only: bool = True,
 def close(rt, settle: float = 0.4) -> None:
     rt.key('Escape')
     time.sleep(settle)
+
+
+# --------------------------------------------------------------------------- #
+# 会话列表右键菜单
+# --------------------------------------------------------------------------- #
+#: 会话菜单项（实测文案；部分项会随状态变化，如「置顶」↔「取消置顶」）
+SESSION_MENU_ITEMS = ('置顶', '取消置顶', '标为未读', '消息免打扰', '取消消息免打扰',
+                      '独立窗口显示', '不显示', '删除')
+
+#: 会话菜单里**绝不允许自动点击**的项
+SESSION_MENU_DANGEROUS = frozenset({'删除', '不显示'})
+
+#: 会切换状态的项 -> (期望的新文案, 对应的还原文案)
+SESSION_TOGGLES = {
+    '置顶': ('取消置顶', '置顶'),
+    '取消置顶': ('置顶', '取消置顶'),
+    '消息免打扰': ('取消消息免打扰', '消息免打扰'),
+    '取消消息免打扰': ('消息免打扰', '取消消息免打扰'),
+}
+
+
+def open_session_menu(rt, session_row, *, timeout: float = 1.5) -> list[MenuItem]:
+    """对会话列表行打开右键菜单。
+
+    实测（2026-11-29）：消息气泡右键能弹菜单，但**会话行右键在当前环境没有反应**
+    （普通/慢速右键、元素中心与用户给的坐标都试过）。这里保留实现，
+    弹不出来就抛 `MenuError(kind='no_menu')`，不重试、不盲点菜单项。
+    """
+    rect = session_row.rectangle()
+    for x, y in ((rect.left + 90, rect.top + rect.height // 2),
+                 (rect.left + rect.width // 2, rect.top + rect.height // 2)):
+        rt.x11.click(x, y, button=3)
+        items = list_items(timeout=timeout)
+        if items:
+            return items
+    raise MenuError('会话行右键没有弹出菜单（当前环境未能复现）', kind='no_menu')
+
+
+def click_session_item(rt, items: list[MenuItem], name: str, *,
+                       settle: float = 0.8, evidence: str = None) -> dict:
+    """点击会话菜单项；删除/不显示一律拒绝。"""
+    if name in SESSION_MENU_DANGEROUS:
+        raise MenuItemBlocked(f'会话菜单项 {name!r} 属于不可逆操作，已拒绝')
+    item = find(items, name)
+    if evidence:
+        rt.x11.screenshot(evidence)
+    x, y = item.center
+    rt.x11.click(x, y)
+    time.sleep(settle)
+    return {'clicked': name, 'at': (x, y)}

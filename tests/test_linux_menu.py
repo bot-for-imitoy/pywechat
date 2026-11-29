@@ -65,6 +65,27 @@ class TestMenu(unittest.TestCase):
         self.assertIn('引用', menu.ALLOWED_SAFE_ITEMS)
 
 
+class TestSessionMenu(unittest.TestCase):
+    def test_session_dangerous_blocked(self):
+        rt = FakeRT()
+        items = [menu.MenuItem('置顶', 260, 157, 210, 33),
+                 menu.MenuItem('删除', 260, 322, 210, 33)]
+        with self.assertRaises(menu.MenuItemBlocked):
+            menu.click_session_item(rt, items, '删除')
+        self.assertEqual(rt.x11.clicks, [])
+
+    def test_session_toggle(self):
+        rt = FakeRT()
+        items = [menu.MenuItem('置顶', 260, 157, 210, 33)]
+        res = menu.click_session_item(rt, items, '置顶')
+        self.assertEqual(res['clicked'], '置顶')
+        self.assertEqual(rt.x11.clicks[0], (365, 173, 1))
+
+    def test_toggle_map(self):
+        self.assertEqual(menu.SESSION_TOGGLES['置顶'][0], '取消置顶')
+        self.assertIn('删除', menu.SESSION_MENU_DANGEROUS)
+
+
 class TestRegistryReplyQuote(unittest.TestCase):
     def test_implemented_again(self):
         from pyweixin.linux import compat
