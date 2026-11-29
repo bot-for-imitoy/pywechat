@@ -128,3 +128,112 @@ def search_friend(rt, friend: str, *, limit: int = 10, settle: float = 1.0) -> l
     from .search import search
     rows = search(rt, friend, number=limit, settle=settle)
     return [r['name'] for r in rows]
+
+
+# --------------------------------------------------------------------------- #
+# 聊天信息面板（只读）
+# --------------------------------------------------------------------------- #
+def header_buttons(rt):
+    """聊天标题栏里 x>窗口70% 的按钮（AT-SPI 定位，不用盲坐标）。"""
+    try:
+        r = rt.client.main_window().resolve().rectangle()
+    except Exception:
+        return []
+    out = []
+    for el in _visible_buttons(rt):
+        try:
+            b = el.rectangle()
+        except Exception:
+            continue
+        if r.top <= b.top <= r.top + 70 and b.left > r.left + r.width * 0.55:
+            out.append(el)
+    return out
+
+
+def _panel_signature(rt):
+    """面板指纹：可见 checkbox/label 的数量与文本集合。"""
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    checks = [e for e in els if e.role in ('check box', 'switch')]
+    labels = [e.window_text().strip() for e in els
+              if e.role in ('label', 'text') and e.window_text().strip()]
+    return len(checks), tuple(sorted(labels)[:80])
+
+
+def open_chat_info(rt, *, settle: float = 1.0, max_tries: int = 4) -> dict:
+    """打开「聊天信息」面板（只读）。
+
+    入口是标题栏右侧的**无标签按钮**（实测 2 个），所以：
+    按宽度从大到小逐个试，点完看面板指纹是否变化；没变化就 Escape 再试下一个。
+    **绝不点面板里的任何开关。**
+    """
+    from .panels import abort_if_modal, modal_open   # 同模块，保持显式
+
+    before = _panel_signature(rt)
+    tried = []
+    # 只试**无标签**按钮：实测「聊天记录」等具名按钮会弹出"清空聊天记录"确认框
+    unnamed = [e for e in header_buttons(rt) if not (e.window_text() or '').strip()]
+    for el in sorted(unnamed, key=lambda e: e.rectangle().width, reverse=True)[:max_tries]:
+        r = el.rectangle()
+        if r.width < 8:
+            continue
+        tried.append((r.left, r.top, r.width))
+        rt.click_element(el)
+        time.sleep(settle)
+        if modal_open(rt):
+            abort_if_modal(rt)
+            raise PanelUnsafe(f'点标题栏按钮 ({r.left},{r.top}) 后出现模态框，已退出')
+        after = _panel_signature(rt)
+        if after != before:
+            return _read_chat_info(rt, tried)
+        rt.key('Escape')
+        time.sleep(0.3)
+    raise PanelUnavailable(f'没有找到能打开聊天信息面板的标题栏按钮（试过 {tried}）')
+
+
+def _read_chat_info(rt, tried) -> dict:
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    checks = [{'name': e.window_text().strip(), 'role': e.role,
+               'x': e.rectangle().left, 'y': e.rectangle().top}
+              for e in els if e.role in ('check box', 'switch')]
+    labels = [e.window_text().strip() for e in els
+              if e.role in ('label', 'text') and e.window_text().strip()]
+    lists = [{'name': e.window_text().strip(), 'count': len(e.children())}
+             for e in els if e.role == 'list']
+    return {'opened': True, 'tried_buttons': tried,
+            'switches': checks, 'labels': labels[:60],
+            'lists': lists, 'readonly': True}
+
+
+def open_chat_history(rt, *, settle: float = 1.2) -> dict:
+    """打开当前会话的「聊天记录」面板并只读 dump（不点任何条目）。
+
+    入口：标题栏右侧**无标签、宽度≥16px** 的按钮（实测 1356,106）。
+    另一个更窄的无标签按钮会弹确认框，必须排除。
+    """
+    from .panels import abort_if_modal, modal_open
+
+    r = rt.client.main_window().resolve().rectangle()
+    cands = [e for e in header_buttons(rt)
+             if not (e.window_text() or '').strip()
+             and e.rectangle().width >= 16]
+    if not cands:
+        raise PanelUnavailable('找不到聊天记录入口按钮')
+    btn = cands[0]
+    rt.click_element(btn)
+    time.sleep(settle)
+    if modal_open(rt):
+        abort_if_modal(rt)
+        raise PanelUnsafe('打开聊天记录时出现模态框，已退出')
+
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    titles = [e.window_text().strip() for e in els
+              if e.role == 'label' and '聊天记录' in (e.window_text() or '')]
+    if not titles:
+        rt.key('Escape')
+        raise PanelError('没有出现聊天记录面板', kind='no_panel')
+    lists = [{'name': e.window_text().strip(), 'count': len(e.children())}
+             for e in els if e.role == 'list']
+    labels = [e.window_text().strip() for e in els
+              if e.role in ('label', 'text') and e.window_text().strip()]
+    return {'opened': True, 'title': titles[0], 'lists': lists,
+            'labels': labels[:40], 'readonly': True}
