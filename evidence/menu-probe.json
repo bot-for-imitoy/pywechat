@@ -1,0 +1,26 @@
+[
+  {
+    "combo": "shift+F10",
+    "menus": [],
+    "windows": [
+      "微信"
+    ],
+    "shot": "evidence/menu-after-shift_F10.png"
+  },
+  {
+    "combo": "Menu",
+    "menus": [],
+    "windows": [
+      "微信"
+    ],
+    "shot": "evidence/menu-after-Menu.png"
+  },
+  {
+    "combo": "ctrl+shift+F10",
+    "menus": [],
+    "windows": [
+      "微信"
+    ],
+    "shot": "evidence/menu-after-ctrl_shift_F10.png"
+  }
+]
