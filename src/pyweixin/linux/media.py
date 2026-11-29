@@ -48,8 +48,10 @@ IMAGE_EXTS = frozenset({'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'})
 PNG_EXTS = frozenset({'.png'})
 
 #: 回读时用来判断"文件已发出"的标记
-FILE_MARKERS = ('[文件]', '[File]')
-IMAGE_MARKERS = ('[图片]', '[Image]', '[Photo]')
+#: 文件卡片正文以 `文件\n<name>` 开头
+FILE_MARKERS = ('文件', 'File', '[文件]', '[File]')
+#: 图片卡片的正文（实测是**裸的 `图片`**，不是 `[图片]`）
+IMAGE_MARKERS = ('图片', 'Image', 'Photo', '[图片]', '[Image]', '[Photo]')
 
 
 class MediaError(RuntimeError):
@@ -158,15 +160,27 @@ def validate_paths(paths: Iterable[str], *, max_bytes: int = MAX_FILE_BYTES,
 
 
 def _looks_sent(messages: Sequence[dict], items: Sequence[MediaItem]) -> bool:
-    '''回读判定：消息里出现文件名，或出现文件/图片标记。'''
-    blob = '\n'.join(str(m.get('content', '')) for m in messages)
+    """回读判定。
+
+    实测（wechat 4.1.13.29）：
+    * 文件卡片正文是 ``文件\n<文件名>\n<大小>\n微信电脑版``
+    * 图片卡片正文是 **裸的 ``图片``**（没有方括号！）
+
+    所以不能只按 ``[图片]`` 匹配，否则明明发出去了也会被判失败。
+    """
+    texts = [str(m.get('content', '') if isinstance(m, dict) else
+                 getattr(m, 'content', '')).strip() for m in messages]
     names = [i.name for i in items]
-    if any(n and n in blob for n in names):
+
+    if any(n and any(n in t for t in texts) for n in names):
         return True
-    if any(i.kind == 'image' for i in items) and any(m in blob for m in IMAGE_MARKERS):
-        return True
-    if any(m in blob for m in FILE_MARKERS):
-        return True
+    if any(i.kind == 'image' for i in items):
+        for t in texts:
+            if t in IMAGE_MARKERS or t.startswith('[图片]') or t.startswith('[Image]'):
+                return True
+    for t in texts:
+        if t.startswith('文件\n') or t in FILE_MARKERS or t.startswith('[文件]'):
+            return True
     return False
 
 

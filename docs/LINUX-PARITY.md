@@ -6,7 +6,7 @@
 > 机器可读版本：[`api-surface.json`](api-surface.json)（每次改注册表后重新生成）。
 > 偏差登记：[`DEVIATIONS.md`](DEVIATIONS.md)；真发规程：[`LIVE-TEST.md`](LIVE-TEST.md)。
 
-## 1. 对齐率基线（S3 打开窗口组结束时）
+## 1. 对齐率基线（真机验证轮之后）
 
 | 指标 | S0 | S1 | S2 | S3-1 | **S3-A** |
 |---|---|---|---|---|---|
@@ -15,9 +15,13 @@
 | B 级（有偏差） | 77 | 78 | 78 | 78 | **78** |
 | C 级（不可行） | 8 | 8 | 8 | 8 | **8** |
 | 可达分母（141 − C） | 133 | 133 | 133 | 133 | **133** |
-| 已实现 | 11 | 23 | 28 | 43 | **60** |
-| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **45.11%** |
-| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 42.55% |
+| 已实现 | 11 | 23 | 28 | 43 | **59** |
+| **对齐率（已实现 / 可达）** | 8.27% | 17.29% | 21.05% | 32.33% | **44.36%** |
+| 对齐率（已实现 / 全部） | 7.80% | 16.31% | 19.86% | 30.50% | 41.84% |
+
+> 比上一轮少 1 项，是因为 `Messages.reply_with_quote` **退回 planned**：
+> 真机验证发现右键上下文菜单在 AT-SPI 里完全不可见（DEVIATIONS 6.23），
+> 不能把"代码写了但用不了"算成已实现。
 
 > A 级从 56 降到 55、B 级从 77 升到 78，是因为 `Navigator.find_friend_in_SessionList`
 > 的第二项返回值改成了 `ChatRow`（信息更多，但不完全同形），据此从 A 调到 B。
@@ -105,7 +109,7 @@ src/pyweixin/linux/
 | Call | 2 | 0 | 0 | 2 | 0 |
 | ColorMatch | 2 | 0 | 2 | 0 | 0 |
 
-## 6. 已实现的 60 项
+## 6. 已实现的 59 项
 
 ### S0（11 项）
 
@@ -309,7 +313,7 @@ python3 -m unittest discover -s tests    # 全绿
 
 ## 附录 A：全量清单（141 条）
 
-> 由 `scripts/gen_api_surface.py` 同源数据生成，改注册表后需重新生成。
+> 由 `scripts/gen_api_surface.py` 同源数据生成。
 
 | 名字 | 等级 | 状态 | 阶段 | 备注 |
 |---|---|---|---|---|
@@ -357,8 +361,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Files.export_wxfiles` | A | implemented | S4 | 纯文件系统操作 |
 | `WeChatAuto.Messages.dump_recent_sessions` | A | implemented | S1 |  |
 | `WeChatAuto.Messages.dump_sessions` | A | implemented | S1 |  |
-| `WeChatAuto.Messages.reply_with_quote` | A | implemented | S1 |  |
-| `WeChatAuto.Messages.send_messages_to_friend` | A | implemented | S0 | 已实现：发文本 + 回读校验；支持 at_members/at_all |
+| `WeChatAuto.Messages.send_messages_to_friend` | A | implemented | S0 | 已实现并真机验证：发文本 + 回读校验；支持 at_members/at_all |
 | `WeChatAuto.Messages.send_messages_to_friends` | A | implemented | S1 | 多会话循环发送 |
 | `WeChatAuto.Settings.Log_out` | A | planned | S4 |  |
 | `WeChatAuto.Settings.auto_download_size` | A | planned | S4 |  |
@@ -406,7 +409,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Contacts.get_wecom_friends_info` | B | implemented | S3 |  |
 | `WeChatAuto.Files.export_recent_files` | B | planned | S3 | 同上 |
 | `WeChatAuto.Files.save_chatfiles` | B | planned | S3 | 聊天文件窗口遍历 + 另存 |
-| `WeChatAuto.Files.send_files_to_friend` | B | implemented | S2 | 微信是否接受 text/uri-list 未验证；退路是原生文件对话框 |
+| `WeChatAuto.Files.send_files_to_friend` | B | implemented | S2 | 已真机验证：剪贴板 text/uri-list 可发 txt；图片走 image/png 也可 |
 | `WeChatAuto.Files.send_files_to_friends` | B | implemented | S2 | 同上 |
 | `WeChatAuto.FriendSettings.add_new_friend` | B | planned | S3 | 可行但有封号风险 |
 | `WeChatAuto.FriendSettings.block_friend` | B | planned | S3 | 同上 |
@@ -423,6 +426,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Messages.dump_chat_history` | B | implemented | S3 | 同上；长历史需反复滚动 |
 | `WeChatAuto.Messages.message_chain` | B | planned | S2 | 接龙面板控件结构需实测 |
 | `WeChatAuto.Messages.pull_messages` | B | implemented | S3 | 列表虚拟化，需滚动 + 等待重绘 |
+| `WeChatAuto.Messages.reply_with_quote` | B | planned | S2 | 右键上下文菜单未在 AT-SPI 暴露（实测无 menu 元素、X 窗口无新增），无法安全定位 |
 | `WeChatAuto.Messages.save_media` | B | planned | S2 | 右键另存为 + GTK 文件对话框 |
 | `WeChatAuto.Messages.search_chat_history` | B | implemented | S3 | 搜索窗口结构需按版本适配 |
 | `WeChatAuto.Moments.dump_friend_posts` | B | planned | S4 | 同上 |
@@ -435,7 +439,7 @@ python3 -m unittest discover -s tests    # 全绿
 | `WeChatAuto.Monitor.listen_on_newMemberJoin` | B | planned | S3 | 无 class_name，退化为文本前缀匹配 |
 | `WeChatAuto.Monitor.listen_on_newMessages` | B | implemented | S2 |  |
 | `WeChatAuto.Monitor.listen_on_sessionList` | B | implemented | S2 |  |
-| `utils.At` | B | implemented | S2 | @ 弹层需逐字输入触发，剪贴板粘贴大概率无效 |
+| `utils.At` | B | implemented | S2 | @ 弹层需逐字输入触发；本轮按授权只做 dry_run，未在群里真发 |
 | `utils.At_all` | B | implemented | S2 | 同上 |
 | `utils.ColorMatch.click_gray_ellipsis_button` | B | planned | S4 | 同上 |
 | `utils.ColorMatch.click_green_send_button` | B | planned | S4 | ffmpeg 截图 + RGB 判定 |

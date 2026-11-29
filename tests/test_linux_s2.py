@@ -440,9 +440,9 @@ class TestRegistryS2(unittest.TestCase):
 
     def test_s2_names_implemented(self):
         from pyweixin.linux import compat
+        # reply_with_quote 因右键菜单在 AT-SPI 不可见，已退回 planned（见 DEVIATIONS 6.23）
         for name in ('WeChatAuto.Files.send_files_to_friend',
                      'WeChatAuto.Files.send_files_to_friends',
-                     'WeChatAuto.Messages.reply_with_quote',
                      'utils.At', 'utils.At_all'):
             with self.subTest(name=name):
                 spec = compat.get(name)
