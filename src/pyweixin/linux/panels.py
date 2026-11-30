@@ -204,6 +204,94 @@ def _read_chat_info(rt, tried) -> dict:
             'lists': lists, 'readonly': True}
 
 
+#: 聊天信息面板里的固定文案（用于判断"面板确实开了"）
+CHAT_INFO_MARKERS = ('群聊名称', '群公告', '聊天信息', '消息免打扰', '置顶聊天', '查找聊天记录')
+
+#: 面板里的 UI 文案，提取成员昵称时要排除
+_UI_TEXT = frozenset({
+    '搜索群成员', '添加', '移除', '更多', '群聊名称', '群公告', '群成员',
+    '消息免打扰', '置顶聊天', '查找聊天记录', '设置当前聊天背景', '清空聊天记录',
+    '删除并退出', '投诉', '复制', '转发', '收藏', '引用', '删除', '多选', '提醒',
+})
+
+
+def _labels(rt):
+    out = []
+    for e in rt.app_elements():
+        if e.is_visible() and e.role in ('label', 'text'):
+            t = (e.window_text() or '').strip()
+            if t:
+                r = e.rectangle()
+                out.append((t, r.left, r.top, r.width, r.height))
+    return out
+
+
+def open_chat_info(rt, *, max_tries: int = 2, settle: float = 1.2,
+                   timeout: float = 2.0) -> dict:
+    """打开「聊天信息」面板（只读）。
+
+    入口是**聊天头部最右侧的无标签按钮**（群聊实测 `(1396,113)`）。
+    从右往左试，最多 `max_tries` 次；每次点完轮询 `timeout` 秒看面板是否出现。
+    """
+    from .panels import abort_if_modal, modal_open
+
+    before = _panel_signature(rt)
+    # 实测「聊天信息」入口是群聊头部最右侧的无标签按钮，经验坐标 (1396,113)。
+    # 规则：**必须先在 AT-SPI 里确认该位置附近确实有一个无标签按钮**，才按这个
+    # 经验坐标点击；找不到就报错，绝不盲点。
+    HINT = (1396, 113)
+    TOL = 40
+    unnamed = [e for e in header_buttons(rt) if not (e.window_text() or '').strip()]
+    near = [e for e in unnamed
+            if abs(e.rectangle().left + e.rectangle().width // 2 - HINT[0]) <= TOL
+            and abs(e.rectangle().top + e.rectangle().height // 2 - HINT[1]) <= TOL]
+    if not near:
+        raise PanelUnavailable(
+            f'聊天头部 ({HINT[0]},{HINT[1]}) 附近没有无标签按钮（候选 '
+            f'{[(e.rectangle().left, e.rectangle().top) for e in unnamed]}），不盲点')
+    tried = []
+    for _ in range(max_tries):
+        tried.append(HINT)
+        rt.x11.move(*HINT); time.sleep(0.35)
+        rt.x11.click(HINT[0], HINT[1], move=False)
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            time.sleep(0.2)
+            if modal_open(rt):
+                abort_if_modal(rt)
+                raise PanelUnsafe(f'点头部按钮 ({r.left},{r.top}) 后出现模态框，已退出')
+            labels = _labels(rt)
+            if any(t in CHAT_INFO_MARKERS for t, *_ in labels) and _panel_signature(rt) != before:
+                return _read_chat_info(rt, labels, tried)
+        rt.key('Escape')
+        time.sleep(0.3)
+    raise PanelUnavailable(f'聊天信息面板未出现（试过 {tried}）')
+
+
+def _read_chat_info(rt, labels, tried) -> dict:
+    """从面板标签里提取群名/公告/成员。"""
+    texts = [t for t, *_ in labels]
+    name, notice = '', ''
+    for i, t in enumerate(texts):
+        if t == '群聊名称' and i + 1 < len(texts):
+            name = texts[i + 1]
+        if t == '群公告' and i + 1 < len(texts):
+            notice = texts[i + 1]
+    members = []
+    for t, x, y, w, h in labels:
+        if t in _UI_TEXT or t in CHAT_INFO_MARKERS:
+            continue
+        if t == name or t == notice:
+            continue
+        # 成员昵称：短文本、位于群名上方（头像网格区）
+        if len(t) <= 16:
+            members.append({'index': len(members), 'name': t,
+                            'bbox': [x, y, w, h]})
+    return {'opened': True, 'name': name, 'notice': notice,
+            'member_count': len(members), 'members': members,
+            'tried_buttons': tried, 'readonly': True}
+
+
 def open_chat_history(rt, *, settle: float = 1.2) -> dict:
     """打开当前会话的「聊天记录」面板并只读 dump（不点任何条目）。
 

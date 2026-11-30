@@ -583,6 +583,24 @@ class Navigator:
         return (row is not None, row)
 
     @staticmethod
+    def open_chatinfo(friend: str, is_maximize: Optional[bool] = None,
+                      search_pages: Optional[int] = None):
+        """打开某个会话的「聊天信息」面板并只读 dump。
+
+        :return: ``{'name','notice','member_count','members':[{'index','name','bbox'}]}``
+        """
+        rt = _rt()
+        rt.require_login()
+        rt.open_chat(friend)
+        info = panels.open_chat_info(rt)
+        try:
+            rt.key('Escape')
+            time.sleep(0.4)
+        except Exception:
+            pass
+        return info
+
+    @staticmethod
     def open_collections(is_maximize: Optional[bool] = None):
         """打开收藏面板并读取条目（**只读，不点任何条目**）。"""
         return panels.open_collections(_rt())
@@ -719,9 +737,30 @@ class Contacts:
     def get_groupMembers_info(is_maximize: Optional[bool] = None,
                               search_pages: Optional[int] = None,
                               close_weixin: Optional[bool] = None):
-        raise NotImplementedError(
-            '[pyweixin.linux] get_groupMembers_info 尚未实现（等级 B，阶段 S3）：'
-            '需要打开某个群聊的「群成员」列表，这属于打开会话，需单独授权')
+        """读取**当前会话**的群成员昵称列表（``list[str]``）。
+
+        Windows 同名接口也是"读当前打开群聊的成员"。昵称缺失时该位置为空串，
+        需要带坐标的明细请用 `get_groupMembers_rows()`。
+        """
+        rows = Contacts.get_groupMembers_rows(is_maximize=is_maximize,
+                                              search_pages=search_pages,
+                                              close_weixin=close_weixin)
+        return [r['name'] for r in rows]
+
+    @staticmethod
+    def get_groupMembers_rows(is_maximize: Optional[bool] = None,
+                              search_pages: Optional[int] = None,
+                              close_weixin: Optional[bool] = None):
+        """群成员明细：``[{'index','name','bbox'}]``（Linux 扩展，含坐标）。"""
+        rt = _rt()
+        rt.require_login()
+        info = panels.open_chat_info(rt)
+        try:
+            rt.key('Escape')
+            time.sleep(0.4)
+        except Exception:
+            pass
+        return list(info.get('members', []))
 
 
 @compat.finalize

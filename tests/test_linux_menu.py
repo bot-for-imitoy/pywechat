@@ -172,3 +172,56 @@ class TestRobustOpener(unittest.TestCase):
         with mock.patch.object(menu, '_top_level_windows',
                                return_value=['0x1 "文件传输助手 - 搜一搜"', '0x2 "微信"']):
             self.assertEqual(len(menu.blockers()), 1)
+
+
+class _PanelEl:
+    def __init__(self, role, name, rect=(0, 0, 10, 10)):
+        from pyweixin.platform.base import Rect
+        self.role = role
+        self._name = name
+        self._rect = Rect(*rect)
+
+    def window_text(self):
+        return self._name
+
+    def rectangle(self):
+        return self._rect
+
+    def is_visible(self):
+        return True
+
+    def click_input(self, coords=None):
+        pass
+
+
+class TestChatInfoPanel(unittest.TestCase):
+    def _rt(self, labels, unnamed=True):
+        rt = FakeRT()
+        btns = [_PanelEl('button', '', (1396, 106, 10, 10))] if unnamed else []
+        lbl_els = [_PanelEl('label', t[0], t[1:]) for t in labels]
+        rt.app_elements = lambda: btns + lbl_els
+        rt.config = type('C', (), {'policy': type('P', (), {
+            'dry_run': True, 'rate': type('R', (), {'acquire': lambda s: None})(),
+            'audit': type('A', (), {'record': lambda *a, **k: None})(),
+        })()})()
+        return rt
+
+    def test_read_extracts_name_notice_members(self):
+        from pyweixin.linux import panels
+        labels = [('搜索群成员', 0, 50, 10, 10), ('王朝', 0, 100, 10, 10),
+                  ('李许嘉', 0, 140, 10, 10), ('群聊名称', 0, 300, 10, 10),
+                  ('群聊', 0, 320, 10, 10), ('群公告', 0, 400, 10, 10),
+                  ('发布会通知全体群成员', 0, 420, 10, 10)]
+        rt = self._rt(labels)
+        info = panels._read_chat_info(rt, labels, [])
+        self.assertEqual(info['name'], '群聊')
+        self.assertIn('发布会', info['notice'])
+        names = [m['name'] for m in info['members']]
+        self.assertIn('王朝', names)
+        self.assertNotIn('搜索群成员', names)     # UI 文案要排除
+
+    def test_no_unnamed_button_refuses(self):
+        from pyweixin.linux import panels
+        rt = self._rt([], unnamed=False)
+        with self.assertRaises(panels.PanelUnavailable):
+            panels.open_chat_info(rt)

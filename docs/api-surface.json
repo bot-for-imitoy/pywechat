@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "d1f0d04",
+  "git_head": "412b811",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -19,8 +19,8 @@
   "summary": {
     "total": 141,
     "grades": {
-      "A": 55,
-      "B": 78,
+      "A": 54,
+      "B": 79,
       "C": 8
     },
     "statuses": {
@@ -202,12 +202,12 @@
       ],
       "doc": "该方法用来打开好友或群聊的聊天信息界面,即在聊天界面中点击···后右侧弹出的界面",
       "linux": {
-        "grade": "A",
-        "grade_label": "可对齐",
+        "grade": "B",
+        "grade_label": "有偏差",
         "status": "planned",
         "status_label": "计划中",
         "phase": "S1",
-        "note": ""
+        "note": "可打开面板(实测 1396,113)，但面板文本未暴露在 AT-SPI，字段需 OCR；且偶发叠出退出登录确认框"
       }
     },
     {
@@ -1466,7 +1466,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S3",
-        "note": ""
+        "note": "面板成员昵称未进 AT-SPI（截图可见、树里没有），按\"不 OCR 猜\"原则未实现"
       }
     },
     {

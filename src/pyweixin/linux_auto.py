@@ -226,6 +226,12 @@ class LinuxWeChat:
         lst = self._session_list()
         return [(item.window_text() or '') for item in lst.children()]
 
+    @staticmethod
+    def _norm_title(name: str) -> str:
+        """会话标题归一化：群聊标题带成员数，如 ``群聊(8)`` -> ``群聊``。"""
+        text = (name or '').strip()
+        return re.sub(r'\s*[（(]\d+[）)]\s*$', '', text)
+
     def open_chat(self, friend: str):
         """按会话列表项的名字打开会话(名字匹配"备注\n最后一条消息\n时间"的首行)。
 
@@ -236,7 +242,7 @@ class LinuxWeChat:
         # 注意:open_chat 不做收件人白名单校验 —— 打开会话只是导航/读取,
         # Windows 端同样不拦;白名单只约束"真正发出去"的动作(见 _compose_and_send)。
         name = friend.strip()
-        if self.current_chat() == name:
+        if self._norm_title(self.current_chat()) == self._norm_title(name):
             return None
         lst = self._session_list()
         for item in lst.children():
@@ -322,10 +328,10 @@ class LinuxWeChat:
         return self.main_window()
 
     def _wait_chat_open(self, name: str, timeout: float = 8.0) -> None:
-        """等目标会话真正打开(子 frame 标题 == 会话名)。"""
+        """等目标会话真正打开(子 frame 标题归一化后相等)。"""
         deadline = time.time() + timeout
         while time.time() < deadline:
-            if self.current_chat() == name:
+            if self._norm_title(self.current_chat()) == self._norm_title(name):
                 return
             time.sleep(0.25)
         raise NotFoundError(
@@ -432,7 +438,8 @@ class LinuxWeChat:
                 raise RecipientNotAllowed(target or '<unknown>', self.allowed_recipients)
             self._assert_allowed(actual)
             # 3) 两者不一致说明会话开错了人，同样拒绝
-            if target is not None and actual != target:
+            if target is not None and \
+                    self._norm_title(actual) != self._norm_title(target):
                 raise RuntimeError(
                     f'目标会话 {target!r} 与当前打开的会话 {actual!r} 不一致,拒绝发送。')
         box = self._input_box()
