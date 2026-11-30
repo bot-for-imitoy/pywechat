@@ -1,0 +1,114 @@
+# Win32 → Linux 能力盘点（pywechat 上游 API 面）
+
+> 日期：2026-11-30；环境：Xvfb `:99` 1600×1000 `-dpi 96`、**无窗口管理器**、
+> 微信 4.1.13.29、简体中文、登录态 True。
+> 方法：只读代码核对（`src/pyweixin/**`），**未执行真机 UI 操作**。
+> 验证：287 个单测全绿；本轮只新增文档/骨架，未改运行时。
+> OCR 已放弃：本机 `tesseract --list-langs` 只有 `afr` / `osd`，无 `chi_sim`。
+
+等级：**A** 可直接复用/低风险；**B** 可用但有明确限制；**C** 需重写；**D** 不可行/本期不列入。
+
+## 1. 总表
+
+| # | 能力 | 上游用法（file:line） | Linux 候选 | 等级 | 证据/限制 |
+|---|---|---|---|---|---|
+| 1 | 窗口枚举/置顶/切前台 | `WeChatTools.py:331-335` `EnumWindows`；`:367-368` `SetWindowPos(HWND_NOTOPMOST)`；`:810-824` `MoveWindow`/`SendMessage(WM_SYSCOMMAND)` | `platform/linux/x11.py:311` `windows()`、`:333` `find_window`、`:346` `remove_window_above`、`:355` `focus_window`；`linux/menu.py:233` `_top_level_windows`；`platform/linux/driver.py:160` `main_window` | **B（裸 Xvfb）/ A（有 WM 的 X11）/ D（原生 Wayland）** | 无 WM 时 `windowactivate` 失败退回 `windowfocus`（x11.py:355），`_NET_WM_STATE_ABOVE` 移除返回 False（:346）；`xdotool search --name '.'` 会跳过无名窗口，未直接用 `_NET_CLIENT_LIST`；Wayland 无全局枚举。 |
+| 2 | 控件树/UI 自动化 | `WeChatAuto.py:88` `Desktop(backend='uia')`；`platform/windows.py:42` | `platform/linux/atspi.py:228` snapshot；`element.py:114/124/135` children/descendants/exists；`driver.py:71` LinuxDesktop | **B** | AT-SPI 只有 role/name/rect；`class_name()` 恒 `''`（element.py:74）、`automation_id()` 恒 `''`（:79），上游按 `mmui::*` 区分的分支不能 1:1 移植；快照 0.3s 缓存（atspi.py:159）。 |
+| 3 | 消息读取 | `WeChatAuto.py:152-160` 轮询 `ListItem` + `window_text()`；`:256` 当前会话标题 | `linux_auto.py:546-566` `read_messages`、`:539` `message_items`；`scrolling.py:89` `collect_by_scroll`；`element.py:82` `text()` | **B（仅可见）** | 只读当前可见 list item；`sender=None`（:564），类型靠文本启发（:553-555）；时间分割行被过滤；**无自动滚动**，虚拟化列表离屏项会丢；长历史需显式滚动，且滚动后基线会变。 |
+| 4 | 剪贴板 | `WinSettings.py:116/147/164/228-230/245/269/293`；`WeChatAuto.py:687-688/752-753` | `platform/linux/x11.py:161` `paste_text`、`:185-250` `_xclip_set`/targets/get/set/restore；`linux/clipboard.py:49` Guard | **A** | 依赖 `xclip` 常驻持有 selection（`-loops 0`，x11.py:185）；owner 退出即空；Wayland 需 `wl-clipboard`；剪贴板全局共享，必须 snapshot/restore 防污染。 |
+| 5 | 输入注入 | `WeChatAuto.py:165-167/263-264/299-300/307-308` `click_input`+`set_text`+`hotkey`；`:223/350` `type_keys` | `element.py:147/168/180/189` click/focus/type/set_text；`platform/linux/x11.py:72/75/101/105/122/161` move/click/key/type_text/type_keys/paste_text | **A（Xvfb/X11）/ B（Wayland）** | 优先 AT-SPI `grab_focus`（不产生鼠标事件），回落 XTest；`XSendEvent` 未使用（正确）；`xdotool type` 对 IME/中文输入框不稳；Wayland 的 `ydotool`/`wtype` 未实现。 |
+| 6 | 截图 | `utils.py:44/80` `pyautogui.screenshot`；`WeChatAuto.py:2891/3160/4146` `capture_as_image`；`WeChatTools.py:884` | `x11.py:260` `screenshot`、`:276` `capture_rgb`；`element.py:212` `capture_as_image`；`driver.py:190` | **B** | 仅 X11 `ffmpeg x11grab`；Wayland 的 xdg-desktop-portal 未实现（会弹授权）；需 ffmpeg；OCR 已放弃，截图仅作取证/像素判定。 |
+| 7 | 中文/Unicode 输入 | `WeChatAuto.py:166-167/491-495/2312-2341` `set_text`+`ctrl+v`/`alt+s` | `x11.py:161` `paste_text`；`element.py:189` `set_text`；`linux_auto.py:448` `paste_text`+`Return` | **A（有前提）** | 一律「剪贴板 + Ctrl+V」；前提：X11 selection owner 存活、目标控件接受粘贴；Wayland 需 `wl-clipboard`；`xdotool type` 并非完全不能送码点（会动态映射 keysym），但 IME/Qt 输入框不保证，故中文禁用逐字输入。 |
+| 8 | 单实例/互斥 | 上游**未使用** `CreateMutex`（grep 无命中） | 建议 `$XDG_RUNTIME_DIR/pywechat.lock` + `flock`（**未实现**） | **A（可行/未实现）** | `flock` 是咨询锁；需清理陈旧锁/PID；只防同用户本机；不阻止另一份自动化脚本；当前仓库没有锁实现，不能写成“已有”。 |
+| 9 | 定时/消息泵 | 上游**未用** `SetWindowsHookEx`/`SendMessageTimeout`；轮询 `WeChatAuto.py:152/355` | `menu.py:258-305` 轮询（2s/0.2s）；`scrolling.py:72-89` settle；`runtime.py` 重试 | **A（已用轮询替代）** | 无事件驱动，延迟/抖动有上限；必须设超时与连败上限；**`menu.py:299` 失败分支仍按 Esc**，与 9.8 的“禁用 Esc”冲突，真机前必须改掉。 |
+| 10 | 托盘/DPI/注册表 | `Config.py:217-218`、`WeChatTools.py:155/314` `winreg`；`WinSettings.py:86/92` `SetThreadExecutionState` | `paths.py:47` `discover_root`；`atspi.py:203` scale 校准；XDG 配置 | **D（本期不列入）** | 注册表无等价，安装路径改目录探测；DPI 用 AT-SPI scale 反推；托盘/常驻本期不需要；不做 systemd。 |
+
+## 2. 关键限制（必须写明白）
+
+### 2.1 消息读取（#3）
+
+* **只能读屏上可见行**：`read_messages()` 直接取消息列表的 `children()`，不滚动；离屏消息读不到。
+* **发送者丢失**：AT-SPI 树里没有“是否本人”的字段，统一 `sender=None`；只能靠文本/方向截图另判。
+* **类型是猜的**：没有 `class_name`，`type` 由 `classify_text()` 文本启发；图片/文件/引用等会退化。
+* **时间分割行**：`20:20` / `昨天 08:08` 等被 `_TIME_ONLY` 过滤，不会当消息返回。
+* **虚拟化**：滚动出视口的 list item 可能被销毁，`collect_by_scroll()` 只能尽力合并，不能保证全量。
+* 结论：**B**。适合“读最近可见消息/轮询”，不适合“精确回放全量历史”。
+
+### 2.2 中文/Unicode 输入（#7）
+
+* 代码路径是 `set_text()` → `x11.paste_text()` → `xclip` 写入 CLIPBOARD → `ctrl+v`；
+  `linux_auto._compose_and_send()` 也是同一路径（:448）。
+* **前提**：X11 下必须有存活的 selection owner（`xclip -loops 0` 子进程）；
+  目标控件必须支持 `Ctrl+V`；剪贴板被覆盖前要 `ClipboardGuard` 保存/恢复。
+* **为什么不用 XTest 逐字输入**：`xdotool type` 会为 Unicode 动态映射 keysym，
+  但经过 ibus/fcitx 或 Qt 输入框时不保证；Wayland 下更不可用。因此“能送部分码点”不等于“能可靠送中文”。
+* 结论：**A（有前提）**；前提不满足时降级为 B/C。
+
+### 2.3 其它容易踩的点
+
+* **#1**：裸 Xvfb 没有 WM，`windowactivate`/`ABOVE` 都是尽力而为；真实桌面才有 A。
+* **#4**：剪贴板是**全局单例**，并发自动化会互相覆盖；读取方退出后内容即失效。
+* **#5**：`XSendEvent` 不可靠，已被排除；只用 AT-SPI action 或 XTest。
+* **#6**：Wayland 截图会走 portal 授权，不能无人值守；OCR 已放弃，仅保留像素判定。
+* **#8**：锁是“防双开”的咨询约定，不是内核强制；需要 PID + 陈旧锁清理。
+* **#9**：`menu.py:299` 的 Esc 回退必须改为“点空白/主窗口”，否则 9.8 的退出框风险会复现。
+
+## 3. 对预期的修正（哪些写错了）
+
+| # | 原预期 | 实核结论 |
+|---|---|---|
+| 1 | A（X11/Xwayland）/ D（Wayland） | **B（裸 Xvfb）/ A（有 WM 的 X11）/ D（Wayland）**；无 WM 时置顶/切前台只能尽力而为，且 `xdotool search` 跳过无名窗口。 |
+| 3 | B，受可见性限制 | 结论 B 对，但不止可见性：还会**丢 sender、丢精确类型**，且无自动滚动。 |
+| 7 | “XTest 送不了任意码点” | 过于绝对：`xdotool type` 可动态映射部分 Unicode；真实问题是 IME/控件不稳，所以**结论（走剪贴板）对，理由要改**。 |
+| 8 | A | 可行性 A，但仓库**没有 mutex/lock 实现**；只能写“可行、未实现”，不能写“已有”。 |
+| 9 | 无等价 → 轮询替代 | 上游**根本没调用** `SetWindowsHookEx`/`SendMessageTimeout`；它本来就靠 `while + sleep`，所以不是“缺 API”，而是“已用轮询”。 |
+| 10 | 托盘/DPI/注册表 | 上游实际用的是 `winreg`（安装路径/版本）+ `SetThreadExecutionState`（防休眠）；托盘/DPI 未用。注册表无等价，改目录探测；本期 D。 |
+
+## 4. 真机测试设计（**暂缓执行**）
+
+目标仅三个：`文件传输助手`、`群聊(8)`、`依依`（备注名已确认「依依」，精确匹配）；
+每目标 3 轮。**未确认 ④ 群聊(8) 是否还存在、⑤ 依依仅列表/菜单级操作前，不执行。**
+
+### 4.1 每轮流程
+
+1. **基线**：全屏截图；AT-SPI dump 会话行（name/role/rect/顺序）、聊天头子树、
+   置顶/免打扰可观测标记；记录列表顺序。
+2. **开菜单**：`menu.open_session_menu_robust()`；dump 全部菜单项
+   `{name, enabled, rect}`（不点击）。
+3. **置顶**：点「置顶」（墨迹中心 ±3px）→ 校验“挪到列表首位 + 菜单文案变『取消置顶』”。
+4. **复原**：再开菜单点「取消置顶」→ 校验顺序/文案回到基线。
+5. **免打扰**：开菜单点「消息免打扰」→ 校验文案变「允许消息通知」/静音标记。
+6. **复原**：点「允许消息通知」→ 校验回到基线。
+7. **逐字段比对**：顺序、行矩形、置顶/免打扰标记、菜单文案；任一差异 = FAIL。
+
+### 4.2 记录与产物
+
+每步一行 JSONL：`{target, trial, step, ok, latency_ms, screenshot, menu_dump}`。
+产物目录：`evidence/parity-<timestamp>/`（截图 + `menu_dump.json` + `result.jsonl`）。
+
+### 4.3 判据与熔断
+
+* 3 目标 × 3 轮 = 9 轮全绿，且复原后与基线**逐字段一致**，才算通过。
+* 任何一次叠出退出框，或连续 2 次失败：立即停止、留证、报告现象；
+  **绝不上报“通过”**，也不拿未跑完的轮次凑数。
+
+### 4.4 安全硬规则
+
+* 点击必须落在墨迹矩形**中心 ±3px**，禁止贴边/盲点；
+* **禁用 Esc 关面板**（会弹「确定退出登录」，见 `docs/MENU-MAP.md` 9.8/9.9）；
+* 只操作会话菜单与列表，**一条消息都不发**；
+* 底部危险区（退出登录/删除/清空聊天记录）**y ≥ 900 一律不触达**；
+* 每次点击前 `menu.blockers()` 必须为空，否则先停下排查。
+
+### 4.5 脚本落点
+
+`scripts/linux_menu_parity_test.py`：**默认 dry-run**，只打印计划；
+真机分支需同时 `--execute --allow-ui`，且当前故意未接线（返回 3），
+等 ④⑤ 确认后再实现 `baseline/open_menu/click_item_center/restore_and_compare`。
+
+## 5. 未决
+
+* ④ `群聊(8)` 是否还存在（不存在则目标降为 2）。
+* ⑤ `依依` 是否只做列表/菜单级操作（不打开聊天、不发消息）。
+* 真机前先修 `menu.py:299` 的 Esc 回退；否则退出框风险不可控。
+* 是否引入 `flock` 单实例（#8）与 Wayland 输入/截图（#1/#5/#6）另开任务。
