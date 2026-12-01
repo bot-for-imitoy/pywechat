@@ -27,6 +27,13 @@ evidence/dbg_*.png
 !tests/
 !tests/test_*.py
 
+# --- Linux port: 真机截图默认不入库（公开仓库，截图含真实群名/聊天预览/支付信息） ---
+# 2026-12-01：仓库 github.com/bot-for-imitoy/pywechat 是 public，1600x1000 真机
+# 截图会泄露群名、联系人、聊天预览甚至支付金额。默认全部忽略；
+# 确需入库的用 `git add -f <path>` 单独放行。
+# 已跟踪的历史图（evidence/linux_0*.png 等）不受影响 —— .gitignore 只作用于未跟踪文件。
+evidence/*.png
+
 # --- Linux port: 3×3 真机测试产物（截图体积大，不入库） ---
 # 2026-12-01 决定：evidence/parity-*/ 全是逐步骤 PNG（单轮约 1–2 MB，
 # 一次 3×3 约 11 MB），超出可入库体积。数字结论写在 docs/MENU-MAP.md 9.10.4，
