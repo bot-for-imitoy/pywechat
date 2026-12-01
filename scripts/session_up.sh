@@ -41,3 +41,9 @@ gsettings set org.gnome.desktop.interface toolkit-accessibility true >/dev/null 
 #    看不到就说明无障碍树没建（通常是 QT_LINUX_ACCESSIBILITY_ALWAYS_ON 没生效，
 #    或微信不是同一 X display），**不要**据此判断"面板是自绘的"。
 echo "[session_up] DBUS=$DBUS_SESSION_BUS_ADDRESS QT_A11Y=$QT_LINUX_ACCESSIBILITY_ALWAYS_ON"
+
+# 6) 前置自检：Xvfb/dbus 起来了不等于微信起来了。这里**明确提示**下一步。
+if ! pgrep -x wechat >/dev/null 2>&1 && ! pgrep -x weixin >/dev/null 2>&1; then
+  echo "[session_up] !! AT-SPI 上还没有微信 -> 请先运行: bash scripts/wechat_up.sh" >&2
+  echo "[session_up]    拉起后确认: DISPLAY=$DISPLAY xdotool search --name '微信'" >&2
+fi

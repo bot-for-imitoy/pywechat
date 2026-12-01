@@ -482,3 +482,37 @@ RESULT: PASS
 4. Wayland 支持（`ydotool` / `wl-clipboard`，且需要 `QT_QPA_PLATFORM=wayland` 下的
    AT-SPI 行为验证）；
 5. CI：用 `xvfb-run` + 假微信窗口跑一遍 `platform` 层集成测试。
+
+## 9. 运维纪律（2026-12-01 增补：环境被回收 + kill 规范）
+
+### 9.1 Xvfb / 微信是**会话子进程**，会被一起回收
+
+已发生 **3 次**：会话结束时 `Xvfb :99` 与 `wechat` 一起消失（不是测试脚本误杀）。
+症状：`pgrep -a Xvfb` / `pgrep -a wechat` 皆空，AT-SPI 里只剩桌面服务
+（`xembedsniproxy` / `gmenudbusmenuproxy` / `kaccess` …）。
+
+**每次开工前固定两步 + 一次断言**：
+
+```bash
+bash scripts/session_up.sh      # Xvfb :99(1600x1000@dpi96) + 私有 dbus + AT-SPI
+bash scripts/wechat_up.sh       # 启动 /opt/wechat/wechat
+python3 -c "import sys;sys.path.insert(0,'src');from pyweixin import platform;print(platform.backend().desktop().app_name())"
+# 必须打印 wechat；否则后面所有 AT-SPI 操作都会抛 AtspiUnavailable
+```
+
+`session_up.sh` 末尾已加**前置自检**：没有 wechat 时直接打印
+`!! AT-SPI 上还没有微信 -> 请先运行: bash scripts/wechat_up.sh`。
+
+登录窗有两种形态，**必须先看再点**：
+
+| 形态 | 判据 | 动作 |
+|---|---|---|
+| 「进入微信」（当前登录用户 XX） | `button '进入微信'` 存在 | 点它（具名节点，别用坐标） |
+| 二维码 | 出现大尺寸 `''` 按钮（约 80x80 墨迹）+ 无「进入微信」 | **停手**，请人类扫码 |
+
+### 9.2 `kill` / `pkill` 规范（血的教训）
+
+1. 先 `pgrep -af <pattern>` **列出 PID + 完整命令行**；
+2. 确认列表里**没有** `wechat`、`Xvfb :99`、`dsh`、或任何不该停的东西；
+3. 优先 `kill -TERM <具体PID>`，**不要** `pkill -f <模糊串>`；
+4. 用 `[l]atency` 这类技巧避免自匹配，但**仍要打印命中列表**。
