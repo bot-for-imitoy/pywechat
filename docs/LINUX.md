@@ -130,9 +130,15 @@ wx.reset_session_list_stats()
 * 会话列表为空（0 行）时，快路径会**故意判失效**并回退重扫（登录态下"0 行"只可能是
   节点坏了）；重扫结果不判空 —— 那是权威读数。
 * 冷启动第一轮仍是 2–3 秒（首个整树快照），这是一次性成本。
+* **没有做"整进程重启"的现场失效测试**：`kill` 微信后要**重新扫码登录**
+  （见 `MENU-MAP` 9.11.4b），会把环境弄成"未登录"从而卡住后续验证。
+  已覆盖的失效形态是：① 控件被销毁/重建（切页，真机实测）；
+  ② 11 种合成失效（proxy 抛异常、路径被回收成别的控件、坐标漂移/退化、
+  子节点变空/变类型 —— 见 `tests/test_linux_subtree.py`）。
+  这两组共同覆盖了"重扫拿到新对象后仍能正确读数"这条路径。
 
-现场验收脚本：`scripts/session_subtree_check.py`（耗时/一致性/滚动/失效恢复，
-结果写 `evidence/session-subtree-check.json`）。
+现场验收脚本：`scripts/session_subtree_check.py`（耗时/一致性/滚动/窗口几何/
+失效恢复/计数，结果写 `evidence/session-subtree-check.json`）。
 
 ## 4. 快速开始
 
