@@ -20,7 +20,7 @@ from typing import Optional
 
 from . import (actions, compat, contacts, empirical, history, media, mention,
                monitor, panels, parsing, pixels, search, sessions,
-               single_instance)
+               settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -982,7 +982,166 @@ class Monitor:
 
 @compat.finalize
 class Settings:
-    '''微信设置项。'''
+    """微信设置项。
+
+    实测（2026-12-01）：设置面板**不是自绘**，AT-SPI 有完整节点 ——
+    `frame '设置'` + 6 个分类按钮 + `combo box`（外观/语言/翻译）
+    + `slider`（字体大小）+ 多个 `check box`。详见 docs/MENU-MAP.md 9.7。
+
+    所有方法都**按节点身份**点击（role + name），不盲点坐标。
+    """
+
+    @staticmethod
+    def open_settings(is_maximize: Optional[bool] = None,
+                      close_weixin: Optional[bool] = None):
+        """打开设置面板（侧边栏「更多」→「设置」），返回面板 dump。"""
+        rt = _rt()
+        rt.require_login()
+        settings.open_settings(rt)
+        return settings.dump_current_page(rt)
+
+    @staticmethod
+    def dump_settings(is_maximize: Optional[bool] = None):
+        """只读 dump 当前设置页（不点任何开关）。"""
+        rt = _rt()
+        return settings.dump_current_page(rt)
+
+    @staticmethod
+    def change_style(style: int, is_maximize: Optional[bool] = None,
+                     close_weixin: Optional[bool] = None):
+        """修改主题样式。
+
+        :param style: 0=跟随系统, 1=浅色模式, 2=深色模式（与 Windows 一致）
+        """
+        if style not in settings.STYLE_OPTIONS:
+            raise LinuxRuntimeError('bad_arg', f'style 只能是 0/1/2，收到 {style!r}')
+        label = settings.STYLE_OPTIONS[style]
+        rt = _rt()
+        rt.require_login()
+        settings.open_settings(rt)
+        settings.open_category(rt, '通用')
+        combo = _settings_combo(rt, '外观')
+        before = combo['value']
+        settings.open_combo(rt, combo['center'])
+        settings.choose_option(rt, label)
+        after = _settings_combo(rt, '外观')['value']
+        return {'style': style, 'label': label, 'before': before, 'after': after,
+                'ok': after == label}
+
+    @staticmethod
+    def change_language(language: int, is_maximize: Optional[bool] = None,
+                        close_weixin: Optional[bool] = None):
+        """修改语言。
+
+        :param language: 0=跟随系统, 1=简体中文, 2=English, 3=繁體中文
+        """
+        if language not in settings.LANGUAGE_OPTIONS:
+            raise LinuxRuntimeError('bad_arg',
+                                    f'language 只能是 0/1/2/3，收到 {language!r}')
+        label = settings.LANGUAGE_OPTIONS[language]
+        rt = _rt()
+        rt.require_login()
+        settings.open_settings(rt)
+        settings.open_category(rt, '通用')
+        combo = _settings_combo(rt, '语言')
+        before = combo['value']
+        settings.open_combo(rt, combo['center'])
+        settings.choose_option(rt, label)
+        after = _settings_combo(rt, '语言')['value']
+        return {'language': language, 'label': label, 'before': before,
+                'after': after, 'ok': after == label}
+
+    @staticmethod
+    def change_fontsize(value: int = 2, is_maximize: Optional[bool] = None,
+                        close_weixin: Optional[bool] = None):
+        """修改字体大小。
+
+        :param value: 1–9，2 为标准（与 Windows 一致）。Linux 侧用 slider
+            的 `Increase`/`Decrease` action 步进，返回最终 value。
+        """
+        if not 1 <= int(value) <= 9:
+            raise LinuxRuntimeError('bad_arg', f'value 只能是 1-9，收到 {value!r}')
+        rt = _rt()
+        rt.require_login()
+        settings.open_settings(rt)
+        settings.open_category(rt, '通用')
+        return settings.set_fontsize(rt, int(value))
+
+    @staticmethod
+    def auto_download_size(size: int = 1024, state: bool = True,
+                           is_maximize: Optional[bool] = None,
+                           close_weixin: Optional[bool] = None):
+        """自动下载文件大小。
+
+        :param size: 1–1024（MB）
+        :param state: 是否开启自动下载
+        """
+        if not 1 <= int(size) <= 1024:
+            raise LinuxRuntimeError('bad_arg', f'size 只能是 1-1024，收到 {size!r}')
+        rt = _rt()
+        rt.require_login()
+        settings.open_settings(rt)
+        settings.open_category(rt, '通用')
+        return settings.set_auto_download(rt, int(size), bool(state))
+
+    @staticmethod
+    def notification_alert(
+            alert_map: dict = None,
+            is_maximize: Optional[bool] = None,
+            close_weixin: Optional[bool] = None):
+        """通知开关（「通知」页的复选框）。
+
+        :param alert_map: 与 Windows 同形
+            ``{'newMessage':bool,'Call':bool,'Moments':bool,
+               'Game':bool,'Interaction_only':bool}``；
+            只处理传入的键，未传的键保持不动。
+        """
+        alert_map = dict(alert_map or {})
+        rt = _rt()
+        rt.require_login()
+        settings.open_settings(rt)
+        settings.open_category(rt, '通知')
+        results = {}
+        for key, want in alert_map.items():
+            label = settings.NOTIFICATION_KEYS.get(key)
+            if label is None:
+                results[key] = {'ok': False, 'reason': f'未知通知键 {key!r}'}
+                continue
+            results[key] = settings.set_check(rt, label, bool(want))
+        return results
+
+    @staticmethod
+    def Log_out(is_maximize: Optional[bool] = None,
+                close_weixin: Optional[bool] = None):
+        """退出登录 —— **刻意不实现**。
+
+        原因：退出登录会让自动化环境失去登录态（本仓库的会话依赖已保存的
+        登录凭据），且该操作不可自动恢复（需要手机确认）。价值低、风险高。
+        需要退出时请人工操作。
+        """
+        raise NotImplementedError(
+            '[pyweixin.linux] Settings.Log_out 刻意不实现：退出登录会丢失登录态且'
+            '无法自动恢复（需手机确认）。请人工操作。')
+
+
+def _settings_combo(rt, which: str):
+    """按位置取「外观」/「语言」/「翻译」下拉框。
+
+    `which` 为中文标签；靠该标签的 y 坐标匹配同排的 combo box。
+    """
+    labels = {name: (x, y) for name, x, y, w, h in
+              settings._walk_named(rt, {'label'}, which)}
+    if which not in labels:
+        raise LinuxRuntimeError('not_found', f'设置页里找不到 {which!r}')
+    _lx, ly = labels[which]
+    best = None
+    for combo in settings.combo_boxes(rt):
+        if abs(combo['y'] - ly) <= 24:
+            if best is None or abs(combo['y'] - ly) < abs(best['y'] - ly):
+                best = combo
+    if best is None:
+        raise LinuxRuntimeError('not_found', f'{which!r} 旁边没有下拉框')
+    return best
 
 
 # --------------------------------------------------------------------------- #
