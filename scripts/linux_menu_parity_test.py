@@ -146,9 +146,115 @@ def _modal_guard(rt, where: str) -> None:
         raise Abort(f"{where}: 出现了模态框（疑似「确定退出登录」），已熔断")
 
 
-def click_item(rt, item, *, evidence: Path, tag: str) -> dict:
-    """点菜单项：先断言中心 ±3px、非危险区、非禁止项，再点。"""
-    from pyweixin.linux import menu
+def _find_node_by_name(rt, name: str, roles=('button', 'push button', 'menu item')):
+    """按 role+name 找**唯一**的 AT-SPI 节点，返回 (el, rect) 或 (None, None)。
+
+    这是"按控件身份操作"的第一步：先有身份，再谈点击。
+    """
+    hits = []
+    for el in rt.app_elements():
+        try:
+            if not el.is_visible():
+                continue
+            if (el.role or '') not in roles:
+                continue
+            if (el.window_text() or '').strip() != name:
+                continue
+            r = el.rectangle()
+            if r.width <= 0:
+                continue
+            hits.append((el, r))
+        except Exception:
+            continue
+    if len(hits) != 1:
+        return None, None
+    return hits[0]
+
+
+def _try_action(el, name: str) -> dict:
+    """尝试走 AT-SPI Action 接口（不依赖坐标）。
+
+    实测（2026-12-01）：微信的 Qt 节点只暴露 `SetFocus`，没有 `click`/`press`，
+    所以这里**只接受能真正触发激活的动作名**，否则返回 used=False。
+    绝不把 SetFocus 当成"点击成功"。
+    """
+    try:
+        obj = getattr(getattr(el, '_node', None), 'obj', None)
+        if obj is None:
+            return {'used': False, 'reason': 'no obj'}
+        act = obj.get_action_iface()
+        if act is None:
+            return {'used': False, 'reason': 'no action iface'}
+        names = []
+        for i in range(act.get_n_actions()):
+            try:
+                names.append(act.get_action_name(i))
+            except Exception:
+                names.append('')
+        # 只有这些名字才代表"激活"
+        usable = ('click', 'press', 'activate', 'toggle', 'open')
+        for i, an in enumerate(names):
+            if an and an.strip().lower() in usable:
+                act.do_action(i)
+                return {'used': True, 'action': an, 'index': i}
+        return {'used': False, 'reason': f'no activatable action: {names}'}
+    except Exception as exc:
+        return {'used': False, 'reason': str(exc)[:80]}
+
+
+
+def _expect_menu_has(target: str, label: str):
+    """返回一个验证函数：重开菜单后应包含 label。"""
+    def _check():
+        from pyweixin.linux import menu as _m
+        row = _row_element(_rt_global[0], target)
+        if row is None:
+            return False
+        res = _m.open_session_menu_robust(_rt_global[0], row)
+        names = [i.name.strip() for i in res.get("items", [])]
+        _m.dismiss(_rt_global[0])
+        return label in names
+    return _check
+
+
+def _expect_pinned(target: str, want: bool):
+    """返回一个验证函数：目标行的 pinned 标记应为 want。"""
+    def _check():
+        for r in snapshot(_rt_global[0]):
+            if r["name"] == target:
+                return bool(r["pinned"]) is want
+        return False
+    return _check
+
+
+def _expect_muted(target: str, want: bool):
+    """返回一个验证函数：目标行的 muted 标记应为 want。"""
+    def _check():
+        for r in snapshot(_rt_global[0]):
+            if r["name"] == target:
+                return bool(r["muted"]) is want
+        return False
+    return _check
+
+
+#: click_item 的验证函数需要拿到 rt；由 run_trial 注入
+_rt_global = [None]
+
+def click_item(rt, item, *, evidence: Path, tag: str,
+               expect=None, timeout: float = 3.0) -> dict:
+    """按**控件身份**点击菜单项，点完立即验证预期变化。
+
+    顺序（2026-12-01 用户裁定）：
+    1. 名字必须在 SAFE_ITEMS 白名单内，且不在 FORBIDDEN_ITEMS；
+    2. 操作前 `assert_clean_state`（无残留对话框/菜单）；
+    3. 有可用 Action（click/press/activate…）→ `do_action()`，不用坐标；
+    4. 没有 Action → 取节点中心点击；
+    5. **立即验证预期变化**（`expect()` 返回真）；
+    6. 验证失败 → **报错停止，不重试、不换坐标试**。
+
+    **不使用任何键盘快捷键**（Esc/ctrl+w 等一律禁止，见 dismiss 模块）。
+    """
+    from pyweixin.linux import dismiss
 
     name = item.name.strip()
     if name not in SAFE_ITEMS:
@@ -156,21 +262,52 @@ def click_item(rt, item, *, evidence: Path, tag: str) -> dict:
     if name in FORBIDDEN_ITEMS:
         raise Abort(f"拒绝点击危险菜单项 {name!r}")
 
-    cx, cy = item.center
-    dev = (abs(cx - (item.x + item.w // 2)), abs(cy - (item.y + item.h // 2)))
-    if max(dev) > CLICK_TOLERANCE:
-        raise Abort(f"{name!r} 点击点偏离墨迹中心 {dev} > {CLICK_TOLERANCE}px")
-    if cy >= DANGER_Y:
-        raise Abort(f"{name!r} 的 y={cy} 落在底部危险区 (>= {DANGER_Y})，拒绝点击")
+    dismiss.assert_clean_state(rt, where=f"点击 {name!r} 前")
 
     shot = _shot(rt, evidence / f"{tag}-before-click.png")
     t0 = time.time()
-    rt.x11.click(cx, cy)
+
+    el, rect = _find_node_by_name(rt, name)
+    used_action = None
+    if el is not None:
+        act = _try_action(el, name)
+        if act.get('used'):
+            used_action = act
+            at = [rect.left + rect.width // 2, rect.top + rect.height // 2]
+        else:
+            at = [rect.left + rect.width // 2, rect.top + rect.height // 2]
+    else:
+        # 菜单项节点没找到：用菜单几何兜底，但仍要验证
+        at = list(item.center)
+
+    if at[1] >= DANGER_Y:
+        raise Abort(f"{name!r} 的 y={at[1]} 落在底部危险区 (>= {DANGER_Y})，拒绝点击")
+
+    if used_action is None:
+        rt.x11.click(at[0], at[1])
     time.sleep(0.8)
+
+    ok = True
+    if expect is not None:
+        deadline = time.time() + timeout
+        ok = False
+        while time.time() < deadline:
+            try:
+                if expect():
+                    ok = True
+                    break
+            except Exception:
+                pass
+            time.sleep(0.2)
+        if not ok:
+            raise Abort(f"点击 {name!r} 后预期变化未出现（at={at}），停止，不重试")
+
     latency = int((time.time() - t0) * 1000)
-    _modal_guard(rt, f"点击 {name!r} 后")
-    return {"name": name, "at": [cx, cy], "deviation": list(dev),
-            "latency_ms": latency, "screenshot": shot}
+    dismiss.assert_clean_state(rt, where=f"点击 {name!r} 后")
+    return {"name": name, "at": at, "latency_ms": latency,
+            "screenshot": shot, "verified": ok,
+            "action": (used_action or {}).get('action'),
+            "via": 'action' if used_action else 'coordinate'}
 
 
 def _menu_names(rt, target: str) -> list[str]:
@@ -265,6 +402,7 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
     from pyweixin.linux import menu
     from pyweixin.linux.menu import MenuItem
 
+    _rt_global[0] = rt
     tag = f"{target}-r{trial}"
     steps = []
 
@@ -349,7 +487,8 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
             return {"ok": False, "steps": steps}
         it = by_name["置顶"]
         mi = MenuItem(it["name"], it["x"], it["y"], it["w"], it["h"])
-        res = click_item(rt, mi, evidence=out, tag=f"{tag}-pin")
+        res = click_item(rt, mi, evidence=out, tag=f"{tag}-pin",
+                         expect=_expect_pinned(target, True))
         record("pin_click", True, res["latency_ms"], res["screenshot"],
                [{"name": res["name"], "at": res["at"]}])
         pin_ok = reopen_verify("pin_verify", "取消置顶", ("置顶",), want_first=target)
@@ -364,7 +503,8 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
                 if it2:
                     mi = MenuItem(it2["name"], it2["x"], it2["y"],
                                   it2["w"], it2["h"])
-                    res = click_item(rt, mi, evidence=out, tag=f"{tag}-unpin")
+                    res = click_item(rt, mi, evidence=out, tag=f"{tag}-unpin",
+                                     expect=_expect_pinned(target, False))
                     record("unpin_click", True, res["latency_ms"],
                            res["screenshot"],
                            [{"name": res["name"], "at": res["at"]}])
@@ -383,7 +523,8 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
     it = {i["name"].strip(): i for i in d3["items"]}.get("消息免打扰")
     if it:
         mi = MenuItem(it["name"], it["x"], it["y"], it["w"], it["h"])
-        res = click_item(rt, mi, evidence=out, tag=f"{tag}-mute")
+        res = click_item(rt, mi, evidence=out, tag=f"{tag}-mute",
+                         expect=_expect_muted(target, True))
         record("mute_click", True, res["latency_ms"], res["screenshot"],
                [{"name": res["name"], "at": res["at"]}])
         mute_ok = reopen_verify("mute_verify", "允许消息通知", ("消息免打扰",),
@@ -399,7 +540,8 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
         it = {i["name"].strip(): i for i in d4["items"]}.get("允许消息通知")
         if it:
             mi = MenuItem(it["name"], it["x"], it["y"], it["w"], it["h"])
-            res = click_item(rt, mi, evidence=out, tag=f"{tag}-unmute")
+            res = click_item(rt, mi, evidence=out, tag=f"{tag}-unmute",
+                             expect=_expect_muted(target, False))
             record("unmute_click", True, res["latency_ms"], res["screenshot"],
                    [{"name": res["name"], "at": res["at"]}])
         else:
