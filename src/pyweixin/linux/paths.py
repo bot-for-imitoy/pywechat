@@ -15,9 +15,19 @@ Linux 上没有注册表，只能按微信自己的目录约定推导。
                 attach/                         <- 图片/语音等附件
                 video/                          <- 视频
 
-"当前账号"的判定：账号目录下若干"热点文件"的 mtime 谁最新就是谁
-（实测登录中的账号 `config/login_configv2.crc` 会持续被写）。比读进程参数可靠，
-也不依赖 `~/.xwechat` 的内部结构。
+"当前账号"的判定（**两路信号，进程优先**）：
+
+1. **运行中的微信进程在用哪个账号** —— 读 `/proc/<pid>/maps`。这是 Windows
+   `Tools.where_wxid_folder` 的等价物：`src/pyweixin/WeChatTools.py:186-192`
+   扫 `process.memory_maps()` 里带 `MMKV` 的路径、再往上取账号目录。Linux 没有
+   `memory_maps`，但微信照样把当前账号的 `db_storage/**.db` 内存映射进来
+   （实测当前账号 44 条），所以 `/proc/<pid>/maps` 就是同一件事的等价物 ——
+   而且它是**进程亲口说的**，不是靠 mtime 猜。
+2. **回退**：进程不在 / 读不到 maps 时，才用"热点文件 mtime 最新"（见 `HOT_FILES`）。
+
+第 2 路为什么危险：账号 A 正在登录（config 最新），但账号 B 的目录被外部工具/
+旧会话碰了一下 mtime 更新 -> 选错账号 -> 操作到别人的微信数据（隐私事故，
+见 docs/VERIFIED-ASSUMPTIONS.md §一 #16/#17）。所以进程信号优先。
 '''
 from __future__ import annotations
 
@@ -104,15 +114,90 @@ class AccountAmbiguous(RuntimeError):
     kind = 'account_ambiguous'
 
 
+#: 微信主进程名（Linux 的 `comm`）。子进程（WeChatAppEx / renderer …）不参与判定。
+MAIN_PROCESS_NAMES = ('wechat', 'weixin')
+
+
+def _main_process_pids(names=MAIN_PROCESS_NAMES):
+    """枚举微信**主**进程 pid（只看 `comm`，不解析 cmdline）。"""
+    try:
+        entries = os.listdir('/proc')
+    except OSError:
+        return
+    allowed = {n.lower() for n in names}
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f'/proc/{entry}/comm', 'r', errors='replace') as f:
+                comm = f.read().strip().lower()
+        except OSError:
+            continue
+        if comm in allowed:
+            yield entry
+
+
+def _read_maps(pid) -> str:
+    """/proc/<pid>/maps 的内容（单独抽出来是为了可测）。"""
+    with open(f'/proc/{pid}/maps', 'r', errors='replace') as f:
+        return f.read()
+
+
+def accounts_in_maps(maps_text: str, prefix: str) -> dict:
+    """从 `maps` 文本里统计"这个前缀下出现过哪些账号目录"。
+
+    `prefix` 必须是带结尾分隔符的绝对路径（如 `/home/u/Documents/xwechat_files/`）。
+    返回 ``{账号目录名: 出现次数}``；只认 `wxid_xxx_abcd` 形状的目录名。
+    """
+    counts: dict = {}
+    for line in maps_text.splitlines():
+        idx = line.find(prefix)
+        if idx < 0:
+            continue
+        rest = line[idx + len(prefix):]
+        account = rest.split('/', 1)[0]
+        if ACCOUNT_RE.match(account):
+            counts[account] = counts.get(account, 0) + 1
+    return counts
+
+
+def account_from_process(root: Optional[str] = None) -> Optional[str]:
+    """从**运行中的微信进程**反查当前账号目录；拿不到返回 None。
+
+    等价于 Windows `Tools.where_wxid_folder` 扫 `memory_maps()` 找 MMKV
+    （`src/pyweixin/WeChatTools.py:186-192`）。多个账号都有映射时取**映射条目
+    最多**的那个（登录中的账号会持续映射自己的 sqlite）。
+    """
+    if root is None:            # 只有"没传"才去自动发现；显式传空 = 没有根目录
+        root = discover_root()
+    if not root:
+        return None
+    prefix = os.path.join(os.path.realpath(root), '')
+    counts: dict = {}
+    for pid in _main_process_pids():
+        try:
+            found = accounts_in_maps(_read_maps(pid), prefix)
+        except OSError:
+            continue
+        for account, n in found.items():
+            counts[account] = counts.get(account, 0) + n
+    if not counts:
+        return None
+    return max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
+
+
 def current_account(root: str, *, strict: bool = False) -> Optional[str]:
     """判定"当前正在使用的账号目录"。
 
-    判定顺序：
+    判定顺序（与 Windows `where_wxid_folder` 的语义对齐：**以进程为准**）：
 
     1. **显式指定**：环境变量 `PYWEIXIN_ACCOUNT`（目录名）。指定了就用它，
        不存在则抛错 —— 不静默回退到猜测。
-    2. 只有一个账号目录：直接用。
-    3. 多个账号：取"登录信号文件"最新的那个（见 `HOT_FILES`）。
+    2. **运行中的微信进程正在用哪个账号**（`/proc/<pid>/maps`，见
+       `account_from_process`）—— 等价于 Windows 扫 `memory_maps()` 找 MMKV。
+       进程亲口说的，比 mtime 可靠。
+    3. 只有一个账号目录：直接用。
+    4. 多个账号且拿不到进程信号：取"登录信号文件"最新的那个（见 `HOT_FILES`）。
        但若最新与次新的 mtime 差距 < `AMBIGUOUS_WINDOW`，**视为无法判定**：
        `strict=True` 抛 :class:`AccountAmbiguous`，否则返回最新那个并附警告。
 
@@ -130,6 +215,11 @@ def current_account(root: str, *, strict: bool = False) -> Optional[str]:
     accounts = list_accounts(root)
     if not accounts:
         return None
+
+    live = account_from_process(root)
+    if live:
+        return live
+
     if len(accounts) == 1:
         return accounts[0]
 
@@ -190,7 +280,10 @@ class WeChatPaths:
 
     @property
     def favorite_temp_folder(self) -> str:
-        return os.path.join(self.db_folder, 'favorite')
+        # Windows（`src/pyweixin/WeChatTools.py` `Tools.where_favoriteTemp_folder`）
+        # 用的是 `<wxid>/business/favorite/temp`；`db_storage/favorite` 是收藏的
+        # **数据库**（favorite.db），不是"预览缓存"。实测两者都存在，别混。
+        return os.path.join(self.wxid_folder, 'business', 'favorite', 'temp')
 
     def to_dict(self) -> dict:
         return {'root': self.root, 'account': self.account, 'wxid': self.wxid,

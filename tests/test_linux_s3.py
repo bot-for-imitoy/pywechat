@@ -203,7 +203,10 @@ class TestPaths(unittest.TestCase):
         self.assertEqual(p.wxid, 'wxid_new')
         self.assertTrue(p.db_folder.endswith('db_storage'))
         self.assertTrue(p.chatfiles_folder.endswith(os.path.join('msg', 'file')))
-        self.assertTrue(p.favorite_temp_folder.endswith(os.path.join('db_storage', 'favorite')))
+        # Windows（src/pyweixin/WeChatTools.py `where_favoriteTemp_folder`）用的是
+        # <wxid>/business/favorite/temp；db_storage/favorite 是收藏的数据库
+        self.assertTrue(p.favorite_temp_folder.endswith(
+            os.path.join('business', 'favorite', 'temp')))
 
     def test_env_account_override(self):
         self._account('wxid_a_1111', hot_age=0)
@@ -252,7 +255,9 @@ class TestToolsFacade(unittest.TestCase):
         self.assertTrue(T.where_msg_folder().endswith('msg'))
         self.assertTrue(T.where_chatfiles_folder().endswith(os.path.join('msg', 'file')))
         self.assertTrue(T.where_video_folder().endswith(os.path.join('msg', 'video')))
-        self.assertTrue(T.where_favoriteTemp_folder().endswith('favorite'))
+        # 对齐 Windows where_favoriteTemp_folder：<wxid>/business/favorite/temp
+        self.assertTrue(T.where_favoriteTemp_folder().endswith(
+            os.path.join('business', 'favorite', 'temp')))
 
     def test_get_current_wxid(self):
         from pyweixin import linux
@@ -531,3 +536,31 @@ class TestRegistryS3(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class TestWhereWeixinClipboard(unittest.TestCase):
+    '''对齐 Windows：`where_weixin(copy_to_clipboard=True)` 会把路径写进剪贴板
+    （`src/pyweixin/WeChatTools.py` `Tools.where_weixin`；Linux 走 X11 selection）。'''
+
+    def test_copies_path_when_flag_true(self):
+        from unittest import mock
+        from pyweixin import linux
+        copied = []
+        with mock.patch('pyweixin.platform.linux.driver.find_wechat_binary',
+                        return_value='/opt/wechat/wechat'), \
+             mock.patch('pyweixin.platform.linux.x11.X11.set_clipboard_text',
+                        lambda self, text: copied.append(text)):
+            self.assertEqual(linux.Tools.where_weixin(copy_to_clipboard=True),
+                             '/opt/wechat/wechat')
+        self.assertEqual(copied, ['/opt/wechat/wechat'])
+
+    def test_does_not_touch_clipboard_by_default(self):
+        from unittest import mock
+        from pyweixin import linux
+        copied = []
+        with mock.patch('pyweixin.platform.linux.driver.find_wechat_binary',
+                        return_value='/opt/wechat/wechat'), \
+             mock.patch('pyweixin.platform.linux.x11.X11.set_clipboard_text',
+                        lambda self, text: copied.append(text)):
+            linux.Tools.where_weixin()
+        self.assertEqual(copied, [])

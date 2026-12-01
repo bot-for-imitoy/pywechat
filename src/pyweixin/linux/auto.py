@@ -267,13 +267,18 @@ class Tools:
 
     @staticmethod
     def where_weixin(copy_to_clipboard: bool = False) -> Optional[str]:
-        '''微信可执行文件路径。'''
+        r'''微信可执行文件路径（可选复制到剪贴板）。
+
+        Windows：`src/pyweixin/WeChatTools.py` `Tools.where_weixin` 从注册表
+        `Software\Tencent\Weixin` 的 `InstallPath` 拼 `Weixin.exe`，
+        `copy_to_clipboard=True` 时写系统剪贴板。
+        Linux：没有注册表，改为"路径候选表 + `which`"；剪贴板用 X11 selection。
+        '''
         from ..platform.linux.driver import find_wechat_binary
         path = find_wechat_binary()
         if path and copy_to_clipboard:
-            raise NotImplementedError(
-                '[pyweixin.linux] copy_to_clipboard=True 尚未实现（等级 A，阶段 S2）：'
-                '需要 X 剪贴板写入封装')
+            from ..platform.linux.x11 import X11
+            X11().set_clipboard_text(path)
         return path
 
     @staticmethod
