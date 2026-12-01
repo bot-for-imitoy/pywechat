@@ -631,8 +631,10 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
         from pyweixin.Errors import NotFoundError
 
         bot = wx.LinuxWeChat(dry_run=True)
+        from pyweixin.platform.base import Rect
         fake_item = mock.Mock()
         fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
+        fake_item.rectangle.return_value = Rect(241, 141, 240, 65)
         fake_spec = mock.Mock()
         fake_spec.children.return_value = [fake_item]
         with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
@@ -648,8 +650,10 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
         from pyweixin import linux_auto as wx
 
         bot = wx.LinuxWeChat(dry_run=True)
+        from pyweixin.platform.base import Rect
         fake_item = mock.Mock()
         fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
+        fake_item.rectangle.return_value = Rect(241, 141, 240, 65)
         fake_spec = mock.Mock()
         fake_spec.children.return_value = [fake_item]
         with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
@@ -668,8 +672,10 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
         from pyweixin import linux_auto as wx
 
         bot = wx.LinuxWeChat(dry_run=True)
+        from pyweixin.platform.base import Rect
         fake_item = mock.Mock()
         fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
+        fake_item.rectangle.return_value = Rect(241, 141, 240, 65)
         fake_spec = mock.Mock()
         fake_spec.children.return_value = [fake_item]
         seq = {'n': 0}
@@ -682,3 +688,57 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
              mock.patch.object(wx.LinuxWeChat, 'current_chat', side_effect=late_title):
             self.assertIs(bot.open_chat('群聊(8)'), fake_item)
         self.assertGreaterEqual(seq['n'], 3, '应当反复等待直到标题变新')
+
+
+class TestRowTitlePoint(unittest.TestCase):
+    '''会话行的"可切换落点"必须在**标题区**，不是行中心。
+
+    真机（2026-12-01）：行 `(241,141,240,65)` 的中心 `(361,173)` 点在预览/时间区，
+    不切换；`(301,173)`（行内偏左 60px）连续 3/3 切换。
+    '''
+
+    def _row(self, rect=(241, 141, 240, 65)):
+        from unittest import mock
+        item = mock.Mock()
+        item.rectangle.return_value = __import__(
+            'pyweixin.platform.base', fromlist=['Rect']).Rect(*rect)
+        return item
+
+    def test_point_is_left_of_center(self):
+        from pyweixin import linux_auto as wx
+        r = self._row()
+        x, y = wx.LinuxWeChat._row_title_point(r)
+        rect = r.rectangle()
+        self.assertGreater(x, rect.left)                  # 不是行首
+        self.assertLess(x, rect.left + rect.width // 2)   # 在左半区，不是中心
+        self.assertEqual(y, rect.top + rect.height // 2)
+
+    def test_scales_with_row_width(self):
+        from pyweixin import linux_auto as wx
+        narrow = self._row((0, 0, 160, 60))
+        wide = self._row((0, 0, 480, 60))
+        xn, _ = wx.LinuxWeChat._row_title_point(narrow)
+        xw, _ = wx.LinuxWeChat._row_title_point(wide)
+        self.assertLessEquals if False else None
+        self.assertLess(xn, 160 // 2, '窄行也要落在左半区')
+        self.assertLess(xw, 480 // 2)
+
+    def test_open_chat_clicks_title_area_not_center(self):
+        from unittest import mock
+        from pyweixin import linux_auto as wx
+
+        bot = wx.LinuxWeChat(dry_run=True)
+        item = mock.Mock()
+        item.window_text.return_value = '群聊\n[图片]\n20:34\n'
+        item.rectangle.return_value = __import__(
+            'pyweixin.platform.base', fromlist=['Rect']).Rect(241, 141, 240, 65)
+        spec = mock.Mock(); spec.children.return_value = [item]
+        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=spec), \
+             mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='依依'), \
+             mock.patch.object(wx.LinuxWeChat, '_wait_chat_open',
+                               side_effect=wx.NotFoundError('没切换')):
+            with self.assertRaises(wx.NotFoundError):
+                bot.open_chat('群聊(8)')
+        item.click_input.assert_called_once()
+        coords = item.click_input.call_args[0][0]
+        self.assertEqual(coords, (301, 173), '必须点标题区 (301,173)，不是中心 (361,173)')

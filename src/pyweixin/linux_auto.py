@@ -300,6 +300,24 @@ class LinuxWeChat:
         text = (name or '').strip()
         return re.sub(r'\s*[（(]\d+[）)]\s*$', '', text)
 
+    @staticmethod
+    def _row_title_point(item) -> tuple:
+        """会话行里"能触发切换"的落点（**标题区**，不是行中心）。
+
+        实测（2026-12-01，四路径实验）：点行**中心** `(361,303)` 落在
+        "预览/时间"区，**不切换会话**；点**标题区** `(301,303)` 100% 切换
+        （连续 3/3）。而会话行本身**没有子节点**（`kids=0`），拿不到
+        语义化的标题 label，所以只能按比例取：
+
+            x = left + min(60, max(12, width // 4))   # 240px 宽 -> +60
+            y = top + height // 2
+
+        统一放在这里，避免主路径/搜索路径/菜单路径各写一份魔法数。
+        """
+        r = item.rectangle()
+        dx = min(60, max(12, r.width // 4))
+        return r.left + dx, r.top + r.height // 2
+
     def open_chat(self, friend: str):
         """按会话列表项的名字打开会话(名字匹配"备注\n最后一条消息\n时间"的首行)。
 
@@ -318,7 +336,9 @@ class LinuxWeChat:
             # 两边都归一化再比，否则 open_chat('群聊(8)') 找不到行 -> 退化成搜索。
             if self._norm_title((item.window_text() or '').split('\n')[0].strip()) \
                     == self._norm_title(name):
-                item.click_input()
+                # 点**标题区**，不是行中心（中心落在预览区，不切换；见
+                # `_row_title_point` 的实测说明）
+                item.click_input(self._row_title_point(item))
                 self._wait_chat_open(name)
                 return item
         return self._open_chat_by_search(name)
@@ -428,7 +448,13 @@ class LinuxWeChat:
             if node.role != 'list item' or not node.visible:
                 continue
             if name in (node.name or ''):
-                self.backend.x11.click(node.rect.center.x, node.rect.center.y)
+                # 搜索结果行同样是"标题+预览"结构，落点也用标题区
+                class _Row:
+                    __slots__ = ('_r',)
+                    def __init__(self, r): self._r = r
+                    def rectangle(self): return self._r
+                px, py = self._row_title_point(_Row(node.rect))
+                self.backend.x11.click(px, py)
                 time.sleep(0.6)
                 return None
         raise ElementNotFound({'search': name})

@@ -913,3 +913,28 @@ PY
 （行内偏左约 60px、垂直居中）。`open_chat()` 里 `item.click_input()` 用的正是
 `rect.center` —— 这就是"行点得到、会话没切过去"的根因，也是 9.13 里那个
 "点了不生效"的解释。
+
+#### 9.13.2 修复：`_row_title_point()` —— 点标题区，不点行中心（2026-12-01）
+
+**探测结果**：会话行 `list item` 的 **`kids=0`**（没有任何子节点，也没有标题 label），
+所以拿不到"语义化的标题节点"，只能按比例算落点：
+
+```python
+x = rect.left + min(60, max(12, rect.width // 4))   # 240px 宽 -> +60
+y = rect.top + rect.height // 2
+```
+
+统一实现在 `LinuxWeChat._row_title_point(item)`，三处共用：
+`open_chat()` 主路径、`_open_chat_by_search()`（搜索结果行同结构）。
+
+**真机验收（三会话 × 3 轮往返）**：
+
+```
+轮1 依依 OK / 群聊(8) OK / 文件传输助手 OK
+轮2 依依 OK / 群聊(8) OK / 文件传输助手 OK
+轮3 依依 OK / 群聊(8) OK / 文件传输助手 OK
+结果: 9/9
+```
+
+**切回「依依」不再偶发失败**（此前 `open_chat('依依')` 偶发 `NotFoundError`，
+与行中心落点是同一原因，本次一并消失）。
