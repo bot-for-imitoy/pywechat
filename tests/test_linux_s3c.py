@@ -314,12 +314,13 @@ class TestPanels(unittest.TestCase):
         with self.assertRaises(panels.PanelUnavailable):
             panels.open_collections(rt, settle=0)
 
-    def test_restore_presses_escape_and_home(self):
+    def test_restore_closes_by_button_not_escape(self):
+        """新规则：关面板点「关闭」按钮，**不按 Esc**（会弹退出登录框）。"""
         from pyweixin.linux import panels
         rt, _, _ = self._collections_rt()
         self._install(rt)
         panels.restore(rt, settle=0)
-        self.assertIn('Escape', rt.keys if hasattr(rt, 'keys') else [])
+        self.assertNotIn('Escape', rt.keys if hasattr(rt, 'keys') else [])
         # restore 会点侧边栏「微信」
         self.assertTrue(any(e.window_text() == '微信' for e in rt.clicks))
 

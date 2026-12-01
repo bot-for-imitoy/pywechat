@@ -44,6 +44,31 @@ class SearchUnsafe(SearchError):
 SEARCH_NAMES = ('搜索', 'Search', '搜尋')
 
 
+def _clear_search_box(rt) -> bool:
+    """清空搜索框并收起搜索面板：点「清空」按钮。
+
+    **不按 Esc** —— 实测 Esc 在微信里会叠出「确定退出登录」框
+    （见 docs/MENU-MAP.md 危险快捷键）。找不到「清空」按钮就返回 False，
+    由调用方决定，绝不退化成按键盘。
+    """
+    for el in rt.app_elements():
+        try:
+            if not el.is_visible():
+                continue
+            if (el.role or '') not in ('button', 'push button'):
+                continue
+            if (el.window_text() or '').strip() != '清空':
+                continue
+            r = el.rectangle()
+            if r.width <= 0:
+                continue
+            rt.x11.click(r.left + r.width // 2, r.top + r.height // 2)
+            return True
+        except Exception:
+            continue
+    return False
+
+
 def _search_box(rt):
     from ..Uielements import Main_window
     criterion = dict(Main_window.Search)
@@ -111,8 +136,7 @@ def search(rt, keyword: str, number: int = 10, *, with_content: bool = True,
     time.sleep(0.4)
 
     if not _focus_is_on_box(box_rect):
-        # 焦点不在搜索框：清掉可能输入的内容，然后放弃
-        rt.key('Escape')
+        # 焦点不在搜索框：放弃输入（不按 Esc，见 dismiss 模块的说明）
         raise SearchUnsafe(
             f'无法确认焦点在搜索框（当前焦点：{_focused_name(rt)!r}），已放弃输入')
 
@@ -129,6 +153,7 @@ def search(rt, keyword: str, number: int = 10, *, with_content: bool = True,
             if len(rows) >= number:
                 break
 
-    rt.key('Escape')             # 关掉搜索面板，清空关键字
+    # 关掉搜索面板：点「清空」按钮，**不按 Esc**（Esc 会叠出退出登录框）
+    _clear_search_box(rt)
     time.sleep(0.3)
     return rows

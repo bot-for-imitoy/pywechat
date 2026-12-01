@@ -136,7 +136,7 @@ def forward_message(rt, source: str, target: str, quote_text: str,
     time.sleep(0.3)
     menu = _find_menu_item(rt, empirical.MENU_FORWARD, timeout=timeout)
     if menu is None:
-        rt.key('Escape')
+        menu_mod.dismiss(rt)
         raise ActionError('右键菜单里没有"转发"', kind='menu_missing')
     rt.click_element(menu)
     time.sleep(0.6)
@@ -148,7 +148,7 @@ def forward_message(rt, source: str, target: str, quote_text: str,
                   if el.role == 'list item' and el.is_visible()
                   and (el.window_text() or '').strip() == dst]
     if not candidates:
-        rt.key('Escape')
+        menu_mod.dismiss(rt)
         raise ActionError(f'转发选择器里找不到 {dst!r}', kind='target_missing')
     rt.click_element(candidates[0])
     time.sleep(0.3)

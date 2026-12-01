@@ -4,7 +4,8 @@ pyweixin.linux.panels
 只读"打开面板"：打开 → 读取 → 关闭/还原，**绝不点面板里的任何开关/保存/删除**。
 
 授权边界（来自用户）：
-* 允许打开收藏/笔记/设置/聊天文件/聊天信息/聊天记录/通讯录管理等窗口，看完按 Escape 还原；
+* 允许打开收藏/笔记/设置/聊天文件/聊天信息/聊天记录/通讯录管理等窗口，看完**点「关闭」按钮**还原
+  （**不按 Esc / 任何快捷键**，见 dismiss 模块）；
 * 禁止点开关、下拉、保存、删除、拉黑、改备注、发消息、@、发送文件、加好友、发朋友圈。
 
 本模块只实现**能可靠定位入口**的那几个。入口找不到的，一律抛
@@ -15,7 +16,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 
-from . import empirical
+from . import dismiss, empirical
 
 
 class PanelError(RuntimeError):
@@ -57,8 +58,14 @@ def snapshot_frames(rt) -> list[str]:
 
 
 def restore(rt, *, settle: float = 0.5) -> bool:
-    '''关闭面板并回到聊天视图（Escape → 点侧边栏「微信」）。'''
-    rt.key('Escape')
+    '''关闭面板并回到聊天视图（点面板「关闭」按钮 → 点侧边栏「微信」）。
+
+    **不按 Esc / 任何快捷键**：实测 Esc 会叠出「确定退出登录」框，
+    ctrl+w 更是直接退出登录（见 docs/MENU-MAP.md 危险快捷键）。
+    '''
+    if dismiss.close_panel(rt):
+        # 没有可点的关闭按钮：退化为点侧边栏「微信」，绝不用键盘
+        pass
     time.sleep(settle)
     home = _find_by_names(rt, ('微信', 'Weixin', 'WeChat'))
     if home is not None:
@@ -74,7 +81,7 @@ def modal_open(rt) -> bool:
     """是否出现了模态框（确定/取消 按钮组，或 dialog 角色）。
 
     实测：打开收藏面板后曾出现一个「确定/取消」模态框挡住界面。
-    出现模态框时**必须停止**，按 Escape 退出，绝不点确定。
+    出现模态框时**必须停止**，只点「取消」，绝不点确定、不按 Esc。
     """
     names = {(e.window_text() or '').strip() for e in rt.app_elements()
              if e.is_visible() and e.role in ('push button', 'button')}
@@ -85,9 +92,10 @@ def modal_open(rt) -> bool:
 
 def abort_if_modal(rt) -> None:
     if modal_open(rt):
-        rt.key('Escape')
-        time.sleep(0.4)
-        raise PanelUnsafe('面板里出现了模态框（确定/取消），已按 Escape 退出、未做任何确认操作')
+        # 只点「取消」，不按 Esc、不点「确定」
+        dismiss.cancel_danger_dialog(rt)
+        time.sleep(0.2)
+        raise PanelUnsafe('面板里出现了模态框（确定/取消），已点「取消」退出、未做任何确认操作')
 
 
 def open_collections(rt, *, settle: float = 1.2) -> dict:
@@ -163,7 +171,7 @@ def open_chat_info(rt, *, settle: float = 1.0, max_tries: int = 4) -> dict:
     """打开「聊天信息」面板（只读）。
 
     入口是标题栏右侧的**无标签按钮**（实测 2 个），所以：
-    按宽度从大到小逐个试，点完看面板指纹是否变化；没变化就 Escape 再试下一个。
+    按宽度从大到小逐个试，点完看面板指纹是否变化；没变化就点「关闭」再试下一个。
     **绝不点面板里的任何开关。**
     """
     from .panels import abort_if_modal, modal_open   # 同模块，保持显式
@@ -185,7 +193,7 @@ def open_chat_info(rt, *, settle: float = 1.0, max_tries: int = 4) -> dict:
         after = _panel_signature(rt)
         if after != before:
             return _read_chat_info(rt, tried)
-        rt.key('Escape')
+        dismiss.close_panel(rt)
         time.sleep(0.3)
     raise PanelUnavailable(f'没有找到能打开聊天信息面板的标题栏按钮（试过 {tried}）')
 
@@ -263,7 +271,7 @@ def open_chat_info(rt, *, max_tries: int = 2, settle: float = 1.2,
             labels = _labels(rt)
             if any(t in CHAT_INFO_MARKERS for t, *_ in labels) and _panel_signature(rt) != before:
                 return _read_chat_info(rt, labels, tried)
-        rt.key('Escape')
+        dismiss.close_panel(rt)
         time.sleep(0.3)
     raise PanelUnavailable(f'聊天信息面板未出现（试过 {tried}）')
 
@@ -317,7 +325,6 @@ def open_chat_history(rt, *, settle: float = 1.2) -> dict:
     titles = [e.window_text().strip() for e in els
               if e.role == 'label' and '聊天记录' in (e.window_text() or '')]
     if not titles:
-        rt.key('Escape')
         raise PanelError('没有出现聊天记录面板', kind='no_panel')
     lists = [{'name': e.window_text().strip(), 'count': len(e.children())}
              for e in els if e.role == 'list']

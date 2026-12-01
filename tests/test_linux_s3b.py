@@ -75,7 +75,8 @@ class TestSearch(unittest.TestCase):
             with self.assertRaises(search.SearchUnsafe):
                 search.search(self.rt, '关键词')
         self.assertEqual(self.rt.pasted, [])     # 没有输入任何东西
-        self.assertIn('Escape', self.rt.keys)
+        # 新规则：放弃时不按任何快捷键（Esc 会弹退出登录框，见 dismiss 模块）
+        self.assertNotIn('Escape', self.rt.keys)
 
     def test_unknown_focus_aborts(self):
         with mock.patch.object(search, '_focus_is_on_box', lambda r: False), \
@@ -90,7 +91,8 @@ class TestSearch(unittest.TestCase):
         self.assertEqual(self.rt.pasted, ['明天'])
         self.assertEqual(len(rows), 2)
         self.assertNotIn('Return', self.rt.keys)   # 回车会打开第一个结果
-        self.assertIn('Escape', self.rt.keys)      # 关掉搜索面板
+        # 关搜索面板走「清空」按钮，不按 Esc
+        self.assertNotIn('Escape', self.rt.keys)
 
     def test_respects_number_limit(self):
         with mock.patch.object(search, '_focus_is_on_box', lambda r: True):

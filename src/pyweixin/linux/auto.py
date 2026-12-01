@@ -18,8 +18,8 @@ from __future__ import annotations
 import time
 from typing import Optional
 
-from . import (actions, compat, contacts, empirical, history, media, mention,
-               monitor, panels, parsing, pixels, search, sessions,
+from . import (actions, compat, contacts, dismiss, empirical, history, media,
+               mention, monitor, panels, parsing, pixels, search, sessions,
                settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
@@ -617,8 +617,9 @@ class Navigator:
         rt.open_chat(friend)
         info = panels.open_chat_info(rt)
         try:
-            rt.key('Escape')
-            time.sleep(0.4)
+            # 关面板：点「关闭」按钮，不按 Esc（会叠出退出登录框）
+            dismiss.close_panel(rt)
+            time.sleep(0.2)
         except Exception:
             pass
         return info
@@ -779,8 +780,8 @@ class Contacts:
         rt.require_login()
         info = panels.open_chat_info(rt)
         try:
-            rt.key('Escape')
-            time.sleep(0.4)
+            dismiss.close_panel(rt)
+            time.sleep(0.2)
         except Exception:
             pass
         return list(info.get('members', []))
