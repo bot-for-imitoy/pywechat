@@ -95,6 +95,12 @@ class Listener:
     #: 连续读不到 UI 多少**秒**就放弃（默认 5 分钟）。与轮数上限取"先到先算"。
     MAX_UNAVAILABLE_SECONDS = 300.0
 
+    #: 登录态**瞬时假阴性**的宽限轮数：`is_logged_in()` 返回 False 时先等这么多轮
+    #: 再复核，仍 False 才放弃。实测（2026-12-01）点「进入微信」后约 2s 内
+    #: `session_rows()` 已可读、而 `is_logged_in()` 仍是 False —— 不宽限会把
+    #: "跳过一轮"误升级成 `ListenAbandoned`（长跑监听被误杀）。
+    LOGIN_FALSE_GRACE_ROUNDS = 2
+
     #: "读不到"期间多久查一次登录态（退避）：第 1 轮必查，之后每 N 轮查一次。
     #: **不许改成指数退避** —— 见 `_should_probe_login()`。
     LOGIN_PROBE_INTERVAL_ROUNDS = 3
@@ -139,6 +145,10 @@ class Listener:
         #: 会话列表监听专用：实际查了几次登录态 / 因退避省了几次
         self._login_probes = 0
         self._login_probe_skipped = 0
+        #: 连续几次 `is_logged_in()` 为 False（超过宽限才放弃）
+        self._login_false_streak = 0
+        #: 宽限实际用掉几次（可观测：说明"差点被误杀"发生过）
+        self._login_grace_used = 0
 
     # -- 状态 ------------------------------------------------------------- #
     def panel(self) -> dict:
@@ -158,6 +168,8 @@ class Listener:
             'gap_seconds': self._gap_seconds,
             'login_probes': self._login_probes,
             'login_probe_skipped': self._login_probe_skipped,
+            'login_false_streak': self._login_false_streak,
+            'login_grace_used': self._login_grace_used,
             'last_skip_reason': self._last_unavailable_reason,
             'last_ok_elapsed': self._last_ok_elapsed,
             'last_ok_at': self._last_ok_at,
@@ -374,6 +386,10 @@ class _SessionListener(Listener):
         '''
         if self._consecutive == 0:
             return True
+        if self._login_false_streak > 0:
+            # 登录态存疑（宽限期内）时**每轮都复核**，不退避：这时省下的是
+            # "确认是否被登出"的时间，而它决定要不要终止长跑监听。
+            return True
         return self._consecutive % self.LOGIN_PROBE_INTERVAL_ROUNDS == 0
 
     def _abandon_not_logged_in(self, note: str) -> None:
@@ -408,8 +424,14 @@ class _SessionListener(Listener):
                 raise                               # 未登录/没启动/其它错误：照常抛
             if self._should_probe_login():
                 self._login_probes += 1
-                if not self._is_logged_in():
-                    self._abandon_not_logged_in(str(exc))
+                if self._is_logged_in():
+                    self._login_false_streak = 0
+                else:
+                    # 宽限：连续 False 超过 LOGIN_FALSE_GRACE_ROUNDS 才放弃
+                    self._login_false_streak += 1
+                    if self._login_false_streak > self.LOGIN_FALSE_GRACE_ROUNDS:
+                        self._abandon_not_logged_in(str(exc))
+                    self._login_grace_used += 1
             else:
                 # 退避：这一轮省掉一次登录态检查（实测 5–10ms），但**照样**记一轮"读不到"
                 self._login_probe_skipped += 1

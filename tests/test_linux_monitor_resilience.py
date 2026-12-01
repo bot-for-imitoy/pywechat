@@ -149,13 +149,14 @@ class TestNotLoggedInAborts(unittest.TestCase):
         listener = make_listener(client)
         client.gone = True
         with self.assertRaises(ListenAbandoned):
-            listener.poll(0.0)
+            for _ in range(listener.LOGIN_FALSE_GRACE_ROUNDS + 3):
+                listener.poll(0.0)
         self.assertTrue(listener.panel()['stop_reason'].startswith('not_logged_in'),
                         listener.panel())
 
     def test_run_raises_when_logged_out(self):
         client = UnstableClient(logged_in=False)
-        listener = make_listener(client, stop=stop_after(5))
+        listener = make_listener(client, stop=stop_after(50))
         client.gone = True
         with self.assertRaises(ListenAbandoned):
             listener.run(duration=10_000)
@@ -177,7 +178,8 @@ class TestNotLoggedInAborts(unittest.TestCase):
         listener = make_listener(client)
         client.gone = True
         with self.assertRaises(ListenAbandoned):
-            listener.poll(0.0)
+            for _ in range(listener.LOGIN_FALSE_GRACE_ROUNDS + 3):
+                listener.poll(0.0)
 
     def test_runtime_kind_not_login_propagates_unchanged(self):
         '''走 runtime 层时 `kind='not_login'` 是** unambiguous** 的"不能监听"，
@@ -388,10 +390,12 @@ class TestLoginProbeBackoff(unittest.TestCase):
         listener.poll(0.0)                 # 第 1 轮：探测 -> 已登录
         client.logged_in = False           # 用户在 gap 里被登出
         with self.assertRaises(ListenAbandoned) as ctx:
-            for i in range(1, listener.LOGIN_PROBE_INTERVAL_ROUNDS + 2):
+            for i in range(1, listener.LOGIN_PROBE_INTERVAL_ROUNDS
+                           + listener.LOGIN_FALSE_GRACE_ROUNDS + 4):
                 listener.poll(0.0)
-                self.assertLess(i, listener.LOGIN_PROBE_INTERVAL_ROUNDS,
-                                '超过"最多间隔 N 轮"才报，说明退避退过头了')
+                self.assertLess(i, listener.LOGIN_PROBE_INTERVAL_ROUNDS
+                                + listener.LOGIN_FALSE_GRACE_ROUNDS + 2,
+                                '超过"间隔+宽限"才报，说明退避退过头了')
         self.assertIn('不在登录态', str(ctx.exception))
         self.assertTrue(listener.panel()['stop_reason'].startswith('not_logged_in'))
 
@@ -420,8 +424,9 @@ class TestLoginProbeBackoff(unittest.TestCase):
         listener = make_listener(client)
         client.gone = True
         with self.assertRaises(ListenAbandoned):
-            listener.poll(0.0)
-        self.assertEqual(client.login_calls, 1)
+            for _ in range(listener.LOGIN_FALSE_GRACE_ROUNDS + 3):
+                listener.poll(0.0)
+        self.assertGreaterEqual(client.login_calls, 1, "第 1 轮就必须探过")
 
 
 # --------------------------------------------------------------------------- #
@@ -553,3 +558,31 @@ class TestNeverReplyFilter(unittest.TestCase):
         listener = make_listener(client, filter_never_reply=False)
         client._rows[1] = '公众号\n[9条] 某某直播间: 直播\n20:00\n'
         self.assertEqual(listener.poll(0.0), {'公众号': 4})
+
+
+class TestLoginFalseGrace(unittest.TestCase):
+    """`is_logged_in()` 的瞬时假阴性**不许**把监听误杀（#26）。
+
+    实测：点「进入微信」后约 2s 内 `session_rows()` 已可读、`is_logged_in()` 仍 False。
+    """
+
+    def test_transient_false_is_tolerated(self):
+        client = UnstableClient(logged_in=False)
+        listener = make_listener(client)
+        client.gone = True
+        # 第一次 False：宽限，不抛
+        self.assertIsNone(listener.poll(0.0))
+        self.assertEqual(listener.panel()['login_false_streak'], 1)
+        # 登录态恢复：清零，继续跳过
+        client.logged_in = True
+        self.assertIsNone(listener.poll(0.0))
+        self.assertEqual(listener.panel()['login_false_streak'], 0)
+        self.assertGreaterEqual(listener.panel()['login_grace_used'], 1)
+
+    def test_persistent_false_still_abandons(self):
+        client = UnstableClient(logged_in=False)
+        listener = make_listener(client)
+        client.gone = True
+        with self.assertRaises(ListenAbandoned):
+            for _ in range(listener.LOGIN_FALSE_GRACE_ROUNDS + 3):
+                listener.poll(0.0)
