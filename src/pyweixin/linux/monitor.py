@@ -47,6 +47,10 @@ class Listener:
     :param clock / sleep: 可注入，便于单测在毫秒级跑完"30 秒监听"
     '''
 
+    #: 实测（2026-12-01）：单次 `session_rows()` 耗时 0.01s（快照命中）
+    #: ～ 10.85s（整树重扫），典型 2.5–3.4s。所以**真实漏检窗口是 3 秒量级**，
+    #: 不是 `interval` 字面上的 1 秒 —— `interval` 只是两次轮询之间的**间隔**，
+    #: 单轮本身的耗时才是主要成本。见 docs/VERIFIED-ASSUMPTIONS.md §二 I。
     def __init__(self, interval: float = 1.0, stop: Any = None,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep,
