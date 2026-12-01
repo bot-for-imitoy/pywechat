@@ -105,7 +105,13 @@ def open_settings(rt, *, settle: float = 1.5, max_tries: int = 2) -> dict:
             diag.append({'step': '更多', 'ok': False, 'reason': '节点不存在'})
             continue
         _name, x, y, w, h = more[0]
-        rt.x11.click(x + w // 2, y + h // 2)
+        # 「更多」的 AT-SPI 矩形 36px 高，但真实可点区只有约 5px，
+        # 且矩形上半部分是「退出登录」语义（见 safe_zones 模块）。
+        # 必须用安全带中心，不能用矩形中心。
+        from . import safe_zones
+        cx, cy = safe_zones.safe_center('更多', (x + w // 2, y + h // 2))
+        safe_zones.check_click('更多', cx, cy)
+        rt.x11.click(cx, cy)
         time.sleep(1.0)
         item = _walk_named(rt, {'button', 'push button'}, '设置',
                            box=(200, 700, 400, 960))
