@@ -26,3 +26,18 @@ if ! dbus-send --session --print-reply --dest=org.freedesktop.DBus / \
   /usr/lib/at-spi-bus-launcher >/tmp/atspi-bus.log 2>&1 &
   sleep 1.5
 fi
+
+# 4) 把 a11y 标记为"正在使用"（IsEnabled=true）
+#    实测（2026-12-01）：org.a11y.Status IsEnabled 默认 false，
+#    因为没有辅助技术在"登记使用"。置 true 后行为与之前一致 —— 也就是说
+#    它不是决定因素（真正让 Qt 建树的是 QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1，
+#    见 env.sh）。这里仍然置 true，让环境更接近真实桌面，减少不确定性。
+gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+  --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>" \
+  >/dev/null 2>&1 || true
+gsettings set org.gnome.desktop.interface toolkit-accessibility true >/dev/null 2>&1 || true
+
+# 5) 自检：微信起来后应能在 AT-SPI 里看到 app=wechat。
+#    看不到就说明无障碍树没建（通常是 QT_LINUX_ACCESSIBILITY_ALWAYS_ON 没生效，
+#    或微信不是同一 X display），**不要**据此判断"面板是自绘的"。
+echo "[session_up] DBUS=$DBUS_SESSION_BUS_ADDRESS QT_A11Y=$QT_LINUX_ACCESSIBILITY_ALWAYS_ON"
