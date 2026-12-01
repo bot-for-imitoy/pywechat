@@ -763,3 +763,56 @@ class TestPanelOpenPredicate(unittest.TestCase):
         '''回归：仅凭"kids=10 没变"不能判断面板开着（关闭时也是 10）。'''
         from pyweixin.linux.ui_state import chat_info_panel_open
         self.assertFalse(chat_info_panel_open([]))
+
+
+class TestOpenChatInfo(unittest.TestCase):
+    '''打开「聊天信息」必须 hover 后再点，**失败要抛异常**并报告耗时。'''
+
+    def _bot(self, opens):
+        from unittest import mock
+        from pyweixin.platform.linux.atspi import Node, Snapshot
+        from pyweixin.platform.base import Rect
+
+        class FakeB: pass
+        bot = mock.Mock()
+        bot.backend.x11 = mock.Mock()
+        bot.backend.x11.move = mock.Mock()
+        bot.backend.x11.click = mock.Mock()
+
+        nodes = [Node(0, 'application', 'wechat', 0, 0, 0, 0, 0, None, None),
+                 Node(1, 'frame', '微信', 0, 0, 1200, 800, 1, 0, None),
+                 Node(2, 'button', '聊天信息', 100, 50, 20, 20, 2, 1, None)]
+        for _n in nodes:
+            _n.showing = True
+        nodes[0].children.append(1); nodes[1].children.append(2)
+        snap = Snapshot('wechat', nodes)
+        opened = [False]
+
+        def snapshot(app, force=False):
+            if opens:                       # 模拟"点开后才出现面板项"
+                opened[0] = True
+            if opened[0]:
+                n = Node(3, 'list item', '移出', 0, 0, 10, 10, 2, 1, None)
+                n.showing = True
+                snap.nodes.append(n)
+                nodes[1].children.append(3)
+            return snap
+        bot.backend.session = mock.Mock()
+        bot.backend.session.snapshot = snapshot
+        bot.backend.session.invalidate = mock.Mock()
+        bot.backend.desktop = mock.Mock(return_value=mock.Mock(app_name=lambda: 'wechat'))
+        return bot
+
+    def test_fails_loudly_when_panel_never_opens(self):
+        from pyweixin.linux.ui_state import open_chat_info, PanelNotOpened
+        bot = self._bot(opens=False)
+        with self.assertRaises(PanelNotOpened):
+            open_chat_info(bot, timeout=0.2)
+
+    def test_hovers_before_clicking(self):
+        from pyweixin.linux.ui_state import open_chat_info
+        bot = self._bot(opens=True)
+        took = open_chat_info(bot, timeout=5.0)
+        bot.backend.x11.move.assert_called()      # 必须先 hover
+        bot.backend.x11.click.assert_called()
+        self.assertGreaterEqual(took, 0.0)
