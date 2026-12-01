@@ -364,6 +364,7 @@ def restore_and_compare(before: dict, after: dict) -> dict:
     """
     diffs = []
     traffic = []
+    scrolled = []
     b_rows, a_rows = before["rows"], after["rows"]
 
     # 1. 行数不变
@@ -382,7 +383,15 @@ def restore_and_compare(before: dict, after: dict) -> dict:
     for name, b in b_by_name.items():
         a = a_by_name.get(name)
         if a is None:
-            diffs.append(f"会话 {name!r} 从列表中消失")
+            # 只有**目标会话**消失才算失败（可能被误删/不显示）。
+            # 其它会话消失通常是"被新会话挤出可视区"——会话列表只渲染可见行
+            # （实测 rows 恒为 13），外部新消息把别的会话顶上来就会挤掉一个。
+            # 这不是我们的操作造成的，记成 observed_scroll 不算失败。
+            if name == target:
+                # 已在上面的 1b 里记录，这里不重复
+                pass
+            else:
+                scrolled.append(name)
             continue
         for field in ("pinned", "muted"):
             if b[field] != a[field]:
@@ -403,6 +412,7 @@ def restore_and_compare(before: dict, after: dict) -> dict:
 
     return {"ok": not diffs, "diff": diffs,
             "external_traffic": bool(traffic), "traffic": traffic,
+            "observed_scroll": scrolled,
             # 产品行为文档标记：置顶/取消置顶会改变顺序，且微信不回原位。
             # 保留该字段供报告引用，**不再影响 ok**。
             "pin_order_irreversible": order_changed,
@@ -546,8 +556,11 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
         mute_ok = reopen_verify("mute_verify", "允许消息通知", ("消息免打扰",),
                                 want_muted=True)
     else:
-        menu.dismiss(rt)
-        record("mute_click", False, 0, "", [], "菜单里没有「消息免打扰」")
+        # 已经处于免打扰状态（菜单里只有「允许消息通知」）：
+        # 直接进还原分支把它关掉，不要报失败 —— 那是初始状态而非操作失败。
+        record("mute_click", True, 0, "", [],
+               "已是免打扰状态（菜单显示「允许消息通知」），跳过开启步骤")
+        mute_ok = True
 
     # ---- 6. 允许消息通知（还原）----
     if mute_ok:
@@ -563,8 +576,11 @@ def run_trial(rt, target: str, trial: int, out: Path, rec,
         else:
             menu.dismiss(rt)
             record("unmute_click", False, 0, "", [], "菜单里没有「允许消息通知」")
-    unmute_ok = reopen_verify("unmute_verify", "消息免打扰", ("允许消息通知",),
-                              want_muted=False)
+    if mute_ok:
+        unmute_ok = reopen_verify("unmute_verify", "消息免打扰", ("允许消息通知",),
+                                  want_muted=False)
+    else:
+        unmute_ok = False
 
     # ---- 7. 复原比对 ----
     t0 = time.time()

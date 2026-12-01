@@ -368,3 +368,39 @@ class TestParityCriteria(unittest.TestCase):
                         if isinstance(a, ast.Constant) and isinstance(a.value, str) \
                                 and a.value.strip().lower() in ('escape', 'esc'):
                             self.fail('真机脚本不得按 Esc')
+
+
+class TestScrollOutNotFailure(unittest.TestCase):
+    """会话列表只渲染可见行（实测恒为 13 行）；外部新消息把别的会话顶上来，
+    会把某行挤出可视区。这不是"被删除"，不能判失败。"""
+
+    @staticmethod
+    def _rows(*names):
+        return [{"order": i, "name": n, "unread": 0, "muted": False, "pinned": False}
+                for i, n in enumerate(names)]
+
+    def _mod(self):
+        import importlib.util, pathlib
+        path = pathlib.Path(__file__).resolve().parent.parent / 'scripts' / \
+            'linux_menu_parity_test.py'
+        spec = importlib.util.spec_from_file_location('_parity2', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_non_target_scrolled_out_is_ok(self):
+        m = self._mod()
+        before = {"rows": self._rows("A", "B", "C"), "menu": ["置顶"], "target": "A"}
+        after = {"rows": self._rows("A", "D", "E"), "menu": ["置顶"], "target": "A"}
+        res = m.restore_and_compare(before, after)
+        self.assertTrue(res["ok"])
+        self.assertEqual(sorted(res["observed_scroll"]), ["B", "C"])
+
+    def test_target_disappeared_is_failure(self):
+        m = self._mod()
+        before = {"rows": self._rows("A", "B", "C"), "menu": ["置顶"], "target": "A"}
+        after = {"rows": self._rows("D", "E", "F"), "menu": ["置顶"], "target": "A"}
+        res = m.restore_and_compare(before, after)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["diff"]), 1)      # 不重复报
+        self.assertIn("目标会话", res["diff"][0])
