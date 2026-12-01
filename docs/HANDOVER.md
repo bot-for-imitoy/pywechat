@@ -10,7 +10,24 @@
 | 读消息 | `read_messages(count)` / `Messages.pull_messages()` | 只读**可见**行；`type` 靠文本启发；**`sender` 恒 `None`**（结构决定，见 §2） |
 | 发文本 | `Messages.send_messages_to_friend(friend, msgs)` | live 需 `SafetyPolicy.live(names=...)`；**>2000 字自动转 txt 发文件**；发送后回读校验，两次不出现才判失败 |
 | 发文件/图片 | `Messages.send_file` / `send_image` | 走剪贴板 uri-list；可 `strategy='dialog'` 兜底 |
-| 监听会话列表 | `monitor.listen_on_session_list(...)` | 单轮 poll **10.5ms**，漏检窗口 ≈ `interval+10.5ms`；列表暂时消失会跳过并计数；未登录有 2 轮宽限；连续 60 轮/5 分钟放弃 |
+| 监听会话列表 | `monitor.listen_on_session_list(...)` | 单轮 poll **10.5ms**（实测）；列表暂时消失会跳过并计数；未登录有 2 轮宽限；连续 60 轮/5 分钟放弃 |
+
+### 1.1 监听延迟（到达→发现）：**未取得实测分布**
+
+> **监听延迟（到达→发现）：未取得实测分布。**
+> 理论窗口 ≈ `interval + 单轮 poll`（0.5s + 10.5ms）；三次长跑（300s / 2400s / 10800s）
+> 合计 **0 个有效样本**，因监控期间无外部消息到达（`events: []`、`rounds` 正常：
+> 20042 轮、`skipped=0`、`stop_reason=duration`）。
+> **获取方法**：在有真实流量的时段（白天群消息约 2 分钟/条）跑
+> `scripts/latency_dual.py --duration 10800`；需要 ≥3 样本才出分布。
+> **尺子刻度（已测得，可用）**：探针自身间隔 median **0.1347s** / p95 **0.1496s**
+> （max 0.36s，n=**79,472**，比早前 0.116s / n=20,336 那次更可信）——即任何延迟
+> 估计的误差下限。
+
+**为什么三次都拿不到**：本机没有第二个活跃账号，且长跑落在夜间，群聊无流量。
+=> 要拿到样本，必须选"白天群活跃"的时段重跑，**不是脚本的问题**。
+
+**不要把"没测到"写成"窗口约 1 秒"**——那会把理论值当实测值。
 | 异常处理 | 同上 | 切页→跳过计数；未登录→`ListenAbandoned`；其它异常原样抛 |
 
 ## 2. 明确**不能**做什么（每条一句话原因）

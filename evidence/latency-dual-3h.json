@@ -1,0 +1,22 @@
+{
+  "duration_s": 10800.0,
+  "probe_interval_s": 0.1,
+  "listener_interval_s": 0.5,
+  "events": [],
+  "samples": 0,
+  "latency_s": {
+    "min": null,
+    "median": null,
+    "p95": null,
+    "max": null
+  },
+  "probe_gap_s": {
+    "median": 0.13468878899584524,
+    "p95": 0.1496231839992106,
+    "max": 0.3627872859942727,
+    "n": 79472
+  },
+  "probe_errors": [],
+  "listener_panel": "rounds=20042 events=0 skipped=0/60 consecutive=0 last_ok_elapsed=10799.547325072024 stop_reason=duration",
+  "verdict": "samples_insufficient(0)"
+}
