@@ -146,10 +146,16 @@ def _modal_guard(rt, where: str) -> None:
         raise Abort(f"{where}: 出现了模态框（疑似「确定退出登录」），已熔断")
 
 
-def _find_node_by_name(rt, name: str, roles=('button', 'push button', 'menu item')):
+def _find_node_by_name(rt, name: str, roles=('button', 'push button', 'menu item'),
+                       near=None, radius: int = 400):
     """按 role+name 找**唯一**的 AT-SPI 节点，返回 (el, rect) 或 (None, None)。
 
     这是"按控件身份操作"的第一步：先有身份，再谈点击。
+
+    **必须给 `near`**：同一个名字可能同时出现在多个地方 —— 实测
+    「置顶」既是会话右键菜单项 `(472,194)`，又是主窗口标题栏按钮
+    `(1264,77)`。不给限定就会点到标题栏那个，然后"预期变化未出现"。
+    用 `near=(x,y)` 把候选限制在半径 `radius` 内，并取最近的一个。
     """
     hits = []
     for el in rt.app_elements():
@@ -163,12 +169,18 @@ def _find_node_by_name(rt, name: str, roles=('button', 'push button', 'menu item
             r = el.rectangle()
             if r.width <= 0:
                 continue
-            hits.append((el, r))
+            cx, cy = r.left + r.width // 2, r.top + r.height // 2
+            if near is not None:
+                dx, dy = cx - near[0], cy - near[1]
+                if dx * dx + dy * dy > radius * radius:
+                    continue
+            hits.append((el, r, cx, cy))
         except Exception:
             continue
     if len(hits) != 1:
         return None, None
-    return hits[0]
+    el, r, _cx, _cy = hits[0]
+    return el, r
 
 
 def _try_action(el, name: str) -> dict:
@@ -262,12 +274,15 @@ def click_item(rt, item, *, evidence: Path, tag: str,
     if name in FORBIDDEN_ITEMS:
         raise Abort(f"拒绝点击危险菜单项 {name!r}")
 
-    dismiss.assert_clean_state(rt, where=f"点击 {name!r} 前")
+    # 只清**危险对话框**，**不要**清菜单 —— 我们要点的正是这个菜单项。
+    # （assert_clean_state 会把残留菜单也关掉，用在这里会把目标菜单关没了。）
+    if dismiss.danger_dialog_open(rt) is not None:
+        dismiss.assert_clean_state(rt, where=f"点击 {name!r} 前")
 
     shot = _shot(rt, evidence / f"{tag}-before-click.png")
     t0 = time.time()
 
-    el, rect = _find_node_by_name(rt, name)
+    el, rect = _find_node_by_name(rt, name, near=item.center)
     used_action = None
     if el is not None:
         act = _try_action(el, name)
@@ -303,7 +318,8 @@ def click_item(rt, item, *, evidence: Path, tag: str,
             raise Abort(f"点击 {name!r} 后预期变化未出现（at={at}），停止，不重试")
 
     latency = int((time.time() - t0) * 1000)
-    dismiss.assert_clean_state(rt, where=f"点击 {name!r} 后")
+    if dismiss.danger_dialog_open(rt) is not None:
+        dismiss.assert_clean_state(rt, where=f"点击 {name!r} 后")
     return {"name": name, "at": at, "latency_ms": latency,
             "screenshot": shot, "verified": ok,
             "action": (used_action or {}).get('action'),
