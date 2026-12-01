@@ -1,71 +1,35 @@
 {
-  "duration_s": 300.0,
+  "duration_s": 2400.0,
   "probe_interval_s": 0.1,
   "listener_interval_s": 0.5,
   "events": [
     {
       "name": "群聊",
-      "reported_at_s": 102.233,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 0.315
+      "reported_at_s": 9.925,
+      "probe_first_saw_s": 9.533,
+      "latency_s": 0.393
     },
     {
       "name": "群聊",
-      "reported_at_s": 108.446,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 6.528
-    },
-    {
-      "name": "群聊",
-      "reported_at_s": 153.634,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 51.715
-    },
-    {
-      "name": "群聊",
-      "reported_at_s": 172.686,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 70.767
-    },
-    {
-      "name": "群聊",
-      "reported_at_s": 175.79,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 73.872
-    },
-    {
-      "name": "群聊",
-      "reported_at_s": 176.301,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 74.382
-    },
-    {
-      "name": "群聊",
-      "reported_at_s": 178.381,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 76.462
-    },
-    {
-      "name": "群聊",
-      "reported_at_s": 209.446,
-      "probe_first_saw_s": 101.919,
-      "latency_s": 107.528
+      "reported_at_s": 1106.898,
+      "probe_first_saw_s": 1079.753,
+      "latency_s": 27.145
     }
   ],
-  "samples": 8,
+  "samples": 2,
   "latency_s": {
-    "min": 0.315,
-    "median": 72.3195,
-    "p95": 76.462,
-    "max": 107.528
+    "min": 0.393,
+    "median": 13.769,
+    "p95": 0.393,
+    "max": 27.145
   },
   "probe_gap_s": {
-    "median": 0.11583744300151011,
-    "p95": 0.12929563400393818,
-    "max": 0.18959956399339717,
-    "n": 2556
+    "median": 0.1162409650059999,
+    "p95": 0.13092185801360756,
+    "max": 0.24186831500264816,
+    "n": 20336
   },
   "probe_errors": [],
-  "listener_panel": "rounds=580 events=8 skipped=0/60 consecutive=0 last_ok_elapsed=299.99650659300096 stop_reason=-",
-  "verdict": "ok"
+  "listener_panel": "rounds=4628 events=2 skipped=0/60 consecutive=0 last_ok_elapsed=2399.865669673003 stop_reason=duration",
+  "verdict": "samples_insufficient(2)"
 }

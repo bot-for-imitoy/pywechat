@@ -938,3 +938,25 @@ y = rect.top + rect.height // 2
 
 **切回「依依」不再偶发失败**（此前 `open_chat('依依')` 偶发 `NotFoundError`，
 与行中心落点是同一原因，本次一并消失）。
+
+#### 9.13.3 安全带重扫（2026-12-01）：**本次未定档，继续 fail-closed**
+
+`更多` 矩形已从 `(193,886,36,36)` 漂到 `(193,881,36,36)`（上移 5px）。用
+`scripts/scan_safe_zone.py` 扫 dy=14/16/18/20/22（x=211 固定）：
+
+```
+按钮 更多 rect=(193, 881, 36, 36) center_x=211 基线 unread=12 chat='群聊(8)'
+  dy=16 y=897 -> NOOP  side_effect=False
+  dy=18 y=899 -> NOOP  side_effect=False
+  dy=20 y=901 -> NOOP  side_effect=False
+  dy=14 y=895 -> NOOP  side_effect=False
+  dy=22 y=903 -> NOOP  side_effect=False
+SAFE dy: [] | NOOP: [14,16,18,20,22] | DANGER: []
+```
+
+**结论：一个 SAFE 都没扫到，因此不登记 `dy_safe`**（`belt_point()` 继续对这些点
+抛 `UnsafeZoneError` 拒绝点击 —— 这是正确行为）。
+
+**注意**：全部 NOOP 更可能是**脚本的分类器没认出新菜单**（菜单可能换了尺寸/role，
+或被识别成别的 rect），而不是"5 个点全无效"。在下一次扫描前必须先确认
+"点下去到底弹了什么"（dump 点击前后的 `frame/dialog` 列表），否则扫 20 个点也是白扫。
