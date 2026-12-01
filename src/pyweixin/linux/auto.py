@@ -19,7 +19,8 @@ import time
 from typing import Optional
 
 from . import (actions, compat, contacts, empirical, history, media, mention,
-               monitor, panels, parsing, pixels, search, sessions)
+               monitor, panels, parsing, pixels, search, sessions,
+               single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -248,6 +249,12 @@ class Messages:
 # --------------------------------------------------------------------------- #
 # 工具
 # --------------------------------------------------------------------------- #
+#: Linux 独有的扩展（Windows 上游没有这些名字）。
+#: 它们**不写进** `_registry.py` —— 注册表由 AST 从 Windows 源码生成，
+#: 对齐率分母必须是 Windows 公开接口面（141 项），混进扩展会虚增对齐率。
+LINUX_ONLY_TOOLS = ('acquire_single_instance', 'is_single_instance_held')
+
+
 @compat.finalize
 class Tools:
     '''微信进程/窗口/路径/版本的元信息。'''
@@ -425,6 +432,22 @@ class Tools:
             return bool(rt.x11.remove_window_above(hwnd))
         except Exception:
             return False
+
+    @staticmethod
+    def acquire_single_instance(name: str = 'wechat'):
+        """获取单实例锁（`flock`），防止两个脚本同时驱动同一个微信窗口。
+
+        上游 Windows 版没有互斥锁（未用 `CreateMutex`），这是 Linux 侧补的护栏。
+
+        :return: `InstanceGuard`，支持 `with`；进程退出时内核自动释放。
+        :raises SingleInstanceError: 已有另一个实例持有锁（`kind='already_running'`）。
+        """
+        return single_instance.acquire(name)
+
+    @staticmethod
+    def is_single_instance_held(name: str = 'wechat') -> bool:
+        """只探测锁是否被别人持有，**不抢占**。"""
+        return single_instance.is_held(name)
 
     @staticmethod
     def activate_chatList(chatList=None):
