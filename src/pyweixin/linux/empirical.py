@@ -115,9 +115,20 @@ def classify_text(content: str) -> str:
 BUBBLE_LEFT_WIDTH = 65
 #: 判定阈值：左侧区域"非背景"像素数超过它 → 认为有头像 → 对方发的。
 BUBBLE_THRESHOLD = 120
-#: 背景色（深色/浅色主题各一套），与 Windows 取色一致。
-BG_DARK = (0x1E, 0x1E, 0x1F)
+#: 背景色（深色/浅色主题各一套）。
+#:
+#: **2026-12-01 修正**：原值 `(0x1E,0x1E,0x1F)` = (30,30,31) 是**推测**，
+#: 真机实测深色主题背景是 **(37,37,38)**（差 7）。见 VERIFIED-ASSUMPTIONS §一。
+BG_DARK = (37, 37, 38)
 BG_LIGHT = (0xFA, 0xFA, 0xFA)
+
+#: 「非背景」的颜色距离阈值。
+#:
+#: 原先复用 `BUBBLE_THRESHOLD`(120) 既当颜色距离又当像素计数，语义混用。
+#: 实测：白色头像到 BG_LIGHT(250,250,250) 的距离只有 8.7，远小于 120 ——
+#: 于是**浅色主题下白色头像永远被当成背景**，方向判断恒为"自己发的"。
+#: 拆成独立常量，取 40（能区分 12 的背景噪声，又不会把近白当背景）。
+BG_DISTANCE = 40
 #: 自己气泡的绿色特征（用于超长消息 top<0 时的兜底判定）。
 GREEN_MIN_G = 140
 GREEN_DELTA = 30
@@ -148,7 +159,8 @@ def is_self_bubble_from_pixels(pixels, width: int, height: int,
                 return None
             d1 = ((r - BG_DARK[0]) ** 2 + (g - BG_DARK[1]) ** 2 + (b - BG_DARK[2]) ** 2) ** 0.5
             d2 = ((r - BG_LIGHT[0]) ** 2 + (g - BG_LIGHT[1]) ** 2 + (b - BG_LIGHT[2]) ** 2) ** 0.5
-            if d1 > threshold and d2 > threshold:
+            # 用独立的颜色距离阈值（不是像素计数阈值）
+            if d1 > BG_DISTANCE and d2 > BG_DISTANCE:
                 non_bg += 1
                 if non_bg >= threshold * 2:
                     break

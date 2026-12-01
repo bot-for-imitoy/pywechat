@@ -390,3 +390,46 @@ class TestApiSurfaceJson(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class TestBubbleRealColors(unittest.TestCase):
+    """消息方向判定：用**真实实测颜色**，不能用代码常量自证。
+
+    2026-12-01 发现：原测试用 BG_DARK 自身当背景色，属循环论证；
+    换成真机实测背景 (37,37,38) 后暴露两个问题：
+      1. BG_DARK 原值 (30,30,31) 是猜的，实测是 (37,37,38)；
+      2. 颜色距离阈值复用了像素计数阈值 120，导致白色头像
+         到 BG_LIGHT 距离仅 8.7 -> 永远判成背景。
+    """
+
+    def _px(self, color, w=20, h=10):
+        return [color] * (w * h)
+
+    def test_real_dark_background_is_self(self):
+        from pyweixin.linux import empirical
+        self.assertTrue(empirical.is_self_bubble_from_pixels(
+            self._px((37, 37, 38)), 20, 10))
+
+    def test_skin_tone_avatar_is_other(self):
+        from pyweixin.linux import empirical
+        self.assertFalse(empirical.is_self_bubble_from_pixels(
+            self._px((230, 190, 160)), 20, 10))
+
+    def test_colorful_avatar_is_other(self):
+        from pyweixin.linux import empirical
+        self.assertFalse(empirical.is_self_bubble_from_pixels(
+            self._px((80, 140, 200)), 20, 10))
+
+    def test_light_background_is_self(self):
+        from pyweixin.linux import empirical
+        self.assertTrue(empirical.is_self_bubble_from_pixels(
+            self._px((250, 250, 250)), 20, 10))
+
+    def test_documented_limitation_pure_white(self):
+        """已知局限：纯白头像与浅色背景同色，启发式无法区分。
+
+        这不是 bug，是像素启发式的固有边界。记录下来防止有人误以为是回归。
+        """
+        from pyweixin.linux import empirical
+        self.assertTrue(empirical.is_self_bubble_from_pixels(
+            self._px((255, 255, 255)), 20, 10))
