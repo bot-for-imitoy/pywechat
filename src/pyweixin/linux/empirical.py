@@ -76,8 +76,14 @@ def parse_chat_row(raw_name: str) -> ChatRow:
     name = lines[0] if lines else ''
     preview = lines[1] if len(lines) > 1 else ''
     ts = lines[2] if len(lines) > 2 else ''
-    muted = any(m in raw for m in MUTE_MARKERS)
-    pinned = any(m in raw for m in PIN_MARKERS)
+    # 免打扰/置顶标记必须**独立成行**才算。
+    #
+    # 不能写成 `marker in raw`：消息正文里完全可能出现"消息免打扰"这几个字
+    # （比如群里有人在聊这个功能），那样会被误判成 muted=True。
+    # 实测样本：'25级管理科学与工程\n宿管…: 好的\n@209 李畅…\n昨天 19:05\n消息免打扰\n'
+    # 标记是末尾单独一行，所以按行精确匹配才安全。
+    muted = any(ln in MUTE_MARKERS for ln in lines)
+    pinned = any(ln in PIN_MARKERS for ln in lines)
 
     unread = 0
     for pattern, source in ((UNREAD_BRACKET, preview), (UNREAD_TEXT, preview)):
