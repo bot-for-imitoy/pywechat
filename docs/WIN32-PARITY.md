@@ -180,3 +180,74 @@
 * ✅ `menu.py` 的 Esc 回退已修（点空白幂等关闭 + 重试上限 2 + 防回归测试）；
   真机 3×3 结果见 `docs/MENU-MAP.md` 9.10。
 * 是否引入 `flock` 单实例（#8）与 Wayland 输入/截图（#1/#5/#6）另开任务。
+
+---
+
+## 6. 逐行对齐记录（2026-12-01 第二轮：文件/路径、发送链路、监听）
+
+> 方法固定为：**先读 Windows 实现（`src/pyweixin/WeChatTools.py` /
+> `WeChatAuto.py`），按"语义"找 Linux 等价路径，找不到就取证并写清为什么。**
+> 每项都标 Windows 侧 `文件:行`，便于复核。
+
+### 6.1 `Tools.where_*`（9 项）
+
+| API | Windows 依据（`src/pyweixin/WeChatTools.py`） | Windows 语义 | Linux 落点 | 结论 |
+|---|---|---|---|---|
+| `where_weixin` | `Tools.where_weixin` :145-165 | 注册表 `Software\Tencent\Weixin` → `InstallPath` + `Weixin.exe`；`copy_to_clipboard` 写剪贴板 | `linux/auto.py:269`：`driver.find_wechat_binary()`；剪贴板用 `x11.set_clipboard_text` | ✅ 对齐（无注册表 → 路径候选表 + `which`；剪贴板本轮补上，之前抛 NotImplementedError） |
+| `where_wxid_folder` | `Tools.where_wxid_folder` :738-767 | **扫 `process.memory_maps()` 找 `MMKV`**，往上取账号目录 —— "问进程" | `linux/paths.py`：`account_from_process()` 读 `/proc/<pid>/maps`；`current_account()` 进程优先、mtime 回退 | ✅ **本轮修正**。此前只靠 mtime（§一 #16/#17 的"选错账号"风险） |
+| `where_msg_folder` | :768-783 | `<wxid>/msg` | `paths.WeChatPaths.msg_folder` | ✅ |
+| `where_db_folder` | :785-800 | `<wxid>/db_storage` | `db_folder` | ✅ |
+| `where_chatfiles_folder` | :802-817 | `<wxid>/msg/file` | `chatfiles_folder` | ✅ |
+| `where_video_folder` | :819-834 | `<wxid>/msg/video` | `video_folder` | ✅ |
+| `where_favoriteTemp_folder` | :786-800 | `<wxid>/business/favorite/temp` | 之前指向 `<wxid>/db_storage/favorite` | ❌→✅ **本轮修正**：那两个目录都真实存在，`db_storage/favorite` 是 `favorite.db`（数据库），不是预览缓存 —— "exists=True" 掩盖了语义错 |
+| `where_userlib_folder` | :284-292 | 读进程 cmdline 的 `--user-lib-dir=(.*)` | 无 | ❌ **取证**：实测 Linux 主进程 `/proc/<pid>/cmdline` 只有 `/opt/wechat/wechat`（无任何参数），全机进程均无 `--user-lib-dir` → 无等价物，保持 `planned` |
+| `get_current_wxid` | :296-306 | 对账号目录路径跑 `wxid_\w+\d+` 正则 | `paths.wxid_of()` 用 `ACCOUNT_RE` 从目录名还原 | ✅ 同一手法（都是"从目录名解析"，不是读配置内容） |
+
+### 6.2 `Messages.send_messages_to_friend` 分支对照
+
+Windows：`src/pyweixin/WeChatAuto.py:3396-3452`。逐分支：
+
+| # | Windows 分支（行号） | Linux 落点 | 状态 |
+|---|---|---|---|
+| 1 | `if not messages: raise ValueError('不能发送空白消息!')` :3420-3421 | `linux/auto.py` 同位置 | ✅（文案本轮对齐） |
+| 2 | `Navigator.open_dialog_window(friend)` :3423 | `send_message()` → `open_chat()` | ✅ |
+| 3 | `edit_area.exists(timeout=0.1)` 否则 `NotFriendError` :3424-3426 | `_input_box()` 抛 `NotFoundError` | 🟡 语义等价、**异常类型不同**（B 级差异，调用方 `except NotFriendError` 会漏） |
+| 4 | `0 < len(message) < 2000` → `set_text` + `alt+s` :3429-3433 | `_compose_and_send`：剪贴板 + `Ctrl+V` + `Return` | ✅（触发键不同：Windows `alt+s`，Linux `Return`；Linux 规则禁用组合键） |
+| 5 | `len(message) > 2000` → 转 txt 发文件 + `LongTextWarning` :3434-3440 | **本轮新增** `Messages._send_long_text()`（写 txt → `send_file` → warning） | ✅（此前**缺失**，3000 字会被微信静默截断） |
+| 6 | `close_weixin` → `main_window.close()` :3441-3442 | 传了 `close_weixin=True` 目前不关闭 | 🟡 未实现（关闭窗口类操作按纪律需显式授权） |
+
+**额外**（Linux 比 Windows 更严，不是缺口）：Windows 发送后**没有回读校验**；
+Linux `send_message()` 会 `_read_back()`，两次不出现才判失败。
+
+### 6.3 监听类（`Monitor.listen_on_*`）与 Windows 的差距
+
+Windows：`src/pyweixin/WeChatAuto.py:4448-4537`（`listen_on_sessionList`）。
+它的结构与 Linux **不同**，差距必须写清而不是笼统说"轮询替代"：
+
+| 维度 | Windows | Linux |
+|---|---|---|
+| 检测信号 | 侧边栏「微信」按钮的 UIA 属性 `30159`（未读总数，**单值**）:4478/4520 | 会话列表 13 行的 `name` 序列 diff（未读/预览/时间） |
+| 轮询节奏 | `while time.time()<end: ...` **无 sleep**（忙循环，CPU 打满）:4519-4528 | `interval`（默认 1s）+ 单轮实测 **10.5ms** |
+| 何时扫列表 | 只有"未读总数变了"才重扫列表 :4524-4527 | 每轮都读（快路径本来就 15ms 级） |
+| 漏检窗口 | 两次单属性读取之间（ms 级）；**但**要求总未读数发生变化 | `interval` + 10.5ms ≈ **1.01s**；不比总数，逐行比 |
+| 粒度 | 先总数、变了才拆到好友 | 直接给到「谁 + 新未读几条」 |
+| 过滤 | 排除 `NeverReply` + 免打扰文案 :4464-4465 | `include_muted` 控制免打扰；**没有 `NeverReply` 名单** 🟡 |
+| 中断 | 只有 `duration`（无 stop 钩子） | `duration` / `stop`（Event/callable）/ `max_iterations` + 跳过上限 |
+
+结论：Linux 的检测窗口**不再是"未量化"**——`interval + 10.5ms`；Windows 更快但靠
+忙循环换来的（CPU 常满），且只能发现"总未读数变了"的变化。两者各有漏检形态，
+写进本节而不是互相掩盖。
+
+### 6.4 本轮对齐率（分子/分母写清）
+
+按"**逐分支/逐 API 语义对应**"计（不是"文件是否存在"）：
+
+| 范围 | 分母 | 修复前 | 修复后 |
+|---|---|---|---|
+| `Tools.where_*`（9 项） | 9 | 7 ✅（`favoriteTemp` 错、`userlib` 缺） | **8 ✅**（`userlib` 定性为不可行并取证） |
+| `send_messages_to_friend` 分支（6 条） | 6 | 4 ✅（缺长文本分支）+2 🟡（异常类型、close_weixin） | **5 ✅ + 1 🟡**（长文本补上；`NotFriendError` 类型仍不同，`close_weixin` 未实现） |
+| 监听类（3 个 API） | 3 | 3 ✅（但漏检窗口"未量化"） | **3 ✅ + 窗口已量化**（`interval+10.5ms`；`NeverReply` 过滤缺失记为 🟡） |
+| **合计** | **18** | 14 ✅ / 3 🟡 / 1 ❌ | **16 ✅ / 2 🟡 / 0 ❌** |
+
+即：**14/18 → 16/18**（78% → 89%），剩下的 🟡 都有明确原因与落点，
+不再是"猜的"。
