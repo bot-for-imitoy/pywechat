@@ -615,3 +615,44 @@ class TestNotFriendErrorContract(unittest.TestCase):
         with mock.patch.object(wx.LinuxWeChat, '_chat_spec', return_value=fake_spec):
             with self.assertRaises(NotFriendError):
                 bot._input_box()
+
+
+class TestOpenChatFailsLoudly(unittest.TestCase):
+    '''`open_chat()` 点完必须**断言真的切过去了**，否则抛异常。
+
+    背景（2026-12-01 真机）：`群聊(8)` 的行点得到、会话却没切过去；旧实现
+    只会"等一下"，调用方拿到 None 以为成功，直到发送时才因"当前会话不一致"
+    报错 —— 那是"可能发错人"的最后一道门，必须在打开处就炸。
+    '''
+
+    def test_raises_when_click_does_not_switch(self):
+        from unittest import mock
+        from pyweixin import linux_auto as wx
+        from pyweixin.Errors import NotFoundError
+
+        bot = wx.LinuxWeChat(dry_run=True)
+        fake_item = mock.Mock()
+        fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
+        fake_spec = mock.Mock()
+        fake_spec.children.return_value = [fake_item]
+        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
+             mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='依依'), \
+             mock.patch.object(wx.LinuxWeChat, '_open_chat_by_search',
+                               side_effect=NotFoundError('搜索也没打开')):
+            with self.assertRaises(NotFoundError) as ctx:
+                bot.open_chat('群聊(8)')
+        self.assertIn('没有打开', str(ctx.exception))
+
+    def test_noop_when_already_open(self):
+        from unittest import mock
+        from pyweixin import linux_auto as wx
+
+        bot = wx.LinuxWeChat(dry_run=True)
+        fake_item = mock.Mock()
+        fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
+        fake_spec = mock.Mock()
+        fake_spec.children.return_value = [fake_item]
+        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
+             mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='群聊(8)'):
+            # 已经打开时是幂等空操作（不点击、不报错）
+            self.assertIsNone(bot.open_chat('群聊(8)'))

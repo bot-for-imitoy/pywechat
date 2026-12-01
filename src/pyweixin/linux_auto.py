@@ -402,6 +402,11 @@ class LinuxWeChat:
         """等目标会话真正打开(子 frame 标题归一化后相等)。"""
         deadline = time.time() + timeout
         while time.time() < deadline:
+            # 每次比较前**强制刷新**快照：0.3s TTL 的缓存会让你在"刚点完"
+            # 读到旧标题，从而误判成"没切过去"（或更糟：误判成"切过去了"）。
+            session = getattr(self.backend, 'session', None)
+            if session is not None:
+                session.invalidate()
             if self._norm_title(self.current_chat()) == self._norm_title(name):
                 return
             time.sleep(0.25)
