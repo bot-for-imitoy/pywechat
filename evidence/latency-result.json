@@ -1,6 +1,22 @@
 {
-  "ready": "2026-12-01T19:43:34+0800",
-  "events": [],
-  "panel": "rounds=348 events=0 skipped=0/60 consecutive=0 last_ok_elapsed=179.86593938800797 stop_reason=duration",
-  "elapsed_s": 180.0
+  "ready": "2026-12-01T19:50:28+0800",
+  "target": "依依",
+  "baseline_rows": 13,
+  "events": [
+    {
+      "detected_after_s": 60.7,
+      "payload": {
+        "群聊": 1
+      }
+    },
+    {
+      "detected_after_s": 165.89,
+      "payload": {
+        "群聊": 1
+      }
+    }
+  ],
+  "panel": "rounds=1743 events=2 skipped=0/60 consecutive=0 last_ok_elapsed=899.8240238880098 stop_reason=duration",
+  "elapsed_s": 900.0,
+  "verdict": "event"
 }
