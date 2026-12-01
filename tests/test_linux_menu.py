@@ -174,6 +174,79 @@ class TestRobustOpener(unittest.TestCase):
             self.assertEqual(len(menu.blockers()), 1)
 
 
+class TestNoEscapeRegression(unittest.TestCase):
+    """机械防回归：menu.py 里不允许再出现 Esc/Escape 按键调用。
+
+    背景：菜单/面板打开时按 Esc **不关闭面板**，反而会叠出
+    「退出登录后将无法收到新消息，确定退出登录?」确认框（实测，见
+    docs/MENU-MAP.md 9.9）。所以关闭面板/菜单的唯一可靠方式是点空白或
+    再点同一个「…」按钮，代码里一旦出现 Esc 就是硬回归。
+    """
+
+    def _menu_src(self):
+        import pathlib
+        return pathlib.Path(menu.__file__).read_text(encoding='utf-8')
+
+    def test_source_has_no_escape_literal(self):
+        src = self._menu_src()
+        for bad in ('Escape', 'ESC', 'esc'):
+            with self.subTest(literal=bad):
+                self.assertNotIn(bad, src,
+                                 f'menu.py 不应再出现 {bad!r}（Esc 会弹退出登录确认框）')
+
+    def test_ast_has_no_key_call_with_escape(self):
+        import ast
+        tree = ast.parse(self._menu_src())
+        offenders = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            fn = node.func
+            name = getattr(fn, 'attr', None) or getattr(fn, 'id', None)
+            if name not in ('key', 'send_key', 'press'):
+                continue
+            for arg in node.args:
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str) \
+                        and arg.value.strip().lower() in ('escape', 'esc'):
+                    offenders.append(arg.value)
+        self.assertEqual(offenders, [],
+                         f'menu.py 仍在调用按键 Esc：{offenders}')
+
+    def test_close_uses_dismiss_not_escape(self):
+        rt = FakeRT()
+        rt.x11.move = lambda x, y: None
+        # 第一次问「菜单开着吗」= True，点击后轮询返回 False（已关闭）
+        seq = [True, False]
+        with mock.patch.object(menu, 'menu_open',
+                               side_effect=lambda: seq.pop(0) if seq else False):
+            self.assertTrue(menu.dismiss(rt, settle=0))
+        self.assertEqual(rt.keys, [])                       # 一次 Esc 都不按
+        self.assertEqual(rt.x11.clicks[0][:2], menu.MENU_DISMISS_POINT)
+
+    def test_dismiss_is_idempotent_when_already_closed(self):
+        rt = FakeRT()
+        with mock.patch.object(menu, 'menu_open', return_value=False):
+            self.assertTrue(menu.dismiss(rt, settle=0))
+        self.assertEqual(rt.x11.clicks, [])                 # 已关就不再点
+        self.assertEqual(rt.keys, [])
+
+    def test_open_attempts_capped(self):
+        rt = FakeRT()
+        rt.x11.move = lambda x, y: None
+        row = type('R', (), {'rectangle': lambda s: type('Q', (), {
+            'left': 241, 'top': 657, 'width': 240, 'height': 65})()})()
+        with mock.patch.object(menu, 'list_items', return_value=[]), \
+                mock.patch.object(menu, 'blockers', return_value=[]), \
+                mock.patch.object(menu, 'dismiss', return_value=True):
+            res = menu.open_session_menu_robust(
+                rt, row, attempts=99, poll_timeout=0.02, poll_interval=0.01, hover=0)
+        self.assertFalse(res['ok'])
+        # 3 个落点 × 硬上限 MAX_OPEN_ATTEMPTS，不会被 attempts=99 放大
+        self.assertEqual(len(res['attempts']), 3 * menu.MAX_OPEN_ATTEMPTS)
+        self.assertEqual(menu.MAX_OPEN_ATTEMPTS, 2)
+        self.assertEqual(rt.keys, [])                       # 失败路径也不按 Esc
+
+
 class _PanelEl:
     def __init__(self, role, name, rect=(0, 0, 10, 10)):
         from pyweixin.platform.base import Rect
@@ -225,3 +298,73 @@ class TestChatInfoPanel(unittest.TestCase):
         rt = self._rt([], unnamed=False)
         with self.assertRaises(panels.PanelUnavailable):
             panels.open_chat_info(rt)
+
+
+class TestParityCriteria(unittest.TestCase):
+    """3×3 脚本的复原判据（Windows 版：只验可逆状态，不验列表顺序）。"""
+
+    @staticmethod
+    def _rows(*specs):
+        return [{"order": i, "name": n, "unread": u, "muted": m, "pinned": p}
+                for i, (n, u, m, p) in enumerate(specs)]
+
+    def _mod(self):
+        import importlib.util, pathlib
+        path = pathlib.Path(__file__).resolve().parent.parent / 'scripts' / \
+            'linux_menu_parity_test.py'
+        spec = importlib.util.spec_from_file_location('_parity', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_order_change_alone_is_not_failure(self):
+        # Windows 判据：取消置顶不回原位，顺序变化不算失败
+        m = self._mod()
+        before = {"rows": self._rows(("A", 0, False, False), ("B", 2, False, False)),
+                  "menu": ["置顶"], "target": "B"}
+        after = {"rows": self._rows(("B", 2, False, False), ("A", 0, False, False)),
+                 "menu": ["置顶"], "target": "B"}
+        res = m.restore_and_compare(before, after)
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["order_changed"])
+        self.assertTrue(res["pin_order_irreversible"])
+
+    def test_target_must_still_exist(self):
+        m = self._mod()
+        before = {"rows": self._rows(("A", 0, False, False), ("B", 2, False, False)),
+                  "menu": ["置顶"], "target": "B"}
+        after = {"rows": self._rows(("A", 0, False, False)),
+                 "menu": ["置顶"], "target": "B"}
+        self.assertFalse(m.restore_and_compare(before, after)["ok"])
+
+    def test_pinned_must_be_cleared(self):
+        m = self._mod()
+        before = {"rows": self._rows(("B", 2, False, False)), "menu": ["置顶"],
+                  "target": "B"}
+        after = {"rows": self._rows(("B", 2, False, True)), "menu": ["置顶"],
+                 "target": "B"}
+        self.assertFalse(m.restore_and_compare(before, after)["ok"])
+
+    def test_unread_change_is_external_traffic(self):
+        m = self._mod()
+        before = {"rows": self._rows(("B", 2, False, False)), "menu": ["置顶"],
+                  "target": "B"}
+        after = {"rows": self._rows(("B", 3, False, False)), "menu": ["置顶"],
+                 "target": "B"}
+        res = m.restore_and_compare(before, after)
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["external_traffic"])
+
+    def test_script_has_no_escape_key(self):
+        import ast, pathlib
+        path = pathlib.Path(__file__).resolve().parent.parent / 'scripts' / \
+            'linux_menu_parity_test.py'
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                fn = getattr(node.func, 'attr', None) or getattr(node.func, 'id', None)
+                if fn in ('key', 'send_key', 'press'):
+                    for a in node.args:
+                        if isinstance(a, ast.Constant) and isinstance(a.value, str) \
+                                and a.value.strip().lower() in ('escape', 'esc'):
+                            self.fail('真机脚本不得按 Esc')
