@@ -20,7 +20,7 @@
 | 6 | 截图 | `utils.py:44/80` `pyautogui.screenshot`；`WeChatAuto.py:2891/3160/4146` `capture_as_image`；`WeChatTools.py:884` | `x11.py:260` `screenshot`、`:276` `capture_rgb`；`element.py:212` `capture_as_image`；`driver.py:190` | **B** | 仅 X11 `ffmpeg x11grab`；Wayland 的 xdg-desktop-portal 未实现（会弹授权）；需 ffmpeg；OCR 已放弃，截图仅作取证/像素判定。 |
 | 7 | 中文/Unicode 输入 | `WeChatAuto.py:166-167/491-495/2312-2341` `set_text`+`ctrl+v`/`alt+s` | `x11.py:161` `paste_text`；`element.py:189` `set_text`；`linux_auto.py:448` `paste_text`+`Return` | **A（有前提）** | 一律「剪贴板 + Ctrl+V」；前提：X11 selection owner 存活、目标控件接受粘贴；Wayland 需 `wl-clipboard`；`xdotool type` 并非完全不能送码点（会动态映射 keysym），但 IME/Qt 输入框不保证，故中文禁用逐字输入。 |
 | 8 | 单实例/互斥 | 上游**未使用** `CreateMutex`（grep 无命中） | 建议 `$XDG_RUNTIME_DIR/pywechat.lock` + `flock`（**未实现**） | **A（可行/未实现）** | `flock` 是咨询锁；需清理陈旧锁/PID；只防同用户本机；不阻止另一份自动化脚本；当前仓库没有锁实现，不能写成“已有”。 |
-| 9 | 定时/消息泵 | 上游**未用** `SetWindowsHookEx`/`SendMessageTimeout`；轮询 `WeChatAuto.py:152/355` | `menu.py:258-305` 轮询（2s/0.2s）；`scrolling.py:72-89` settle；`runtime.py` 重试 | **A（已用轮询替代）** | 无事件驱动，延迟/抖动有上限；必须设超时与连败上限；**`menu.py:299` 失败分支仍按 Esc**，与 9.8 的“禁用 Esc”冲突，真机前必须改掉。 |
+| 9 | 定时/消息泵 | 上游**未用** `SetWindowHookEx`/`SendMessageTimeout`；轮询 `WeChatAuto.py:152/355` | `menu.py` 轮询（2s/0.2s）；`scrolling.py:72-89` settle；`runtime.py` 重试 | **A（已用轮询替代）** | 无事件驱动，延迟/抖动有上限；必须设超时与连败上限。**2026-11-30 已修**：失败分支不再按 Esc，改为 `menu.dismiss()`（点空白）幂等关闭，重试上限 `MAX_OPEN_ATTEMPTS=2`。 |
 | 10 | 托盘/DPI/注册表 | `Config.py:217-218`、`WeChatTools.py:155/314` `winreg`；`WinSettings.py:86/92` `SetThreadExecutionState` | `paths.py:47` `discover_root`；`atspi.py:203` scale 校准；XDG 配置 | **D（本期不列入）** | 注册表无等价，安装路径改目录探测；DPI 用 AT-SPI scale 反推；托盘/常驻本期不需要；不做 systemd。 |
 
 ## 2. 关键限制（必须写明白）
@@ -51,7 +51,8 @@
 * **#5**：`XSendEvent` 不可靠，已被排除；只用 AT-SPI action 或 XTest。
 * **#6**：Wayland 截图会走 portal 授权，不能无人值守；OCR 已放弃，仅保留像素判定。
 * **#8**：锁是“防双开”的咨询约定，不是内核强制；需要 PID + 陈旧锁清理。
-* **#9**：`menu.py:299` 的 Esc 回退必须改为“点空白/主窗口”，否则 9.8 的退出框风险会复现。
+* **#9**：✅ 已修（2026-11-30）——`menu.py` 的 Esc 回退已改为 `menu.dismiss()` 点空白幂等关闭，
+  并加了机械防回归测试（`tests/test_linux_menu.py::TestNoEscapeRegression`），详见 MENU-MAP 9.9。
 
 ## 3. 对预期的修正（哪些写错了）
 
@@ -86,11 +87,47 @@
 每步一行 JSONL：`{target, trial, step, ok, latency_ms, screenshot, menu_dump}`。
 产物目录：`evidence/parity-<timestamp>/`（截图 + `menu_dump.json` + `result.jsonl`）。
 
-### 4.3 判据与熔断
+### 4.3 判据与熔断（2026-12-01 改为 Windows 版判据）
 
-* 3 目标 × 3 轮 = 9 轮全绿，且复原后与基线**逐字段一致**，才算通过。
-* 任何一次叠出退出框，或连续 2 次失败：立即停止、留证、报告现象；
-  **绝不上报“通过”**，也不拿未跑完的轮次凑数。
+**判据来源**：Windows 微信取消置顶后同样不回流原位置，所以 Windows 版 pywechat
+的验证方式是**只验证可逆的状态切换，不验证列表顺序**。Linux 版对齐该做法。
+
+| 步骤 | 必须成立 |
+|---|---|
+| 置顶 | 菜单文案 → 「取消置顶」 **且** 会话移到列表首位 |
+| 取消置顶 | 菜单文案 → 「置顶」 **且** `pinned=False`（标记确实解除） |
+| 消息免打扰 | 菜单文案 → 「允许消息通知」 **且** `muted=True` |
+| 允许消息通知 | 菜单文案 → 「消息免打扰」 **且** `muted=False` |
+| 复原 | 上述状态标记与菜单文案回到基线；**不要求**列表顺序复原 |
+
+**仍然必须成立的硬断言**（缺一不可）：
+
+1. 目标会话**仍在列表内**（没被误删、没被「不显示」）；
+2. 每行 `pinned` / `muted` 回到基线值；
+3. 每行 `unread` **不变**（不发消息、不产生「已读」副作用）；
+4. 菜单文案回到基线；行数不变；
+5. 审计日志**发送类记录数不变**（`no_message_sent: true`）；
+6. 未按 Esc、未触达 `y ≥ 900`。
+
+**熔断**：任何一次叠出退出框，或连续 2 次失败：立即停止、留证、报告现象；
+**绝不上报“通过”**，也不拿未跑完的轮次凑数。
+外部新消息导致重排/未读变化 → 标 `external_traffic` 并**作废重跑**（有上限）。
+
+#### 4.3.1 为什么不再验列表顺序（产品行为）
+
+微信**取消置顶后把该行留在首位**，只有新消息或重启才重排。三组实验（2026-11-30）：
+
+| 实验 | 原位置 | 置顶后 | 取消置顶后 |
+|---|---|---|---|
+| 群聊 | index 2 | index 0 | **留在 index 0**，`pinned=False` |
+| 文件传输助手 | index 1 | index 0 | **留在 index 0**，`pinned=False` |
+| 二家和睦群 | index 11 | index 0 | **留在 index 0**，`pinned=False` |
+
+补充：等 30s / 打开会话 / 切换会话 / 滚动列表 / 点侧边栏，**均不重排**。
+对照：本来就在 index 0 的行做置顶→取消置顶，顺序不变（会让旧判据"看起来通过"）。
+
+**这是产品行为，不是回归**。脚本保留 `pin_order_irreversible`（= `order_changed`）
+字段随证据落盘，但**不再影响 `ok`**。详见 `docs/MENU-MAP.md` 9.10.5。
 
 ### 4.4 安全硬规则
 
@@ -103,12 +140,14 @@
 ### 4.5 脚本落点
 
 `scripts/linux_menu_parity_test.py`：**默认 dry-run**，只打印计划；
-真机分支需同时 `--execute --allow-ui`，且当前故意未接线（返回 3），
-等 ④⑤ 确认后再实现 `baseline/open_menu/click_item_center/restore_and_compare`。
+真机需同时 `--execute --allow-ui`。**已接线并跑完 9/9 全绿**（2026-12-01），
+产物 `evidence/parity-20261201-053324/`（11 MB 截图，**不入库**，仅本机保留）。
+`--skip-pin` 可只验免打扰链路（免打扰可完全复原）。
 
 ## 5. 未决
 
-* ④ `群聊(8)` 是否还存在（不存在则目标降为 2）。
-* ⑤ `依依` 是否只做列表/菜单级操作（不打开聊天、不发消息）。
-* 真机前先修 `menu.py:299` 的 Esc 回退；否则退出框风险不可控。
+* ✅ ④ `群聊(8)` 存在（2026-11-30 确认，标题栏实测 `群聊(8)`）。
+* ✅ ⑤ `依依` 仅做列表/菜单级操作；2026-12-01 用户主动创建会话后已纳入 3×3。
+* ✅ `menu.py` 的 Esc 回退已修（点空白幂等关闭 + 重试上限 2 + 防回归测试）；
+  真机 3×3 结果见 `docs/MENU-MAP.md` 9.10。
 * 是否引入 `flock` 单实例（#8）与 Wayland 输入/截图（#1/#5/#6）另开任务。

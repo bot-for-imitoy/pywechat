@@ -26,3 +26,9 @@ evidence/dbg_*.png
 # --- Linux port: 单元测试要入库(上游的 test_*.py 是给本地临时探针用的) ---
 !tests/
 !tests/test_*.py
+
+# --- Linux port: 3×3 真机测试产物（截图体积大，不入库） ---
+# 2026-12-01 决定：evidence/parity-*/ 全是逐步骤 PNG（单轮约 1–2 MB，
+# 一次 3×3 约 11 MB），超出可入库体积。数字结论写在 docs/MENU-MAP.md 9.10.4，
+# 原始 records.jsonl / summary.json 留在本机，复跑用 scripts/linux_menu_parity_test.py。
+evidence/parity-*/
