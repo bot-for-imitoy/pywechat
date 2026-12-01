@@ -260,10 +260,10 @@ Windows：`src/pyweixin/WeChatAuto.py:4448-4537`（`listen_on_sessionList`）。
 | Windows 实现（file:line） | Linux 现状 | 结论 |
 |---|---|---|
 | `Tools.where_userlib_folder` 读 cmdline `--user-lib-dir=`（`WeChatTools.py:284-292`） | 无 | **不可做**：实测 Linux 主进程 `/proc/<pid>/cmdline` 只有 `/opt/wechat/wechat`，全机无该参数 |
-| `Monitor.listen_on_newMemberJoin` 靠 `class_name()=='mmui::ChatItemView'` 认系统消息（`WeChatAuto.py:4395-4445`，:4439） | 无（`planned`） | **不可做（当前）**：实测消息项 `role` 全是 `list item`、`class_name()`/`automation_id()` 皆为 `''`；该群可见区 0 条系统消息样本，无法归纳别的信号。**拒绝自编关键词表**（`notification_alert` 的翻版） |
+| `Monitor.listen_on_newMemberJoin` 靠 `class_name()=='mmui::ChatItemView'` 认系统消息（`WeChatAuto.py:4395-4445`，:4439） | 无（`planned`） | **不可做（当前）**：实测消息项 `role` 全是 `list item`、`class_name()`/`automation_id()` 皆为 `''`；该群可见区 0 条系统消息样本。**拒绝自编关键词表**。**捡起条件**：拿到 1 条真实入群/退群系统消息样本，且能证明它与普通消息在 AT-SPI 上有可区分属性（role/子结构/状态位）—— 否则继续 planned |
 | 监听按 `automation_id` 过滤 NeverReply（`WeChatAuto.py:4462`） | 已改为**按标题**过滤（`empirical.NEVER_REPLY`，抄自 `Uielements.py:923`） | **已对齐**（语义与 :257/:266 一致；automation_id 在 Linux 不存在） |
 | `NotFriendError` 精确类型（`WeChatAuto.py:3424-3426`） | 新增 `NotFriendError(NotFoundError)` 子类并在输入框分支抛出 | **已对齐**（老代码 `except NotFoundError` 仍可抓） |
-| `close_weixin=True` 关闭窗口（`WeChatAuto.py:3441-3442`） | 忽略该参数 | **待定**：关闭窗口属危险操作，按纪律需显式授权（且会打断其它自动化） |
+| `close_weixin=True` 关闭窗口（`WeChatAuto.py:3441-3442`） | 忽略该参数，**不隐式关闭** | **不做（策略）**：关掉宿主应用 -> 下次需人工重新扫码登录，与无人值守长期自动化自相矛盾。确需关闭请显式 `LinuxWeChat.close()`；`send_messages_to_friend` 内不隐式触发 |
 | 发送触发键 `alt+s`（`WeChatAuto.py:3433`） | `Return` | **不可对齐**：项目纪律禁止组合键（`ctrl+w` 事故，MENU-MAP 9.11） |
 | UIA 属性 30159 单值未读总数（`WeChatAuto.py:4478/4520`） | 无 UI 属性；改为逐行 diff | **不可对齐**（AT-SPI 无该属性）；Linux 以 1s 轮询 + 逐行 diff 替代，漏检窗口 ≈ `interval + 10.5ms` |
 | 无 sleep 的忙循环（`WeChatAuto.py:4519-4528`） | `interval` 睡眠（默认 1s） | **不改**：忙循环会吃满 CPU；Linux 用低频 + 10.5ms 快路径 |
@@ -273,3 +273,46 @@ Windows：`src/pyweixin/WeChatAuto.py:4448-4537`（`listen_on_sessionList`）。
 > **"存在"不等于"正确"。** `where_favoriteTemp_folder` 指错目录却 `exists=True`，
 > 验收照样"通过" —— 因为验证只对着"没报错"，没对着"上游语义"。
 > 这条与"测试输入不能来自被测对象"是同一族问题：**验证基准必须来自外部**。
+
+## 7. `Special_Label` / `Regex_Pattern` 常量对照（2026-12-01）
+
+> 起因：`NeverReply` 的教训 —— **变量在这里、能跑、测试绿，不等于"值和上游一致"**。
+> 所以把上游常量类全量枚举，逐条判定"Linux 有无对应 / 语义是否一致"。
+> 上游：`src/pyweixin/Uielements.py` `class Special_Label()`（:858 起，按语言分三段：
+> 简体 :863-923 / English :924-984 / 繁體 :985-1043）与 `class Regex_Pattern()`
+> （:811 起，每语言 20 条正则）。
+
+### 7.1 逐条（只列与本项目 Linux 实现有关的 12 个）
+
+| 上游常量（file:line） | 上游值（简体） | Linux 落点 | 结论 |
+|---|---|---|---|
+| `Special_Label.MuteNotifications` :886 | `消息免打扰\n` | `empirical.MUTE_MARKERS=('消息免打扰',)` | ✅ 一致（Linux 按**独立行**比，等价上游带 `\n` 的意图，§一 #3） |
+| `Special_Label.StuckonTop` :884 | `已置顶\n` | `empirical.PIN_MARKERS=('已置顶',)` | ✅ 一致（§一 #4） |
+| `Special_Label.NeverReply` :923 | 8 个系统号 | `empirical.NEVER_REPLY` + 监听过滤 | ✅ **本轮逐字对齐**（过滤方式差异见 §6.5） |
+| `Special_Label.FileTransfer` :864 | `文件传输助手` | 无常量（示例里写死） | 🟡 未提炼成常量（无行为影响，换语言会漏） |
+| `Special_Label.NotCare` :921 | `{'session_item_服务号','session_item_公众号'}` | 无 | ❌ 不可对齐：值是 **automation_id 前缀**，Linux 没有；等价语义已由 `NEVER_REPLY`（标题）覆盖 |
+| `Regex_Pattern.newMessage_pattern` :857 | `\n\[(\d+)条\]` | `empirical.UNREAD_BRACKET=\[(\d+)条\]` | ✅ 一致（去掉前导 `\n`，Linux 逐行匹配） |
+| （上游无） | — | `empirical.UNREAD_TEXT=\d+条新消息` | 🟡 **Linux 独有兜底**（来自更老文案），作 fallback 用；不是错，记录在此 |
+| `Regex_Pattern.Message_Timestamp_pattern` :838 | 含 `星期\w` 等形式 | `linux_auto._TIME_ONLY`（只认 `HH:MM`/`昨天 HH:MM`/日期） | 🟡 覆盖更窄：上游能匹配"星期X HH:MM"，Linux 不能 → 该行会被当消息。样本中未出现，待观察 |
+| `Regex_Pattern.Session_Timestamp_pattern` :845 | 多种日期格式 | 无（`parse_chat_row` 直接取第 3 行当时间） | ✅ 语义等价（靠行序，不做正则） |
+| `Regex_Pattern.File_pattern` :844 | `文件\n(.*)\n` | 无 | ❌ 缺口：文件消息没有解析出文件名 |
+| `Regex_Pattern.UserLib_Pattern` :816 | `--user-lib-dir=(.*?)` | 无 | ❌ 不可对齐（同 §6.5 `where_userlib_folder` 取证） |
+| `Regex_Pattern.MMUIWindow_pattern` :817 / `QtWindow_pattern` :814 | `mmui::.*Window` / `Qt\d+QWindowIcon` | 无（走 AT-SPI role/name） | ⚪ 不适用（Linux 的 `class_name()` 恒为 `''`） |
+
+### 7.2 总数与对齐率
+
+两个常量类在**简体**下共 **83** 个常量（`Special_Label` 63 + `Regex_Pattern` 20；
+英/繁是同名多语言副本，不重复计）。与 Linux 实现**有关**的 12 个：
+
+| 分类 | 数量 | 明细 |
+|---|---|---|
+| ✅ 一致 | **5** | `MuteNotifications`、`StuckonTop`、`NeverReply`、`newMessage_pattern`、`Session_Timestamp_pattern` |
+| 🟡 有差异但可用 | **3** | `FileTransfer`（未提炼）、`UNREAD_TEXT`（Linux 独有兜底）、`Message_Timestamp_pattern`（更窄） |
+| ❌ 不一致/缺口 | **3** | `NotCare`（automation_id）、`File_pattern`（无文件名）、`UserLib_Pattern`（无参数） |
+| ⚪ 不适用 | 71 | 界面文案标签 + Windows 专有 class_name 正则 |
+
+**对齐率 5/12 = 42%**（本轮前 3/12 = 25%）。剩余 7 条：3 条不可对齐（取证充分）、
+3 条有明确差异待定、1 条属不适用。
+
+**本轮没有发现"已用常量值不一致"** —— 免打扰/置顶/未读正则逐字核对均与上游一致；
+真正的值错误（`where_favoriteTemp_folder`）在 §6.1 已修。
