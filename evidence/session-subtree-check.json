@@ -1,46 +1,55 @@
 {
-  "started_at": "2026-12-01T15:23:26",
+  "started_at": "2026-12-01T15:30:27",
   "checks": {
     "timing": {
       "fast": {
         "n": 5,
         "samples_ms": [
-          16.4,
-          14.8,
-          17.6,
-          14.2,
-          13.5
+          20.4,
+          13.0,
+          13.6,
+          14.4,
+          11.3
         ],
-        "median_ms": 14.8,
-        "min_ms": 13.5,
-        "max_ms": 17.6
+        "median_ms": 13.6,
+        "min_ms": 11.3,
+        "max_ms": 20.4
       },
       "legacy_rescan": {
         "n": 5,
         "samples_ms": [
-          2256.6,
-          2149.3,
-          2457.6,
-          2201.6,
-          2688.6
+          3678.8,
+          3327.4,
+          3471.5,
+          3133.2,
+          3851.1
         ],
-        "median_ms": 2256.6,
-        "min_ms": 2149.3,
-        "max_ms": 2688.6
+        "median_ms": 3471.5,
+        "min_ms": 3133.2,
+        "max_ms": 3851.1
       }
     },
     "consistency": {
       "rows": 13,
       "identical": true,
-      "authoritative_first": "25软工肖志鹏\n[1条] \n我做实验，跟你一组，你帮我占个位置\n15:22\n",
-      "fast_first": "25软工肖志鹏\n[1条] \n我做实验，跟你一组，你帮我占个位置\n15:22\n"
+      "authoritative_first": "VIP550群【招商信诺健康活力圈】\n[15条] 管理员：涵涵: 🔔管理员温馨提",
+      "fast_first": "VIP550群【招商信诺健康活力圈】\n[15条] 管理员：涵涵: 🔔管理员温馨提"
     },
     "scroll": {
-      "before_first": "25软工肖志鹏",
-      "after_first": "公众号",
+      "before_first": "VIP550群【招商信诺健康活力圈】",
+      "after_first": "BIGOFFS-11-2111折扣福利群",
       "after_matches_snapshot": true,
       "first_item_changed": true,
       "restored_matches_before": true
+    },
+    "window_geometry": {
+      "moved_within_tolerance_ok": true,
+      "resized_rows_before": 13,
+      "resized_rows_after": 11,
+      "resized_still_live": true,
+      "far_move_fallback_reason": "rect_drift:241,261->1240,261",
+      "far_move_rows_ok": true,
+      "restored_ok": true
     },
     "invalidate": {
       "before_fast_hits": 1,
@@ -61,10 +70,10 @@
         "not_showing": 1
       },
       "last_fallback_reason": "not_showing",
-      "last_fallback_at": 1796109839.4267395
+      "last_fallback_at": 1796110283.1862578
     }
   },
-  "warmup_first_call_s": 9.48,
+  "warmup_first_call_s": 10.07,
   "fallback_counter_api": "LinuxWeChat.session_list_stats() / pyweixin.linux_auto.session_list_stats()",
   "failures": [],
   "ok": true

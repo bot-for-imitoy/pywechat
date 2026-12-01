@@ -52,6 +52,7 @@ pyweixin/
 │   ├── windows.py            透传 pywinauto，Windows 行为零改动
 │   └── linux/
 │       ├── atspi.py          会话 + 全量快照（Node/Snapshot/find）
+│       ├── subtree.py        「子树快照」快速路径（缓存容器节点 + 失效校验/回退计数）
 │       ├── element.py        LinuxElement + LinuxWindowSpecification（惰性定位）
 │       ├── x11.py            xdotool / xclip / ffmpeg
 │       └── driver.py         找应用、启动、主窗口、调窗口尺寸
@@ -71,7 +72,9 @@ win.child_window(control_type='List', title='会话')   # 只记"怎么找"
 ```
 
 每次解析都重新遍历一次无障碍树（AT-SPI 的对象路径会随 UI 重建而失效，不能缓存）。
-一次全量遍历 1124 个节点约 **0.3–0.5 秒**，会话内有 300 ms 快照缓存。
+一次全量遍历 1124 个节点实测 **2.1–3.4 秒**（2026-12-01 本机复测；冷进程里第一个全量
+快照要 9–12 秒），会话内有 300 ms 快照缓存。**所以"只要读会话列表"的场景不能走整树重扫**
+—— 那条路走 `subtree.py` 的「子树快照」，见 3.3。
 
 **收益**：`Uielements.py` 里 900 多行选择器表（纯 dict）可以直接复用，
 `control_type='List' / title='会话'` 在 AT-SPI 上就是 `role='list' / name='会话'`。
@@ -89,6 +92,47 @@ win.child_window(control_type='List', title='会话')   # 只记"怎么找"
 | `class_name='mmui::ChatInputField'` | 人工标定的角色集合 | **启发式**，见 `CLASS_NAME_ROLES` |
 | `auto_id='chat_input_field'` | ❌ 无对应物 | 会被忽略并记录 |
 | `class_name`（未收录） | ❌ 直接抛 `UnsupportedSelector` | 宁可报错，不猜 |
+
+### 3.3 「子树快照」快速路径（只读会话列表）
+
+`session_rows()` 是 `Monitor` 的轮询入口，**每次都整树重扫是致命的**：1176 个节点
+要 2.1–3.4 秒，于是监听的真实漏检窗口变成 3 秒量级。`platform/linux/subtree.py`
+提供了一个"只读一个容器节点直接子节点"的路径：
+
+| 阶段 | 做什么 | 实测 |
+|---|---|---|
+| 首次 | 整树遍历定位 `role=list, name=会话`，缓存**节点对象 + role/name/坐标** | 2256 ms |
+| 之后 | 直接读该节点的 `get_child_count()` / `get_child_at_index(i).get_name()` | **14.8 ms**（n=5 中位数） |
+| 每次读之前 | 低成本校验（见下），失败就清缓存 + 回退整树重扫一次 | ~1 ms |
+
+**校验为什么必须包含 SHOWING 和坐标**：真机实测发现，控件被销毁后 Qt **不抛异常、
+不置 `DEFUNCT`**，`get_name()`/`get_role_name()`/`get_child_count()` 全都还返回旧值，
+子项名字还是过期文本；只有 `get_extents()` 变 `0x0`、`SHOWING/VISIBLE` 变 False。
+只查 `get_name()` 的实现会**永久静默返回过期数据**。完整对照表见 `subtree.py`
+模块文档与 `docs/VERIFIED-ASSUMPTIONS.md` #20。
+
+**回退计数（可观测）**：没有计数，"永久失效"就会表现成"永远慢"而无人发现。
+
+```python
+from pyweixin import linux_auto as wx
+wx.session_list_stats()
+# {'fast_hits': 120, 'rescans': 2, 'fallbacks': 1,
+#  'fallback_reasons': {'not_showing': 1}, 'last_fallback_reason': 'not_showing', ...}
+wx.reset_session_list_stats()
+```
+
+同时每次回退都会在 logger `pyweixin.linux.subtree` 上留一行 INFO。
+
+**边界**（写清楚，别当成 bug）：
+
+* `session_items()`（要每个元素的坐标）**仍然整树重扫** —— 它返回的是和快照绑定的
+  元素，快路径给不了；高频路径用 `session_rows()`。
+* 会话列表为空（0 行）时，快路径会**故意判失效**并回退重扫（登录态下"0 行"只可能是
+  节点坏了）；重扫结果不判空 —— 那是权威读数。
+* 冷启动第一轮仍是 2–3 秒（首个整树快照），这是一次性成本。
+
+现场验收脚本：`scripts/session_subtree_check.py`（耗时/一致性/滚动/失效恢复，
+结果写 `evidence/session-subtree-check.json`）。
 
 ## 4. 快速开始
 
@@ -313,7 +357,8 @@ AT-SPI 的 `Component.GetExtents` 以 96 DPI 为基准，而 Xvfb 不给 `-dpi` 
 |---|---|
 | 登录窗口节点数 | 169（可见 20，全部带坐标） |
 | 主窗口节点数 | 1120–1124 |
-| 全量遍历耗时 | 0.06 s（登录窗）/ 0.3–0.5 s（主窗口） |
+| 全量遍历耗时 | 0.06 s（登录窗）/ **2.1–3.4 s**（主窗口 1176 节点；2026-12-01 复测，早先记的 0.3–0.5 s 是错的） |
+| 会话列表单次读取 | **14.8 ms**（子树快照快路径，中位数 n=5）/ 2256 ms（整树重扫） |
 | 角色分布（主窗口） | `filler 580 / button 297 / label 185 / list item 13 / list 5 / text 4 / frame 1` |
 | 会话列表项 name 格式 | `备注\n最后一条消息\n时间`（免打扰多一行 `消息免打扰`） |
 | 本地 IPC | **无**：无监听 TCP 端口、无 D-Bus 服务名、无 unix socket |

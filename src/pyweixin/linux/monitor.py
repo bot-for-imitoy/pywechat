@@ -47,10 +47,13 @@ class Listener:
     :param clock / sleep: 可注入，便于单测在毫秒级跑完"30 秒监听"
     '''
 
-    #: 实测（2026-12-01）：单次 `session_rows()` 耗时 0.01s（快照命中）
-    #: ～ 10.85s（整树重扫），典型 2.5–3.4s。所以**真实漏检窗口是 3 秒量级**，
-    #: 不是 `interval` 字面上的 1 秒 —— `interval` 只是两次轮询之间的**间隔**，
-    #: 单轮本身的耗时才是主要成本。见 docs/VERIFIED-ASSUMPTIONS.md §二 I。
+    #: 实测（2026-12-01）：单轮 `poll()` ≈ **10.5ms**（中位数，n=6）—— 会话列表
+    #: 走「子树快照」快路径（只读缓存节点的直接子节点），不再整树重扫。
+    #: 所以**真实漏检窗口 ≈ `interval`**（默认 1s），不再是 3 秒量级。
+    #:
+    #: 历史：修复前每轮都整树重扫（1176 节点，2.1–3.4s），漏检窗口是 3 秒量级。
+    #: 见 docs/VERIFIED-ASSUMPTIONS.md §一 #19 / #20。冷启动的第一轮仍要
+    #: 2–3s（首个整树快照），那是构造 `_SessionListener` 时的一次性成本。
     def __init__(self, interval: float = 1.0, stop: Any = None,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep,

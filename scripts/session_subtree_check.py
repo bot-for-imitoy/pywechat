@@ -17,7 +17,8 @@
     source scripts/env.sh
     python3 scripts/session_subtree_check.py --json evidence/session-subtree-check.json
 
-全部动作都可逆且只读：滚动会滚回原位，切页会切回来，不点任何危险按钮。
+全部动作都可逆且只读：滚动会滚回原位，切页会切回来，窗口位置/尺寸会还原，
+不点任何危险按钮、不发任何消息。
 '''
 from __future__ import annotations
 
@@ -96,6 +97,8 @@ def main(argv=None) -> int:
     ap.add_argument('--json', default='', help='把结果写成 JSON 到这个路径')
     ap.add_argument('--no-scroll', action='store_true', help='跳过滚动检查')
     ap.add_argument('--no-invalidate', action='store_true', help='跳过切页失效检查')
+    ap.add_argument('--no-window-move', action='store_true',
+                    help='跳过窗口移动/改尺寸检查')
     args = ap.parse_args(argv)
 
     bot = wx.client()
@@ -169,7 +172,56 @@ def main(argv=None) -> int:
         if restored != before:
             failures.append('滚回顶部后没有恢复原样')
 
-    # -- 4. 失效恢复（切页销毁会话列表控件） ----------------------------- #
+    # -- 4. 窗口改尺寸 / 移动：坐标校验的真实场景 ------------------------ #
+    if not args.no_window_move:
+        win = bot.backend.x11.find_window('微信')
+        rect = bot.backend.main_window(timeout=2).rectangle()
+        baseline_rows = bot.session_rows()
+
+        def move_window(x, y):
+            bot.backend.x11.resize_window(win['id'], rect.width, rect.height,
+                                          int(x), int(y))
+            time.sleep(0.9)
+            return bot.session_rows()
+
+        small = move_window(rect.left, rect.top + 120)      # 只改位置(容差内)
+        bot.backend.x11.resize_window(win['id'], rect.width - 140, rect.height - 120,
+                                     rect.left, rect.top + 120)  # 再改尺寸
+        time.sleep(0.9)
+        resized = bot.session_rows()
+        far = move_window(rect.left + 1000, rect.top + 120)  # 位置漂出容差
+        far_stats = bot.session_list_stats()
+        back = move_window(rect.left, rect.top)              # 还原
+        bot.backend.x11.resize_window(win['id'], rect.width, rect.height,
+                                      rect.left, rect.top)
+        time.sleep(0.9)
+        final = bot.session_rows()
+
+        out['checks']['window_geometry'] = {
+            'moved_within_tolerance_ok': small == baseline_rows,
+            'resized_rows_before': len(baseline_rows),
+            'resized_rows_after': len(resized),
+            'resized_still_live': all(r.split('\n')[0].strip() for r in resized),
+            'far_move_fallback_reason': far_stats['last_fallback_reason'],
+            'far_move_rows_ok': far == baseline_rows,
+            'restored_ok': final == baseline_rows,
+        }
+        print(f'\n[4] 窗口  位置 +120px（容差内）: 结果不变 {small == baseline_rows}')
+        print(f'         缩小窗口: {len(baseline_rows)} -> {len(resized)} 行'
+              f'（微信只渲染可见行；快路径读到的是**实时**行数）')
+        print(f'         位置 +1000px（超容差）: fallback={far_stats["last_fallback_reason"]!r} '
+              f'结果正确={far == baseline_rows}')
+        print(f'         还原后与基线一致: {final == baseline_rows}')
+        if small != baseline_rows:
+            failures.append('窗口小幅移动后快路径结果变了')
+        if far != baseline_rows:
+            failures.append('窗口大幅移动后回退重扫的结果不正确')
+        if final != baseline_rows:
+            failures.append('窗口还原后结果与基线不一致')
+        if not far_stats['last_fallback_reason'].startswith('rect_drift'):
+            failures.append('窗口大幅移动没有触发坐标校验回退')
+
+    # -- 5. 失效恢复（切页销毁会话列表控件） ----------------------------- #
     if not args.no_invalidate:
         bot.session_rows()
         bot.reset_session_list_stats()
@@ -195,7 +247,7 @@ def main(argv=None) -> int:
             'restored_matches_baseline': restored == baseline,
             'restored_rows': len(restored),
         }
-        print(f'\n[4] 失效   切到通讯录 -> 抛 {raised}')
+        print(f'\n[5] 失效   切到通讯录 -> 抛 {raised}')
         print(f'         fallbacks {before_stats["fallbacks"]} -> '
               f'{during_stats["fallbacks"]} '
               f'reason={during_stats["last_fallback_reason"]!r}')
@@ -207,10 +259,10 @@ def main(argv=None) -> int:
         if restored != baseline:
             failures.append('切回后结果与基线不一致')
 
-    # -- 5. 计数可观测 ---------------------------------------------------- #
+    # -- 6. 计数可观测 ---------------------------------------------------- #
     stats = bot.session_list_stats()
     out['checks']['stats'] = stats
-    print(f'\n[5] 计数   {bot.session_list_view().stats.line()}')
+    print(f'\n[6] 计数   {bot.session_list_view().stats.line()}')
     out['fallback_counter_api'] = (
         'LinuxWeChat.session_list_stats() / pyweixin.linux_auto.session_list_stats()')
     out['failures'] = failures

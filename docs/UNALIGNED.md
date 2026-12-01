@@ -71,7 +71,7 @@ auto_download_size 无大小输入框），1 项刻意不做（Log_out）。
 
 | # | 接口 | Windows 行为 | Linux 现状/差异 | 需要你做什么 |
 |---|---|---|---|---|
-| 5 | `Monitor.listen_on_newMessages` 等监听类 | `SetWindowsHookEx` 全局钩子，**事件驱动、零延迟** | 无等价机制，**只能轮询**（默认 1s 间隔，可调）；漏检窗口内快速"来了又读"的消息 | **接受轮询延迟**即可；或指定可接受的间隔下限 |
+| 5 | `Monitor.listen_on_newMessages` 等监听类 | `SetWindowsHookEx` 全局钩子，**事件驱动、零延迟** | 无等价机制，**只能轮询**（默认 1s 间隔，可调）；漏检窗口内快速"来了又读"的消息仍会漏（2026-12-01 起单轮 poll 只花 ~10ms，漏检窗口 ≈ `interval`，不再是 3 秒量级） | **接受轮询延迟**即可；或指定可接受的间隔下限 |
 | 6 | `Tools.is_my_bubble` 消息方向判定 | UIA 读控件布局 | 像素启发式（`BUBBLE_LEFT_WIDTH`），深色/浅色主题阈值不同 | 接受"可能需要按主题调参" |
 | 7 | `ColorMatch.*` 朋友圈按钮识别 | Windows 自己也是像素识别 | 同样像素识别，但依赖截图分辨率 | 接受"仅 1600×1000@96dpi 校准过" |
 | 8 | `Files.save_chatfiles` / `export_recent_files` | 右键另存 → 标准文件对话框 | GTK 文件对话框，路径输入行为不同；且**聊天文件窗口入口未确认** | 需要我先真机探一次入口（会打开窗口，不发消息） |

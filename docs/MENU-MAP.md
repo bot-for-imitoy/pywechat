@@ -823,6 +823,32 @@ button    '置顶'    actions=['SetFocus']
 * **只能用于"读取状态"，绝不能用于"决定要不要点某个危险操作"**；
 * 用启发式读状态可以，用启发式做决定不行。
 
+## 9.12 切页会**销毁**会话列表控件（缓存类实现必读）
+
+侧边栏「微信 / 通讯录 / 收藏 / 朋友圈」是**同一个容器换内容**，不是叠窗口。
+点「通讯录」后，`role=list, name=会话` 那个控件被销毁；点回「微信」会建一个**新**控件
+（AT-SPI 对象路径通常复用，但拿到它必须重新遍历）。
+
+对"缓存 AT-SPI 节点"的实现（`platform/linux/subtree.py`）来说，关键在于
+**旧 proxy 失效时的表现极其安静**（2026-12-01 实测，微信 4.1.13.29 / Qt 5.15.14）：
+
+| 调用 | 控件活着 | 控件已销毁 |
+|---|---|---|
+| `get_name()` | `'会话'` | `'会话'`（不变，**不抛异常**） |
+| `get_role_name()` | `'list'` | `'list'`（不变） |
+| `get_child_count()` | `13` | `13`（不变，仍是旧值） |
+| `get_child_at_index(0).get_name()` | 完整行文本 | **旧的、被截断的行文本** |
+| `get_extents()` | `(241,141,240,797)` | **`(0,0,0,0)`** |
+| `SHOWING` / `VISIBLE` | True / True | **False / False** |
+| `DEFUNCT` | False | **False（指望不上）** |
+
+**结论**：这个场景下"查 `get_name()` 有没有变"**完全无效**；唯一可靠的失效信号是
+`SHOWING` 与 `get_extents()`。这正是 `subtree.py` 校验里必须有这两条的原因，
+也是"绝不为了提速做一个看起来快、偶尔读空/读旧"的具体反例。
+
+复现：`scripts/session_subtree_check.py --no-scroll`（看 `[4] 失效` 一栏，
+`fallbacks` 应 +1 且 `last_fallback_reason == 'not_showing'`）。
+
 ## 10. 复现
 
 ```bash
