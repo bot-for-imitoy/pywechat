@@ -12,6 +12,9 @@
 3. **状态可查**：`Listener.panel()` 里有跳过轮数 / 连续跳过 / 最后成功时间 /
    停止原因；`listen_on_*(panel={})` 在返回或抛异常时都会填好。
 
+另有一组"登录态探测策略"的测试：**不在热路径上探测**——正常快路径（缓存直读 +
+有行）一次都不查；只有"读不到期间的退避点"和"可疑成功（0 行 / 走了整树重扫）"才查。
+
 全部用假客户端 + 假时钟，毫秒级跑完，不连 AT-SPI、不碰微信。
 '''
 import os
@@ -39,9 +42,12 @@ class UnstableClient:
     时的行为一致（见 docs/MENU-MAP.md 9.12）。
     '''
 
-    def __init__(self, rows=None, logged_in=True, gone_after=None):
+    def __init__(self, rows=None, logged_in=True, gone_after=None,
+                 rescans=None):
         self._rows = list(rows or ROWS)
         self.gone = False
+        #: 模拟"整树重扫次数"（`session_list_stats()` 里的 rescans）；None = 客户端没这个能力
+        self.rescans = rescans
         #: 第 N 次 session_rows() 之后开始"消失"（模拟用户在监听中途切页）
         self.gone_after = gone_after
         #: 让 session_rows() 抛任意异常（构造之后再设，测"不许吞别的错"）
@@ -58,7 +64,14 @@ class UnstableClient:
             self.gone = True
         if self.gone:
             raise NotFoundError('找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)')
+        if self.rescans is not None:
+            self.rescans += 1            # 这次读取走了整树重扫（模拟缓存失效后的读）
         return list(self._rows)
+
+    def session_list_stats(self):
+        if self.rescans is None:
+            return None                  # 没有这个能力 -> 监听器不该崩
+        return {'rescans': self.rescans, 'fast_hits': 0, 'fallbacks': 0}
 
     def is_logged_in(self):
         self.login_calls += 1
@@ -268,16 +281,17 @@ class TestConsecutiveSkipLimit(unittest.TestCase):
 # 登录态探测的退避（第 1 轮必查，之后最多间隔 3 轮）
 # --------------------------------------------------------------------------- #
 class TestLoginProbeBackoff(unittest.TestCase):
-    '''每轮查一次登录态要整树快照 ~3s，所以要退避；但**不许退成"不查"**。
+    '''查登录态**只在两种场合**发生：读不到期间的退避探测、以及"可疑成功"。
 
-    三条硬约束（见 `_SessionListener._should_probe_login`）：
+    规则（见 `_SessionListener._should_probe_login` / `_suspicious_success_reason`）：
     ① 第 1 轮必查、之后最多间隔 `LOGIN_PROBE_INTERVAL_ROUNDS` 轮（不是指数退避）；
-    ② 列表一恢复**立刻**查一次；
+    ② **恢复当轮不查**（列表可读即已登录）；只在 0 行 / 走了整树重扫 这两种
+       **可疑成功**时补查（这两种路径本来就慢，多 5–10ms 无感）；
     ③ 5 分钟封顶仍然生效（两个上限互补，不是替代）。
     '''
 
     def test_backoff_limits_probe_frequency(self):
-        '''连续跳 20 轮：登录探测次数必须远小于 20（否则每轮 3s 白花）。'''
+        '''连续跳 20 轮：登录探测次数必须远小于 20（每轮探测 5–10ms，也不该白花）。'''
         client = UnstableClient()
         listener = make_listener(client, max_consecutive_unavailable=10_000,
                                  max_unavailable_seconds=10_000.0)
@@ -304,23 +318,66 @@ class TestLoginProbeBackoff(unittest.TestCase):
             listener.poll(0.0)
         self.assertEqual(listener.panel()['login_probes'], 14)   # ceil(40/3)+1
 
-    def test_list_restored_probes_immediately(self):
-        '''列表恢复的那一轮必须马上查登录态，不能等下一个退避周期。'''
-        client = UnstableClient()
+    def test_restore_does_not_probe_on_fast_hit(self):
+        '''恢复当轮走**快路径**（有行、没重扫）-> 一律不探测。
+
+        理由：会话列表能读出来本身就证明已登录（数据来源就是登录后的 UI 树）。
+        这条路径是热路径（15ms 级），探测会把它打回 ~2.8s，所以绝不能加。
+        '''
+        client = UnstableClient()          # rescans=None：没这个能力也不该崩
         listener = make_listener(client)
         client.gone = True
         listener.poll(0.0)                 # 第 1 轮：探测（已登录）
         listener.poll(0.0)                 # 第 2 轮：退避，不探测
-        panel = listener.panel()
-        self.assertEqual(panel['login_probes'], 1)
-        self.assertEqual(panel['login_probe_skipped'], 1)
+        self.assertEqual(listener.panel()['login_probes'], 1)
 
-        client.gone = False                # 列表回来了
+        client.gone = False                # 列表回来了（快路径、有行）
         self.assertIsNone(listener.poll(0.0))
         panel = listener.panel()
-        self.assertEqual(panel['login_probes'], 2, '恢复当轮必须立刻探测')
+        self.assertEqual(panel['login_probes'], 1, '快路径恢复不许探测')
         self.assertEqual(panel['consecutive_skipped'], 0)
         self.assertIsNone(panel['gap_seconds'])
+
+    def test_restore_probes_when_fallback(self):
+        '''恢复当轮若走了**整树重扫**（缓存失效过）-> 补探测一次。'''
+        client = UnstableClient()
+        listener = make_listener(client)
+        client.gone = True
+        listener.poll(0.0)
+        self.assertEqual(listener.panel()['login_probes'], 1)
+
+        client.gone = False
+        client.rescans = 41                # 从这一轮起"每次读取都算重扫"
+        self.assertIsNone(listener.poll(0.0))
+        self.assertEqual(listener.panel()['login_probes'], 2, '重扫来的数据要再确认')
+
+    def test_empty_list_probes_login(self):
+        '''读到 0 行 = 可疑成功 -> 探测一次；否则会静默把"假空列表"当结果。'''
+        client = UnstableClient()
+        listener = make_listener(client)
+        client._rows = []
+        self.assertIsNone(listener.poll(0.0))
+        self.assertEqual(listener.panel()['login_probes'], 1)
+
+    def test_fast_hit_with_rows_never_probes_across_many_rounds(self):
+        '''正常监听：连续 15 轮快路径 + 有行 -> login_probes 恒为 0。'''
+        client = UnstableClient()
+        listener = make_listener(client)
+        for _ in range(15):
+            listener.poll(0.0)
+        panel = listener.panel()
+        self.assertEqual(panel['login_probes'], 0, '正常快路径绝不探测')
+        self.assertEqual(panel['skipped_rounds'], 0)
+
+    def test_suspicious_success_logs_and_abandons_when_logged_out(self):
+        '''可疑成功 + 登录态为否 -> 放弃（不是把假数据当结果返回）。'''
+        client = UnstableClient()
+        listener = make_listener(client)
+        client._rows = []
+        client.logged_in = False
+        with self.assertRaises(ListenAbandoned):
+            listener.poll(0.0)
+        self.assertTrue(listener.panel()['stop_reason'].startswith('not_logged_in'))
 
     def test_logout_detected_within_backoff(self):
         '''退避期间被登出：最迟在下一个探测轮发现（≤ LOGIN_PROBE_INTERVAL_ROUNDS）。'''

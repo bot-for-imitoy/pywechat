@@ -71,12 +71,16 @@ class Listener:
         "读不到"与"没变化"必须分开：前者说明监听已经不可信，需要有上限，
         否则"永远跳过"会变成第二种静默死亡。
 
-    "读不到"期间查登录态是**退避**的（第 1 轮必查，之后每
-    `LOGIN_PROBE_INTERVAL_ROUNDS` 轮一次，**不做指数退避**）。实测成本不对称：
-    在"跳过"轮里探测只要 **5–10ms**（紧跟在失败的整树重扫之后，快照缓存还热），
-    但**恢复当轮**的探测要自己建一次快照（**~2.8s**，因为快路径不建快照）。
-    所以退避省下的其实不多；它真正的价值是"不依赖'探测一定便宜'"，
-    以及给未来更贵的探针留余量。列表一恢复则**立刻**查一次（代价见上）。
+    查登录态只在两种场合发生，别的地方一律不查：
+
+    * **"读不到"期间**（退避）：第 1 轮必查，之后每
+      `LOGIN_PROBE_INTERVAL_ROUNDS` 轮一次，**不做指数退避**。
+    * **"可疑成功"**：读到列表但 **0 行**，或这一轮走了**整树重扫**
+      （缓存失效过）—— 见 `_suspicious_success_reason()`。
+
+    正常快路径（缓存直读 + 有行）**绝不探测**：列表能读出来本身就证明已登录，
+    而探测在恢复场景要自建一次整树快照（**~2.8s**），会把 15ms 的热路径打回 2.8s。
+    跳过轮里的探测只要 5–10ms（紧跟在失败的整树重扫之后，快照缓存还是热的）。
 
     可观测：`panel()` 返回计数与现场（跳过了几轮、登录态查了几次/省了几次、
     最后成功是第几秒、停止原因）。子类在 `poll()` 里：读不到 UI 调
@@ -292,11 +296,32 @@ class _SessionListener(Listener):
         self.with_detail = with_detail
         self.open_chat = open_chat
         self.include_muted = include_muted
+        #: 最近一次读取有没有走整树重扫（= 快路径缓存失效过）
+        self._last_read_rescanned = False
         # 构造时读一次基线。此时列表就该在；不在就直接抛（不给"带病启动"的机会）。
         self._base = signatures(self._rows())
 
+    def _rescan_count(self) -> Optional[int]:
+        '''客户端暴露的"整树重扫次数"（没有这个能力就返回 None）。
+
+        用来判断"这一轮读到的数据是不是走重扫来的"。`LinuxWeChat` /
+        `runtime` 层都有 `session_list_stats()`；假替身/第三方实现没有也算正常。
+        '''
+        fn = getattr(self.client, 'session_list_stats', None)
+        if fn is None:
+            return None
+        try:
+            return int((fn() or {}).get('rescans', 0))
+        except Exception:                           # noqa: BLE001 - 统计失败不该影响监听
+            return None
+
     def _rows(self) -> list[ChatRow]:
-        return [parse_chat_row(r) for r in self.client.session_rows()]
+        before = self._rescan_count()
+        raw = self.client.session_rows()
+        after = self._rescan_count()
+        self._last_read_rescanned = (before is not None and after is not None
+                                     and after > before)
+        return [parse_chat_row(r) for r in raw]
 
     @staticmethod
     def _is_unavailable(exc: BaseException) -> bool:
@@ -345,6 +370,25 @@ class _SessionListener(Listener):
         logger.warning('监听终止：%s', self._stop_reason)
         raise ListenAbandoned(f'微信不在登录态（{note}）')
 
+    def _suspicious_success_reason(self, rows) -> Optional[str]:
+        '''读到了列表，但"读到的可能是假数据"的两种情形（都要补探测登录态）。
+
+        1. **0 行**：登录态下微信的会话列表至少有一行，读到 0 行只可能是
+           节点坏了 / 树状态错乱；
+        2. **这一轮走了整树重扫**（快路径缓存失效过）：说明 UI 刚重建过，
+           数据来源值得再确认一次。这两条都属于**罕见且本来就慢**的路径，
+           多花 5–10ms 探测无感；正常快路径（缓存直读 + 有行）一律不探测。
+
+        2026-12-01 实测：跳过轮里的探测 5–10ms；恢复当轮若探测要 ~2.8s
+        （快路径不建快照，探测得自己建一次）—— 所以"恢复当轮必查"已被砍掉，
+        只保留上面两种可疑情形。
+        '''
+        if not rows:
+            return '成功读到会话列表但 0 行（登录态下不该发生）'
+        if self._last_read_rescanned:
+            return '成功读到会话列表，但这一轮走了整树重扫（缓存曾失效）'
+        return None
+
     def poll(self, elapsed: float) -> Optional[dict]:
         try:
             rows = self._rows()
@@ -361,13 +405,14 @@ class _SessionListener(Listener):
             # 已登录、只是列表暂时不可见：当"本轮无变化"，但**必须计数**。
             self.note_unavailable(f'会话列表当前不可见：{exc}', elapsed=elapsed)
             return None
-        if self._consecutive:
-            # 约束 2：列表一恢复就**立刻**确认一次登录态（不等下一个退避周期）。
-            # 列表能读本来就说明已登录，这里是防御性确认：万一客户端状态自相矛盾，
-            # 宁可停下报错，也不要带着可疑状态继续监听。
+        # 正常路径**不探测**登录态：会话列表能读出来，本身就证明已登录
+        #（列表数据的来源就是登录后的 UI 树）。只有"可疑成功"才补一次探测
+        #（5–10ms，且这些路径本来就已经慢了）：
+        suspicious = self._suspicious_success_reason(rows)
+        if suspicious:
             self._login_probes += 1
             if not self._is_logged_in():
-                self._abandon_not_logged_in('会话列表恢复可读，但登录态检查为否')
+                self._abandon_not_logged_in(suspicious)
         self.note_ok(elapsed)          # 这一轮确实读到了 UI
         current = signatures(rows)
         changed = diff_signatures(self._base, current)
