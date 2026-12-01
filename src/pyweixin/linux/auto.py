@@ -15,7 +15,10 @@ Linux 门面：与 Windows 同名的类，**薄委托**，不含任何 AT-SPI �
 '''
 from __future__ import annotations
 
+import os
+import tempfile
 import time
+import warnings
 from typing import Optional
 
 from . import (actions, compat, contacts, dismiss, empirical, history, media,
@@ -43,6 +46,9 @@ def _center_of(element) -> tuple[int, int]:
 # --------------------------------------------------------------------------- #
 # 消息
 # --------------------------------------------------------------------------- #
+LONG_TEXT_LIMIT = empirical.LONG_TEXT_LIMIT
+
+
 @compat.finalize
 class Messages:
     '''消息收发。S0 只实现了文本发送，其余见注册表分级。'''
@@ -60,7 +66,7 @@ class Messages:
         传了会抛 NotImplementedError 而不是静默忽略。
         '''
         if not messages:
-            raise ValueError('messages 不能为空')
+            raise ValueError('不能发送空白消息！')
         rt = _rt()
         results = []
         pending = list(messages)
@@ -71,8 +77,32 @@ class Messages:
             else:
                 results.append(mention.send_at(rt, friend, at_members, head))
         for text in pending:
-            results.append(rt.send_text(friend, text))
+            if len(text) > LONG_TEXT_LIMIT:
+                results.append(Messages._send_long_text(rt, friend, text))
+            else:
+                results.append(rt.send_text(friend, text))
         return results[-1] if len(results) == 1 else results
+
+    @staticmethod
+    def _send_long_text(rt, friend: str, text: str):
+        """超过上限的长文本：转成 txt 文件发送（Windows 同款行为）。
+
+        Windows 依据：`src/pyweixin/WeChatAuto.py:3434-3440`
+        ``elif len(message)>2000: SystemSettings.convert_long_text_to_txt(message);
+        ctrl+v; alt+s; warn(LongTextWarning)`` —— 也就是**发文件**而不是截断发送。
+
+        Linux 侧用 ``Messages.send_file``（剪贴板 uri-list）实现；失败会抛异常，
+        不会退化成"静默只发前 2000 字"。
+        """
+        from ..Warnings import LongTextWarning
+
+        fd, path = tempfile.mkstemp(prefix='LongText_', suffix='.txt')
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(text)
+        warnings.warn(
+            f'微信消息字数上限为 {LONG_TEXT_LIMIT}，超过部分会被省略；'
+            f'该条长文本已转为 txt 发送：{path}', LongTextWarning, stacklevel=3)
+        return Messages.send_file(friend, path)
 
     # ---- 以下是 Linux 侧新增的便捷入口（Windows 没有同名方法） ---------- #
     @staticmethod

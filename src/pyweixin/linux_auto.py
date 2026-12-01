@@ -39,6 +39,7 @@ import time
 from typing import Iterable, Optional
 
 from .Errors import NotLoginError, NotStartError, NotFoundError
+from .linux.empirical import LONG_TEXT_LIMIT
 from .platform.base import ElementNotFound, PlatformNotSupported
 
 #: 主窗口标题(多语言) —— 用于把主窗口自身从"会话窗口"里排除
@@ -467,6 +468,13 @@ class LinuxWeChat:
         name = self._assert_allowed(friend)
         if not isinstance(message, str) or message.strip() == '':
             raise ValueError('message 不能为空')
+        if len(message) > LONG_TEXT_LIMIT:
+            # Windows 在门面层就把超长文本转成 txt 发（WeChatAuto.py:3432-3440）。
+            # 这里直接发会被微信**静默截断**——宁可报错，也不发一份残缺的内容。
+            raise ValueError(
+                f'单条消息 {len(message)} 字，超过微信上限 {LONG_TEXT_LIMIT} 字；'
+                '请用 Messages.send_messages_to_friend()（会自动转成 txt 文件发送），'
+                '不要直发——微信会静默截断')
         self.require_login()
         self.open_chat(name)
 
