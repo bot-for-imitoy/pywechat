@@ -38,7 +38,7 @@ import re
 import time
 from typing import Iterable, Optional
 
-from .Errors import NotLoginError, NotStartError, NotFoundError
+from .Errors import NotFriendError, NotLoginError, NotStartError, NotFoundError
 from .linux.empirical import LONG_TEXT_LIMIT
 from .platform.base import ElementNotFound, PlatformNotSupported
 
@@ -453,7 +453,9 @@ class LinuxWeChat:
         spec = win.child_window(**Main_window.EditArea)
         if spec.exists(timeout=2):
             return spec
-        raise NotFoundError('找不到聊天输入框(下半屏没有可见的 text 控件)')
+        # Windows（`src/pyweixin/WeChatAuto.py:3424-3426`）：edit_area 不存在 ->
+        # `NotFriendError('非正常好友,无法发送消息')`。Linux 用子类保持兼容。
+        raise NotFriendError('找不到聊天输入框(下半屏没有可见的 text 控件)')
 
     def send_message(self, friend: str, message: str) -> dict:
         """向指定会话发送一条文本消息,返回读回的那条记录。

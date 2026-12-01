@@ -511,3 +511,45 @@ class TestOtherErrorsStillPropagate(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestNeverReplyFilter(unittest.TestCase):
+    '''对齐 Windows `Special_Labels.NeverReply`（`src/pyweixin/Uielements.py:923`）。
+
+    Windows 在扫描/监听里过滤这批系统号（`WeChatAuto.py:236/4462` 按
+    automation_id、:257/:266 按名字）；Linux 没有 automation_id，按**标题**过滤。
+    '''
+
+    def test_default_list_matches_windows(self):
+        from pyweixin.linux.empirical import NEVER_REPLY
+        self.assertEqual(NEVER_REPLY, ('微信团队', '微信支付', '订阅号', '腾讯新闻',
+                                       '服务通知', '微信游戏', '公众号', '服务号'))
+
+    def test_listener_ignores_system_accounts(self):
+        client = UnstableClient()          # ROWS 里第 2 行是「公众号」，未读 5
+        listener = make_listener(client)
+        names = {r.name for r in listener._rows()}
+        self.assertNotIn('公众号', names)
+        # 未读数变化也不该报（否则等于没过滤）
+        client._rows[1] = '公众号\n[9条] 某某直播间: 直播\n20:00\n'
+        self.assertIsNone(listener.poll(0.0))
+
+    def test_never_reply_can_be_extended(self):
+        client = UnstableClient()
+        listener = make_listener(client, never_reply=['好友群C'])
+        names = {r.name for r in listener._rows()}
+        self.assertNotIn('好友群C', names)
+        self.assertNotIn('公众号', names)
+
+    def test_filter_can_be_disabled(self):
+        client = UnstableClient()
+        listener = make_listener(client, filter_never_reply=False)
+        names = {r.name for r in listener._rows()}
+        self.assertIn('公众号', names)
+
+    def test_filter_off_reports_system_account_changes(self):
+        """`filter_never_reply=False` 时必须能报出公众号的变化（否则等于悄悄丢信息）。"""
+        client = UnstableClient()
+        listener = make_listener(client, filter_never_reply=False)
+        client._rows[1] = '公众号\n[9条] 某某直播间: 直播\n20:00\n'
+        self.assertEqual(listener.poll(0.0), {'公众号': 4})

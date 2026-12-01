@@ -564,3 +564,54 @@ class TestWhereWeixinClipboard(unittest.TestCase):
                         lambda self, text: copied.append(text)):
             linux.Tools.where_weixin()
         self.assertEqual(copied, [])
+
+
+class TestNotFriendErrorContract(unittest.TestCase):
+    '''对齐 Windows：`NotFriendError`（`src/pyweixin/WeChatAuto.py:3424-3426`）。
+    为了让老代码不破，Linux 侧让它**继承** `NotFoundError`。'''
+
+    def test_inherits_notfounderror(self):
+        from pyweixin.Errors import NotFriendError, NotFoundError
+        self.assertTrue(issubclass(NotFriendError, NotFoundError))
+
+    def test_both_except_clauses_catch_it(self):
+        from pyweixin.Errors import NotFriendError, NotFoundError
+
+        def catch_old():
+            try:
+                raise NotFriendError('非正常好友,无法发送消息')
+            except NotFoundError:
+                return 'old'
+            return None
+
+        def catch_new():
+            try:
+                raise NotFriendError('非正常好友,无法发送消息')
+            except NotFriendError:
+                return 'new'
+            return None
+
+        self.assertEqual(catch_old(), 'old')
+        self.assertEqual(catch_new(), 'new')
+
+    def test_input_box_raises_notfriend(self):
+        """没有可见输入框时，抛的必须是 NotFriendError 子类（Windows 同语义）。"""
+        from unittest import mock
+        from pyweixin import linux_auto as wx
+        from pyweixin.Errors import NotFriendError
+        from pyweixin.platform.linux.atspi import Node, Snapshot
+        from pyweixin.platform.linux.element import LinuxElement
+
+        # 一个"空窗口"：只有 frame，没有下半屏 text 控件
+        nodes = [Node(0, 'application', 'wechat', 0, 0, 0, 0, 0, None, None),
+                 Node(1, 'frame', '微信', 0, 0, 1200, 800, 1, 0, None)]
+        nodes[0].children.append(1)
+        snap = Snapshot('wechat', nodes)
+        bot = wx.LinuxWeChat(dry_run=True)
+        fake_spec = mock.Mock()
+        fake_spec.resolve.return_value = LinuxElement(nodes[1], snap, None, None)
+        fake_spec.rectangle.return_value = nodes[1].rect
+        fake_spec.child_window.return_value = mock.Mock(exists=mock.Mock(return_value=False))
+        with mock.patch.object(wx.LinuxWeChat, '_chat_spec', return_value=fake_spec):
+            with self.assertRaises(NotFriendError):
+                bot._input_box()

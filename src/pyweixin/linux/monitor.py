@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
 from ..Errors import NotFoundError
-from .empirical import parse_chat_row, parse_duration
+from .empirical import NEVER_REPLY, parse_chat_row, parse_duration
 from .models import ChatRow, Message
 from .parsing import parse_messages
 from .sessions import diff_signatures, signatures
@@ -290,12 +290,17 @@ class _SessionListener(Listener):
     '''
 
     def __init__(self, client, *, with_detail: bool = False,
-                 open_chat: bool = False, include_muted: bool = False, **kwargs):
+                 open_chat: bool = False, include_muted: bool = False,
+                 never_reply=None, filter_never_reply: bool = True, **kwargs):
         super().__init__(**kwargs)
         self.client = client
         self.with_detail = with_detail
         self.open_chat = open_chat
         self.include_muted = include_muted
+        #: Windows 的 `Special_Labels.NeverReply`（Uielements.py:923）默认过滤
+        #: 系统号/公众号；传 `never_reply=[...]` 追加，`filter_never_reply=False` 关掉
+        self.filter_never_reply = bool(filter_never_reply)
+        self.never_reply = frozenset(NEVER_REPLY) | frozenset(never_reply or ())
         #: 最近一次读取有没有走整树重扫（= 快路径缓存失效过）
         self._last_read_rescanned = False
         # 构造时读一次基线。此时列表就该在；不在就直接抛（不给"带病启动"的机会）。
@@ -321,7 +326,13 @@ class _SessionListener(Listener):
         after = self._rescan_count()
         self._last_read_rescanned = (before is not None and after is not None
                                      and after > before)
-        return [parse_chat_row(r) for r in raw]
+        rows = [parse_chat_row(r) for r in raw]
+        if self.filter_never_reply:
+            # Windows `Special_Labels.NeverReply`（Uielements.py:923）：系统号/公众号
+            # 不参与新消息统计。Linux 按标题比（Windows 监听分支比 automation_id，
+            # 但 Linux 没有；:257/:266 就是按名字比的，语义一致）。
+            rows = [r for r in rows if r.name.strip() not in self.never_reply]
+        return rows
 
     @staticmethod
     def _is_unavailable(exc: BaseException) -> bool:
@@ -477,6 +488,7 @@ def listen_on_session_list(client, duration='30s', *, interval: float = 1.0,
                            max_iterations: int = 100_000,
                            max_consecutive_unavailable: Optional[int] = None,
                            max_unavailable_seconds: Optional[float] = None,
+                           never_reply=None, filter_never_reply: bool = True,
                            panel: Optional[dict] = None) -> dict[str, int]:
     '''监听会话列表，返回 ``{会话名: 新增未读数}``（不打开会话）。
 
@@ -491,7 +503,9 @@ def listen_on_session_list(client, duration='30s', *, interval: float = 1.0,
                                 include_muted=include_muted,
                                 max_iterations=max_iterations,
                                 max_consecutive_unavailable=max_consecutive_unavailable,
-                                max_unavailable_seconds=max_unavailable_seconds)
+                                max_unavailable_seconds=max_unavailable_seconds,
+                                never_reply=never_reply,
+                                filter_never_reply=filter_never_reply)
     try:
         events = listener.run(duration, on_event=on_event)
     finally:
@@ -509,6 +523,7 @@ def listen_on_new_messages(client, duration='30s', *, interval: float = 1.0,
                            max_iterations: int = 100_000,
                            max_consecutive_unavailable: Optional[int] = None,
                            max_unavailable_seconds: Optional[float] = None,
+                           never_reply=None, filter_never_reply: bool = True,
                            panel: Optional[dict] = None) -> dict[str, list[dict]]:
     '''监听会话列表，返回 ``{会话名: [{'unread','preview','ts'}, ...]}``。
 
@@ -519,7 +534,9 @@ def listen_on_new_messages(client, duration='30s', *, interval: float = 1.0,
                                 stop=stop, include_muted=include_muted,
                                 max_iterations=max_iterations,
                                 max_consecutive_unavailable=max_consecutive_unavailable,
-                                max_unavailable_seconds=max_unavailable_seconds)
+                                max_unavailable_seconds=max_unavailable_seconds,
+                                never_reply=never_reply,
+                                filter_never_reply=filter_never_reply)
     try:
         events = listener.run(duration, on_event=on_event)
     finally:
