@@ -656,3 +656,29 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
              mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='群聊(8)'):
             # 已经打开时是幂等空操作（不点击、不报错）
             self.assertIsNone(bot.open_chat('群聊(8)'))
+
+    def test_waits_when_title_updates_belatedly(self):
+        '''点击后标题**稍后**才变新值：必须等到它，不能因为"刷新太急"判失败。
+
+        真机上会话切换有延迟（独立 frame 要重建），而 `_wait_chat_open` 每次比较前
+        会 `invalidate()` 强制刷新 —— 刷新太急时可能连续读到旧标题。这条测试防止
+        "把成功的打开判成失败"。
+        '''
+        from unittest import mock
+        from pyweixin import linux_auto as wx
+
+        bot = wx.LinuxWeChat(dry_run=True)
+        fake_item = mock.Mock()
+        fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
+        fake_spec = mock.Mock()
+        fake_spec.children.return_value = [fake_item]
+        seq = {'n': 0}
+
+        def late_title():
+            seq['n'] += 1
+            return '依依' if seq['n'] <= 2 else '群聊(8)'   # 前两次旧值，之后才切过去
+
+        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
+             mock.patch.object(wx.LinuxWeChat, 'current_chat', side_effect=late_title):
+            self.assertIs(bot.open_chat('群聊(8)'), fake_item)
+        self.assertGreaterEqual(seq['n'], 3, '应当反复等待直到标题变新')
