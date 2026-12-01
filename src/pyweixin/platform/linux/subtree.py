@@ -72,6 +72,8 @@ from ..selector import Selector
 from .atspi import Node, is_showing, screen_extents
 
 logger = logging.getLogger('pyweixin.linux.subtree')
+# 库不该往 stderr 打日志：没有配置 logging 时不刷屏（lastResort 只处理 WARNING+）
+logger.addHandler(logging.NullHandler())
 
 #: 列表项在 AT-SPI 上的角色(与 `platform.selector` 的 ListItem 映射一致)
 ITEM_ROLES = ('list item', 'table row', 'tree item')

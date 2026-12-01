@@ -974,12 +974,17 @@ class Monitor:
                               is_maximize: Optional[bool] = None,
                               close_weixin: Optional[bool] = None, *,
                               stop=None, interval: Optional[float] = None,
-                              on_event=None):
-        """监听会话列表，返回 ``{会话名: 新增未读数}``（不打开会话）。"""
+                              on_event=None, panel: Optional[dict] = None):
+        """监听会话列表，返回 ``{会话名: 新增未读数}``（不打开会话）。
+
+        Linux 附加：`panel`（可选 dict）会被填上监听现场 —— 跳过了几轮、
+        最后成功在第几秒、停止原因。UI 暂时不可见（用户切到「通讯录」）时会
+        跳过并计数；未登录或连续超上限会抛 `ListenAbandoned`（见 LINUX.md §3.4）。
+        """
         rt = _rt()
         return monitor.listen_on_session_list(
             rt.client, duration=duration, interval=interval or scroll_delay or 1.0,
-            stop=stop, on_event=on_event)
+            stop=stop, on_event=on_event, panel=panel)
 
     @staticmethod
     def listen_on_newMessages(duration: str = '30s', maxPages: Optional[int] = None,
@@ -987,12 +992,15 @@ class Monitor:
                               is_maximize: Optional[bool] = None,
                               close_weixin: Optional[bool] = None, *,
                               stop=None, interval: Optional[float] = None,
-                              on_event=None):
-        """监听会话列表，返回 ``{会话名: [{'unread','preview','ts'}]}``。"""
+                              on_event=None, panel: Optional[dict] = None):
+        """监听会话列表，返回 ``{会话名: [{'unread','preview','ts'}]}``。
+
+        `panel` 的含义同 `listen_on_sessionList`。
+        """
         rt = _rt()
         return monitor.listen_on_new_messages(
             rt.client, duration=duration, interval=interval or scroll_delay or 1.0,
-            stop=stop, on_event=on_event)
+            stop=stop, on_event=on_event, panel=panel)
 
     @staticmethod
     def listen_on_chat(dialog_window=None, duration: str = '30s',

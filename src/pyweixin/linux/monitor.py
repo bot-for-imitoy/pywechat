@@ -8,25 +8,46 @@ pyweixin.linux.monitor
 2. **可测试**：时钟与 sleep 可注入，单测里能在毫秒级跑完"30 秒监听"。
 3. **只读优先**：默认只读会话列表做 diff，**不打开任何会话**；
    需要读正文时才显式 `open_chat=True`（并受白名单约束）。
+4. **不静默死亡**：UI 暂时读不到（用户切到「通讯录」时微信会销毁会话列表控件）
+   → 跳过本轮并计数；**未登录 → 立刻终止并报错**；连续跳过超过上限
+   → `ListenAbandoned` + 警告。`Listener.panel()` 里能查到跳过轮数、
+   最后成功时间、停止原因。见 `_SessionListener` 的说明与
+   docs/VERIFIED-ASSUMPTIONS.md §二 J。
 
 对应 Windows：`Monitor.listen_on_sessionList` / `listen_on_newMessages` /
 `listen_on_chat`。前两个基于会话列表 diff，第三个基于当前会话的消息列表 diff。
 '''
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
+from ..Errors import NotFoundError
 from .empirical import parse_chat_row, parse_duration
 from .models import ChatRow, Message
 from .parsing import parse_messages
 from .sessions import diff_signatures, signatures
 
+logger = logging.getLogger('pyweixin.linux.monitor')
+# 库不该往 stderr 打日志：没有配置 logging 时不刷屏（lastResort 只处理 WARNING+）
+logger.addHandler(logging.NullHandler())
+
 
 class ListenTimeout(RuntimeError):
     '''监听在没有拿到任何变化时到达上限（可选抛出，默认不抛）。'''
+
+
+class ListenAbandoned(RuntimeError):
+    '''监听**主动放弃**：`poll()` 所需的 UI 长时间读不到，或已经不在登录态。
+
+    与"没有变化"不是一回事：这是"**监听已经不可信**"，必须让调用方看到，
+    不能默默继续（那等于把"漏检"换成"根本没在监听"）。
+
+    `Listener.panel()` 里有 `stop_reason` / `skipped_rounds` 等现场信息。
+    '''
 
 
 def _as_stop(stop: Any) -> Callable[[], bool]:
@@ -45,7 +66,23 @@ class Listener:
 
     :param stop: 外部停止信号，``threading.Event`` 或返回 bool 的可调用对象
     :param clock / sleep: 可注入，便于单测在毫秒级跑完"30 秒监听"
+    :param max_consecutive_unavailable: 连续多少轮"读不到所需 UI"就放弃
+        （默认 :data:`Listener.MAX_CONSECUTIVE_UNAVAILABLE` 轮）。
+        "读不到"与"没变化"必须分开：前者说明监听已经不可信，需要有上限，
+        否则"永远跳过"会变成第二种静默死亡。
+
+    可观测：`panel()` 返回计数与现场（跳过了几轮、最后成功是第几秒、
+    停止原因）。子类在 `poll()` 里：读不到 UI 调 `note_unavailable(reason)`，
+    成功读到调 `note_ok(elapsed)`。
     '''
+
+    #: 连续多少轮读不到 UI 就放弃。默认 60 轮。**注意每轮真实成本**：会话列表
+    #: 找不到时每轮都要整树重扫（实测 ~3s），所以 60 轮 ≈ 1 分钟（正常轮询）
+    #: ～ 4 分钟（每轮都在重扫）。真正的"多久算太久"由下面那条秒数封顶。
+    MAX_CONSECUTIVE_UNAVAILABLE = 60
+
+    #: 连续读不到 UI 多少**秒**就放弃（默认 5 分钟）。与轮数上限取"先到先算"。
+    MAX_UNAVAILABLE_SECONDS = 300.0
 
     #: 实测（2026-12-01）：单轮 `poll()` ≈ **10.5ms**（中位数，n=6）—— 会话列表
     #: 走「子树快照」快路径（只读缓存节点的直接子节点），不再整树重扫。
@@ -57,13 +94,102 @@ class Listener:
     def __init__(self, interval: float = 1.0, stop: Any = None,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep,
-                 max_iterations: int = 100_000):
+                 max_iterations: int = 100_000,
+                 max_consecutive_unavailable: Optional[int] = None,
+                 max_unavailable_seconds: Optional[float] = None):
         self.interval = float(interval)
         self.clock = clock
         self.sleep = sleep
         self.max_iterations = int(max_iterations)
+        self.max_consecutive_unavailable = int(
+            self.MAX_CONSECUTIVE_UNAVAILABLE
+            if max_consecutive_unavailable is None
+            else max_consecutive_unavailable)
+        self.max_unavailable_seconds = float(
+            self.MAX_UNAVAILABLE_SECONDS
+            if max_unavailable_seconds is None
+            else max_unavailable_seconds)
         self._stop_when = stop
         self._event = threading.Event()
+        # -- 可观测状态 --------------------------------------------------- #
+        self._rounds = 0                    # 已执行的 poll 次数
+        self._events = 0                    # 命中的事件数
+        self._skipped = 0                   # 累计"读不到 UI"的轮数
+        self._consecutive = 0               # 连续"读不到 UI"的轮数
+        self._last_unavailable_reason = ''
+        self._last_ok_elapsed: Optional[float] = None
+        self._gap_seconds: Optional[float] = None   # 当前这段"读不到"已经持续多久
+        self._last_ok_at: Optional[float] = None   # 墙钟时间
+        self._stop_reason = ''
+
+    # -- 状态 ------------------------------------------------------------- #
+    def panel(self) -> dict:
+        '''监听现场（计数/原因/最后成功时间）。日志之外的第二条可查通道。'''
+        return {
+            'interval': self.interval,
+            'rounds': self._rounds,
+            'events': self._events,
+            # 不用 self.stopped：那是"外部停止信号"，可能是个用户回调，
+            # 查面板不该有副作用
+            'stop_requested': self._event.is_set(),
+            'stop_reason': self._stop_reason,
+            'skipped_rounds': self._skipped,
+            'consecutive_skipped': self._consecutive,
+            'skip_limit': self.max_consecutive_unavailable,
+            'skip_limit_seconds': self.max_unavailable_seconds,
+            'gap_seconds': self._gap_seconds,
+            'last_skip_reason': self._last_unavailable_reason,
+            'last_ok_elapsed': self._last_ok_elapsed,
+            'last_ok_at': self._last_ok_at,
+        }
+
+    def panel_line(self) -> str:
+        '''一行摘要（日志用）。'''
+        p = self.panel()
+        return (f"rounds={p['rounds']} events={p['events']} "
+                f"skipped={p['skipped_rounds']}/{p['skip_limit']} "
+                f"consecutive={p['consecutive_skipped']} "
+                f"last_ok_elapsed={p['last_ok_elapsed']} "
+                f"stop_reason={p['stop_reason'] or '-'}")
+
+    def note_unavailable(self, reason: str,
+                         elapsed: Optional[float] = None) -> None:
+        '''本轮读不到所需 UI：记一笔；连续超上限（轮数 **或** 秒数）就**放弃**
+        （抛 `ListenAbandoned`）。
+
+        子类在 `poll()` 的"暂时读不到"分支里调用它，然后 `return None`
+        （= 本轮没有变化）。注意：这条路径**不动 diff 基线**，
+        所以 UI 回来之后仍然能算出这期间的真实变化。
+
+        :param elapsed: 当前这条 `run()` 已经跑了多久（与 `poll(elapsed)` 同一个值）。
+            给了才能算"这段持续了多久"，用来做秒数封顶。
+        '''
+        self._skipped += 1
+        self._consecutive += 1
+        self._last_unavailable_reason = reason
+        if elapsed is not None:
+            # 还没成功过一次时，就以"本轮 run 开始"(elapsed=0)为锚点
+            anchor = self._last_ok_elapsed if self._last_ok_elapsed is not None else 0.0
+            self._gap_seconds = elapsed - anchor
+        logger.debug('第 %d 轮读不到所需 UI：%s（连续 %d 轮 / %.1fs，累计 %d 轮）',
+                     self._rounds, reason, self._consecutive,
+                     self._gap_seconds or 0.0, self._skipped)
+        too_many_rounds = self._consecutive >= self.max_consecutive_unavailable
+        too_long = (self._gap_seconds is not None
+                    and self._gap_seconds >= self.max_unavailable_seconds)
+        if too_many_rounds or too_long:
+            why = (f'连续 {self._consecutive} 轮' if too_many_rounds
+                   else f'连续 {self._gap_seconds:.0f}s')
+            self._stop_reason = f'unavailable_too_long: {reason}（{why}）'
+            logger.warning('监听放弃：%s', self._stop_reason)
+            raise ListenAbandoned(self._stop_reason)
+
+    def note_ok(self, elapsed: float) -> None:
+        '''本轮成功读到 UI：清连续计数，记下"最后成功"的时间。'''
+        self._consecutive = 0
+        self._gap_seconds = None
+        self._last_ok_elapsed = elapsed
+        self._last_ok_at = time.time()
 
     def stop(self) -> None:
         '''从其它线程/回调里中断监听。'''
@@ -78,38 +204,70 @@ class Listener:
 
     def run(self, duration: Optional[float] = None,
             on_event: Optional[Callable[[Any], None]] = None) -> list:
-        '''跑到达时/被停/迭代上限，返回每次 `poll()` 的非空结果列表。'''
+        '''跑到达时/被停/迭代上限，返回每次 `poll()` 的非空结果列表。
+
+        :raises ListenAbandoned: 连续多轮读不到所需 UI，或已经不在登录态。
+            这是**故意的**：监听"静默死掉"比漏检更糟，必须让调用方看到。
+            想容忍的话就 ``except ListenAbandoned`` 并读 `panel()`。
+        '''
         if duration is not None and not isinstance(duration, (int, float)):
             duration = parse_duration(duration)
         start = self.clock()
         events: list = []
         iterations = 0
-        while True:
-            if self.stopped:
-                break
-            elapsed = self.clock() - start
-            if duration is not None and elapsed >= duration:
-                break
-            if iterations >= self.max_iterations:
-                break
-            result = self.poll(elapsed)
-            if result:
-                events.append(result)
-                if on_event is not None:
-                    on_event(result)
-            remaining = None
-            if duration is not None:
-                remaining = duration - (self.clock() - start)
-                if remaining <= 0:
+        try:
+            while True:
+                if self.stopped:
+                    self._stop_reason = self._stop_reason or 'stopped'
                     break
-            self.sleep(min(self.interval, remaining) if remaining is not None
-                       else self.interval)
-            iterations += 1
+                elapsed = self.clock() - start
+                if duration is not None and elapsed >= duration:
+                    self._stop_reason = self._stop_reason or 'duration'
+                    break
+                if iterations >= self.max_iterations:
+                    self._stop_reason = self._stop_reason or 'max_iterations'
+                    break
+                result = self.poll(elapsed)
+                self._rounds += 1
+                if result:
+                    self._events += 1
+                    events.append(result)
+                    if on_event is not None:
+                        on_event(result)
+                remaining = None
+                if duration is not None:
+                    remaining = duration - (self.clock() - start)
+                    if remaining <= 0:
+                        break
+                self.sleep(min(self.interval, remaining) if remaining is not None
+                           else self.interval)
+                iterations += 1
+        finally:
+            if self._skipped:
+                # 只在"曾经跳过"时打一行，正常监听不留噪音
+                logger.info('监听结束：%s', self.panel_line())
         return events
 
 
 class _SessionListener(Listener):
-    '''监听会话列表：轮询 `session_rows()` 并做指纹 diff。'''
+    '''监听会话列表：轮询 `session_rows()` 并做指纹 diff。
+
+    **会话列表"暂时读不到"必须与"没变化"分开**（2026-12-01 实测）：用户点侧边栏
+    「通讯录」时微信会**销毁**会话列表控件，`session_rows()` 抛 `NotFoundError`。
+    修复前这里没有人接，`run()` 直接终止 —— 用户以为还在监听，实际已经死了，
+    而且没有任何提示（见 docs/VERIFIED-ASSUMPTIONS.md §二 J）。
+
+    现在分成三条路（这就是 `poll()` 里那段 try/except 的全部意义）：
+
+    =============================  ==========================================
+    情况                            行为
+    =============================  ==========================================
+    已登录 + 列表暂时不可见          跳过本轮（return None），计数 +1；
+                                   连续超上限 -> `ListenAbandoned` + 警告
+    未登录 / 确认不了登录态          立刻 `ListenAbandoned`（**必须报**）
+    其它异常                        原样抛出（不吞）
+    =============================  ==========================================
+    '''
 
     def __init__(self, client, *, with_detail: bool = False,
                  open_chat: bool = False, include_muted: bool = False, **kwargs):
@@ -118,21 +276,65 @@ class _SessionListener(Listener):
         self.with_detail = with_detail
         self.open_chat = open_chat
         self.include_muted = include_muted
+        # 构造时读一次基线。此时列表就该在；不在就直接抛（不给"带病启动"的机会）。
         self._base = signatures(self._rows())
 
     def _rows(self) -> list[ChatRow]:
         return [parse_chat_row(r) for r in self.client.session_rows()]
 
+    @staticmethod
+    def _is_unavailable(exc: BaseException) -> bool:
+        '''这个异常是"这块 UI 暂时不在"，还是"未登录/没启动"？
+
+        * `NotFoundError`（`linux_auto` 直连时抛）
+        * `LinuxRuntimeError(kind='not_found')`（走 `runtime` 层时归一化后的样子）
+
+        `not_started` / `not_login` **不算**不可用 —— 那是"真的不能监听"。
+        '''
+        if isinstance(exc, NotFoundError):
+            return True
+        return getattr(exc, 'kind', None) == 'not_found'
+
+    def _is_logged_in(self) -> bool:
+        '''能不能确认"只是 UI 暂时不可见"？
+
+        客户端没有 `is_logged_in()`、或调用抛异常 -> 都按**不能确认**处理：
+        宁可抛 `ListenAbandoned` 让人看到，也不要把"读不到"当成"没变化"。
+        '''
+        fn = getattr(self.client, 'is_logged_in', None)
+        if fn is None:
+            raise ListenAbandoned(
+                '读不到会话列表，且 client 没有 is_logged_in()，'
+                '无法确认是"暂时不可见"还是"未登录"')
+        try:
+            return bool(fn())
+        except Exception as exc:                    # noqa: BLE001
+            logger.warning('is_logged_in() 调用失败，按"不在登录态"处理：%s', exc)
+            return False
+
     def poll(self, elapsed: float) -> Optional[dict]:
-        current = signatures(self._rows())
+        try:
+            rows = self._rows()
+        except Exception as exc:                    # noqa: BLE001
+            if not self._is_unavailable(exc):
+                raise                               # 未登录/没启动/其它错误：照常抛
+            if not self._is_logged_in():
+                self._stop_reason = f'not_logged_in: {exc}'
+                logger.warning('监听终止：读不到会话列表，且当前不在登录态（%s）', exc)
+                raise ListenAbandoned(f'微信不在登录态（{exc}）') from exc
+            # 已登录、只是列表暂时不可见：当"本轮无变化"，但**必须计数**。
+            self.note_unavailable(f'会话列表当前不可见：{exc}', elapsed=elapsed)
+            return None
+        self.note_ok(elapsed)          # 这一轮确实读到了 UI
+        current = signatures(rows)
         changed = diff_signatures(self._base, current)
         if not changed:
             return None
-        rows = {r.name: r for r in self._rows()}
+        rows_by_key = {r.name: r for r in rows}
         self._base = current
         out: dict[str, Any] = {}
         for name, delta in changed.items():
-            row = rows.get(name)
+            row = rows_by_key.get(name)
             if row is None:
                 continue
             if row.muted and not self.include_muted:
@@ -166,6 +368,7 @@ class _ChatListener(Listener):
     def poll(self, elapsed: float) -> Optional[list]:
         self._check_target()
         names = self._names()
+        self.note_ok(elapsed)          # 这一轮确实读到了消息列表
         if names == self._seen:
             return None
         # 找最长公共前缀，后面全算新增（消息只会往后追加）
@@ -183,12 +386,29 @@ class _ChatListener(Listener):
 
 def listen_on_session_list(client, duration='30s', *, interval: float = 1.0,
                            stop=None, on_event=None, include_muted: bool = False,
-                           max_iterations: int = 100_000) -> dict[str, int]:
-    '''监听会话列表，返回 ``{会话名: 新增未读数}``（不打开会话）。'''
+                           max_iterations: int = 100_000,
+                           max_consecutive_unavailable: Optional[int] = None,
+                           max_unavailable_seconds: Optional[float] = None,
+                           panel: Optional[dict] = None) -> dict[str, int]:
+    '''监听会话列表，返回 ``{会话名: 新增未读数}``（不打开会话）。
+
+    :param max_consecutive_unavailable: 连续多少轮读不到会话列表就放弃
+        （默认 60 轮）。UI 暂时不可见（例如切到「通讯录」）会被跳过并计数，
+        但**不能无限跳过** —— 那等于另一种静默死亡。
+    :param panel: 传入一个 dict，函数返回/抛异常时都会填上 `Listener.panel()`
+        （跳过了几轮、最后成功在第几秒、停止原因）。
+    :raises ListenAbandoned: 未登录，或连续超上限。
+    '''
     listener = _SessionListener(client, interval=interval, stop=stop,
                                 include_muted=include_muted,
-                                max_iterations=max_iterations)
-    events = listener.run(duration, on_event=on_event)
+                                max_iterations=max_iterations,
+                                max_consecutive_unavailable=max_consecutive_unavailable,
+                                max_unavailable_seconds=max_unavailable_seconds)
+    try:
+        events = listener.run(duration, on_event=on_event)
+    finally:
+        if panel is not None:
+            panel.update(listener.panel())
     merged: dict[str, int] = {}
     for ev in events:
         for name, delta in ev.items():
@@ -198,15 +418,25 @@ def listen_on_session_list(client, duration='30s', *, interval: float = 1.0,
 
 def listen_on_new_messages(client, duration='30s', *, interval: float = 1.0,
                            stop=None, on_event=None, include_muted: bool = False,
-                           max_iterations: int = 100_000) -> dict[str, list[dict]]:
+                           max_iterations: int = 100_000,
+                           max_consecutive_unavailable: Optional[int] = None,
+                           max_unavailable_seconds: Optional[float] = None,
+                           panel: Optional[dict] = None) -> dict[str, list[dict]]:
     '''监听会话列表，返回 ``{会话名: [{'unread','preview','ts'}, ...]}``。
 
     与 `listen_on_session_list` 的区别只是保留每次变化的明细。
+    参数（`max_consecutive_unavailable` / `panel`）含义相同。
     '''
     listener = _SessionListener(client, with_detail=True, interval=interval,
                                 stop=stop, include_muted=include_muted,
-                                max_iterations=max_iterations)
-    events = listener.run(duration, on_event=on_event)
+                                max_iterations=max_iterations,
+                                max_consecutive_unavailable=max_consecutive_unavailable,
+                                max_unavailable_seconds=max_unavailable_seconds)
+    try:
+        events = listener.run(duration, on_event=on_event)
+    finally:
+        if panel is not None:
+            panel.update(listener.panel())
     merged: dict[str, list[dict]] = {}
     for ev in events:
         for name, detail in ev.items():
