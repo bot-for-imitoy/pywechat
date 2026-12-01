@@ -846,7 +846,12 @@ button    '置顶'    actions=['SetFocus']
 `SHOWING` 与 `get_extents()`。这正是 `subtree.py` 校验里必须有这两条的原因，
 也是"绝不为了提速做一个看起来快、偶尔读空/读旧"的具体反例。
 
-复现：`scripts/session_subtree_check.py --no-scroll`（看 `[4] 失效` 一栏，
+**监听器怎么应对**：`Monitor` 轮询期间遇到这个状态会**跳过本轮并计数**
+（不动 diff 基线，切回来仍能算出这期间的变化）；未登录或连续跳过超上限
+（60 轮 / 5 分钟）才抛 `ListenAbandoned`。见 `LINUX.md` §3.4 与
+`tests/test_linux_monitor_resilience.py`。
+
+复现：`scripts/session_subtree_check.py --no-scroll`（看 `[5] 失效` 一栏，
 `fallbacks` 应 +1 且 `last_fallback_reason == 'not_showing'`）。
 
 ## 10. 复现

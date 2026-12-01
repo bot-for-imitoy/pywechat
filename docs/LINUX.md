@@ -140,6 +140,49 @@ wx.reset_session_list_stats()
 现场验收脚本：`scripts/session_subtree_check.py`（耗时/一致性/滚动/窗口几何/
 失效恢复/计数，结果写 `evidence/session-subtree-check.json`）。
 
+### 3.4 监听器：跳过、放弃、可观测（`linux/monitor.py`）
+
+前置事实：用户点侧边栏「通讯录」时微信**销毁**会话列表控件（`MENU-MAP` 9.12），
+`session_rows()` 抛 `NotFoundError`。修复前 `Listener.run()` 没有人接，
+**监听循环直接终止** —— 用户以为还在监听，实际已经死了，而且不报错。
+
+现在 `poll()` 分三条路（`tests/test_linux_monitor_resilience.py` 23 例锁死）：
+
+| 情况 | 行为 |
+|---|---|
+| 已登录 + 列表暂时不可见 | **跳过本轮**（`return None`），计数 +1；**不动 diff 基线**，所以 UI 回来仍能算出这期间的真实变化 |
+| 未登录 / 确认不了登录态 | **`ListenAbandoned` 立刻抛**（`is_logged_in()` 缺失或抛异常也按这条走） |
+| 其它异常（`ValueError`、`not_started`…） | **原样抛**，不许被"跳过"吞掉 |
+
+**跳过不是无限的**（否则就是第二种静默死亡），两个上限取先到者：
+
+* 连续 **60 轮**（`max_consecutive_unavailable`）；
+* 连续 **5 分钟**（`max_unavailable_seconds`，用注入的 clock 算，可测）。
+
+到上限 → `ListenAbandoned` + WARNING 日志。注意每轮真实成本：列表找不到时
+每轮都要整树重扫（实测 ~3s），所以 60 轮在那种状态下约 2–4 分钟，
+真正的"多久算太久"由 5 分钟那条封顶。
+
+**状态可查**：
+
+```python
+panel = {}
+wx.Monitor.listen_on_sessionList(duration='60s', panel=panel)   # 门面也支持
+# 或 monitor.listen_on_session_list(client, ..., panel=panel)
+panel   # {'rounds':.., 'skipped_rounds':.., 'consecutive_skipped':..,
+        #  'gap_seconds':.., 'skip_limit':60, 'skip_limit_seconds':300.0,
+        #  'last_skip_reason':.., 'last_ok_elapsed':.., 'last_ok_at':..,
+        #  'stop_reason':..}
+```
+
+`panel` 在**正常返回和抛异常时都会填**（`try/finally`），所以监听被放弃后
+仍然查得到现场。真机实测（2026-12-01）：
+
+```
+[跳过] 切到通讯录 9s：rounds 19 skipped 2，线程仍活着；切回后 consecutive=0、stop_reason=duration
+[放弃] max_consecutive_unavailable=2：抛 ListenAbandoned（连续 2 轮），panel skipped 2/2
+```
+
 ## 4. 快速开始
 
 ### 4.1 依赖
