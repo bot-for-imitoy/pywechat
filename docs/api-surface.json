@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "f83f086",
+  "git_head": "60b8278",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 63,
-      "planned": 70,
+      "implemented": 66,
+      "planned": 67,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 63,
-    "alignment_rate": 0.4737,
-    "alignment_rate_vs_total": 0.4468
+    "implemented": 66,
+    "alignment_rate": 0.4962,
+    "alignment_rate_vs_total": 0.4681
   },
   "entries": [
     {
@@ -2563,7 +2563,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S4",
-        "note": ""
+        "note": "partial：Linux 设置页无「自动下载大小」输入框，只能切开关，size 不生效"
       }
     },
     {
@@ -2580,10 +2580,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": ""
+        "note": "已真机验证：2->3->2，slider value 10->20->10（每档 10 步）"
       }
     },
     {
@@ -2603,7 +2603,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S4",
-        "note": ""
+        "note": "partial：能切一次（跟随系统->简体中文已验证），但第二次打开下拉会留下 282x177 无节点弹层，可能无法切回（MENU-MAP 9.11.4c）"
       }
     },
     {
@@ -2620,10 +2620,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": ""
+        "note": "已真机验证：跟随系统<->浅色模式往返，combo box 点开 3 个 menu item"
       }
     },
     {
@@ -2640,10 +2640,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": ""
+        "note": "已真机验证：通知标记朋友圈 True->False->True；Game 在 Linux 无对应开关，显式报不支持"
       }
     },
     {
