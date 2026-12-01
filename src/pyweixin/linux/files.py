@@ -244,22 +244,53 @@ def manifest(library: 'FileLibrary', *, limit: Optional[int] = None) -> dict:
     }
 
 
-def ui_file_names(messages: Iterable) -> list[str]:
-    """从聊天消息里挑出"文件卡片"的文件名。
+#: 文件卡片的标题行。**Windows 依据**：`src/pyweixin/Uielements.py:831`
+#: ``Regex_Pattern.File_pattern = r'文件\n(.*)\n'``（英文 `File`、繁体 `檔案`）。
+FILE_CARD_MARKERS = ('文件', 'File', '檔案')
 
-    实测 WeChat 4.x Linux 的文件消息形如 ``[文件] 报告.pdf``。
+
+def file_name_of(text: str):
+    """从一条消息的原始 name 里取"文件名"；不是文件卡片就返回 None。
+
+    实测（2026-12-01，文件传输助手）文件消息的 name 是**多行**：
+
+        文件\npyweixin_s3_test.txt\n29B\n微信电脑版
+
+    即"标题行 + 文件名 + 大小 + 来源"，与 Windows 的 `文件\n(.*)\n` 完全同构。
+    早期实现只认 ``[文件] name`` 前缀，那条在真机上**一条都匹配不到**（会静默丢
+    文件名），所以这里以 Windows 的逐行形式为主，旧的 ``[文件] xxx`` 保留为回退
+    （不同版本/不同卡片的兜底）。
     """
+    raw = (text or '').strip()
+    if not raw:
+        return None
+    lines = raw.split('\n')
+    # 主判据：首行就是"文件"/"File"/"檔案"，第二行是文件名
+    if len(lines) >= 2 and lines[0].strip() in FILE_CARD_MARKERS:
+        name = lines[1].strip()
+        return name or None
+    # 回退：单行 "[文件] name"（旧版本/其它卡片形态）
+    for marker in ('[文件]', '[File]', '[檔案]'):
+        if raw.startswith(marker):
+            rest = raw[len(marker):].strip()
+            return rest or None
+    return None
+
+
+def is_file_card(text: str) -> bool:
+    """这条消息是不是文件卡片（用于给消息分类，而不是当普通文本）。"""
+    return file_name_of(text) is not None
+
+
+def ui_file_names(messages: Iterable) -> list[str]:
+    """从聊天消息里挑出"文件卡片"的文件名（见 `file_name_of`）。"""
     names: list[str] = []
     for m in messages:
         text = (m.get('content', '') if isinstance(m, dict)
                 else getattr(m, 'content', '') or '')
-        text = text.strip()
-        for marker in ('[文件]', '[File]'):
-            if text.startswith(marker):
-                rest = text[len(marker):].strip()
-                if rest:
-                    names.append(rest)
-                break
+        name = file_name_of(text)
+        if name:
+            names.append(name)
     return names
 
 

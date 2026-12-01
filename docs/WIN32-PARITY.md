@@ -316,3 +316,30 @@ Windows：`src/pyweixin/WeChatAuto.py:4448-4537`（`listen_on_sessionList`）。
 
 **本轮没有发现"已用常量值不一致"** —— 免打扰/置顶/未读正则逐字核对均与上游一致；
 真正的值错误（`where_favoriteTemp_folder`）在 §6.1 已修。
+
+### 7.3 `File_pattern` 已对齐（2026-12-01 真机取证）
+
+真机（文件传输助手）文件消息的原始 name 是**多行**：
+
+```
+文件
+pyweixin_s3_test.txt
+29B
+微信电脑版
+```
+
+与上游 `Regex_Pattern.File_pattern = r'文件\n(.*)\n'`（`Uielements.py:831`；英文 `File`、
+繁体 `檔案`）**完全同构**。而 Linux 旧实现 `files.ui_file_names()` 只认 `[文件] name`
+前缀 —— 真机上**一条都匹配不到**（文件名静默丢失）。
+
+处理：以 Windows 的逐行形式为主（`files.file_name_of()`），旧的 `[文件] xxx` 保留为
+回退；新增 `is_file_card()` 供消息分类用。§7.1 的 `File_pattern` 一行从 ❌ 改为 ✅。
+
+**`Message_Timestamp_pattern` 已知缺陷的影响面（不做加宽，仅登记）**：
+
+* 现象：会话行/消息行里若出现 `星期X HH:MM` 形式的时间戳（上游正则能匹配），
+  Linux 的 `_TIME_ONLY` 匹配不到 -> 该行会被当成一条消息返回。
+* 影响：只影响**带星期几的日期分隔行**；实测 1125 节点样本与最近 5 条消息里均未出现。
+* 后果等级：低（多出一条"假消息"，不会漏读、不会改错数据），但会污染 `read_messages`
+  的计数；出现时的判定方法是看该行是否只有时间。
+* 捡起条件：拿到一条真实 `星期X HH:MM` 分隔行样本后，按样本加宽正则（不自造格式）。

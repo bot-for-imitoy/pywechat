@@ -109,3 +109,38 @@ class TestLowLevelGuard(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestFileCardName(unittest.TestCase):
+    '''文件消息文件名：上游 `File_pattern = r'文件\n(.*)\n'`（Uielements.py:831）。
+
+    真机样本（2026-12-01，文件传输助手）：
+    `文件\npyweixin_s3_test.txt\n29B\n微信电脑版`。
+    '''
+
+    def test_matches_windows_multiline_shape(self):
+        from pyweixin.linux.files import file_name_of, is_file_card
+        raw = '文件\npyweixin_s3_test.txt\n29B\n微信电脑版'
+        self.assertEqual(file_name_of(raw), 'pyweixin_s3_test.txt')
+        self.assertTrue(is_file_card(raw))
+
+    def test_english_and_traditional(self):
+        from pyweixin.linux.files import file_name_of
+        self.assertEqual(file_name_of('File\nreport.pdf\n1KB\nWeixin'), 'report.pdf')
+        self.assertEqual(file_name_of('檔案\n報告.pdf\n1KB\n微信'), '報告.pdf')
+
+    def test_legacy_bracket_form_still_works(self):
+        from pyweixin.linux.files import file_name_of
+        self.assertEqual(file_name_of('[文件] 报告.pdf'), '报告.pdf')
+
+    def test_plain_text_is_not_a_file_card(self):
+        from pyweixin.linux.files import file_name_of, is_file_card
+        self.assertIsNone(file_name_of('hiiiiii'))
+        self.assertIsNone(file_name_of('文件'))
+        self.assertFalse(is_file_card('普通聊天内容\n第二行'))
+
+    def test_ui_file_names_picks_only_file_cards(self):
+        from pyweixin.linux.files import ui_file_names
+        msgs = [{'content': 'hiiiiii'}, {'content': '图片'},
+                {'content': '文件\n报告.pdf\n29B\n微信电脑版'}]
+        self.assertEqual(ui_file_names(msgs), ['报告.pdf'])
