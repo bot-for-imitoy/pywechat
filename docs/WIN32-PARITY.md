@@ -251,3 +251,25 @@ Windows：`src/pyweixin/WeChatAuto.py:4448-4537`（`listen_on_sessionList`）。
 
 即：**14/18 → 16/18**（78% → 89%），剩下的 🟡 都有明确原因与落点，
 不再是"猜的"。
+
+### 6.5 缺口表：**Windows 有、Linux 没有**（最有价值的一张）
+
+> 上面几张表按"我们做了什么"组织；这张按"**还差什么**"组织。缺 = Windows 有明确
+> 实现而 Linux 没有（或只有降级版），每条都写清为什么、能不能做。
+
+| Windows 实现（file:line） | Linux 现状 | 结论 |
+|---|---|---|
+| `Tools.where_userlib_folder` 读 cmdline `--user-lib-dir=`（`WeChatTools.py:284-292`） | 无 | **不可做**：实测 Linux 主进程 `/proc/<pid>/cmdline` 只有 `/opt/wechat/wechat`，全机无该参数 |
+| `Monitor.listen_on_newMemberJoin` 靠 `class_name()=='mmui::ChatItemView'` 认系统消息（`WeChatAuto.py:4395-4445`，:4439） | 无（`planned`） | **不可做（当前）**：实测消息项 `role` 全是 `list item`、`class_name()`/`automation_id()` 皆为 `''`；该群可见区 0 条系统消息样本，无法归纳别的信号。**拒绝自编关键词表**（`notification_alert` 的翻版） |
+| 监听按 `automation_id` 过滤 NeverReply（`WeChatAuto.py:4462`） | 已改为**按标题**过滤（`empirical.NEVER_REPLY`，抄自 `Uielements.py:923`） | **已对齐**（语义与 :257/:266 一致；automation_id 在 Linux 不存在） |
+| `NotFriendError` 精确类型（`WeChatAuto.py:3424-3426`） | 新增 `NotFriendError(NotFoundError)` 子类并在输入框分支抛出 | **已对齐**（老代码 `except NotFoundError` 仍可抓） |
+| `close_weixin=True` 关闭窗口（`WeChatAuto.py:3441-3442`） | 忽略该参数 | **待定**：关闭窗口属危险操作，按纪律需显式授权（且会打断其它自动化） |
+| 发送触发键 `alt+s`（`WeChatAuto.py:3433`） | `Return` | **不可对齐**：项目纪律禁止组合键（`ctrl+w` 事故，MENU-MAP 9.11） |
+| UIA 属性 30159 单值未读总数（`WeChatAuto.py:4478/4520`） | 无 UI 属性；改为逐行 diff | **不可对齐**（AT-SPI 无该属性）；Linux 以 1s 轮询 + 逐行 diff 替代，漏检窗口 ≈ `interval + 10.5ms` |
+| 无 sleep 的忙循环（`WeChatAuto.py:4519-4528`） | `interval` 睡眠（默认 1s） | **不改**：忙循环会吃满 CPU；Linux 用低频 + 10.5ms 快路径 |
+
+### 6.6 方法论（本轮新增，已同步到 VERIFIED-ASSUMPTIONS §一 #21）
+
+> **"存在"不等于"正确"。** `where_favoriteTemp_folder` 指错目录却 `exists=True`，
+> 验收照样"通过" —— 因为验证只对着"没报错"，没对着"上游语义"。
+> 这条与"测试输入不能来自被测对象"是同一族问题：**验证基准必须来自外部**。
