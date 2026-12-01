@@ -359,3 +359,57 @@ pyweixin_s3_test.txt
 文件传输助手**不产生未读**，只能验"预览变化"，不算真实的新消息发现。
 已知的只有单轮 `poll()` **10.5ms**、窗口 ≈ `interval + 10.5ms`（前几轮实测），
 但"消息到达 -> 被发现"的端到端数字**仍然缺失**，不编造。
+
+## 8. 消息级「发送者」：探针结论 = **拿不到，不实现**（2026-12-01）
+
+任务：把 `read_messages()` 的 `sender` 从 `None` 变成真值。按"先读数上游、再探针、
+只信稳定信号"的流程做，结论是**不做**。
+
+### 8.1 Windows 侧到底怎么拿（分清两处）
+
+| 位置 | 取的是什么 | 手法 |
+|---|---|---|
+| `src/pyweixin/WeChatAuto.py:240` | **会话列表**项的身份（不是消息发送者） | `automation_id().replace('session_item_','')` |
+| `src/pywechat/WeChatTools.py:713`（旧上游 `pull_latest_message`） | **消息**发送者昵称 | `chatList.children()[-1].descendants(control_type='Button')[0].window_text()` |
+| `src/pywechat/WeChatAuto.py:361-364`（旧上游） | 同上（按消息项子控件取） | `ListItem.children()[0].children(control_type='Button')[0].window_text()` |
+
+即：Windows 的消息级 sender 来自**消息项内部的 Button 子控件**（昵称按钮）。
+`pyweixin`（4.x）本身**没有**消息级 sender 的实现，只有旧上游 `pywechat` 有。
+
+### 8.2 Linux 探针（只读，群聊样本，未发言）
+
+```
+容器: list '消息'   子项数: 6
+  item role='list item' name='17:44'          # 时间分割行
+  item role='list item' name='看来是没有'      # 纯正文，无任何子节点
+  item role='list item' name='17:51'
+  item role='list item' name='动画表情'
+  item role='list item' name='动画表情'
+  item role='list item' name='动画表情'
+```
+
+关键事实：
+1. 消息项的 `name` **只有正文**，不带昵称（既不是 `张三\n你好` 也不是 `张三: 你好`）；
+2. 消息项 **没有任何子节点**（`children` 为空），所以没有"Button 子控件"可取昵称；
+3. `class_name()`/`automation_id()` 恒为 `''`（既有结论，`element.py:74/79`）；
+4. 时间分割行与正文行**角色完全相同**（都是 `list item`），只能靠文本形态区分。
+
+### 8.3 判定
+
+**不实现。** 唯一可能的"取第一行当昵称"属于猜：正文本身经常多行（群消息常带换行），
+一行昵称与一行正文在树里**没有任何区分度**；"有时对有时错"的 sender 比 `None` 更危险
+（调用方会以为拿到了真值）。
+
+### 8.4 三态契约（落进代码文档）
+
+```
+sender: str    # 确定拿到
+sender: None   # 确定拿不到（本环境不支持）—— 调用方应当敢于依赖这个 None
+（不存在第三种：猜的）
+```
+
+已写进 `LinuxWeChat.read_messages()` 的 docstring。需要"谁发的"时，唯一可靠的是
+**像素方向判定**（`Tools.is_my_bubble`）：只区分自己/对方，**不给昵称**。
+
+**捡起条件**：拿到一条 `list item` **带子节点**（Button/label 且内容为昵称）的真实样本，
+或上游给出 Linux 侧的取法；否则保持 `None`。

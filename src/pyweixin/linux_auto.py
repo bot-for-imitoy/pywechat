@@ -623,9 +623,19 @@ class LinuxWeChat:
     def read_messages(self, count: int = 10) -> list[dict]:
         '''读取当前会话最近 `count` 条消息。
 
-        AT-SPI 里消息列表项没有 `class_name`,只能靠文本前缀推断类型;
-        发送者是否是自己无法从树里区分,这里统一给 `sender=None`,
-        由上层的业务逻辑按内容判断。
+        AT-SPI 里消息列表项没有 `class_name`,只能靠文本前缀推断类型。
+
+        **`sender` 的三态契约（2026-12-01 探针后定稿）**：
+
+        * ``sender is None`` = **确定拿不到**（本环境不支持），不是"还没实现"，
+          也不是"未知但可能能拿到"。调用方应当**敢于依赖这个 None**。
+        * 本项目**不做**"猜一个名字"：探针（群聊，只读）显示消息 ``list item``
+          的 ``name`` 只有正文（`'看来是没有'` / `'动画表情'`），**没有任何子节点**
+          （见 WIN32-PARITY §8）。Windows 4.x 也没有消息级 sender 的取法；旧上游
+          ``pywechat`` 靠 ``descendants(control_type='Button')[0].window_text()``
+          （``src/pywechat/WeChatTools.py:713``），Linux 的 AT-SPI 里没有那个 Button。
+        * 需要"谁发的"时，唯一可靠的办法是**像素方向判定**
+          （`Tools.is_my_bubble`：只分自己/对方，不给昵称）。
         '''
         if count <= 0:
             return []
