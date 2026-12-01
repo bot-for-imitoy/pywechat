@@ -1,43 +1,43 @@
 {
-  "started_at": "2026-12-01T15:30:27",
+  "started_at": "2026-12-01T15:56:29",
   "checks": {
     "timing": {
       "fast": {
         "n": 5,
         "samples_ms": [
-          20.4,
-          13.0,
-          13.6,
-          14.4,
-          11.3
+          17.2,
+          20.0,
+          14.9,
+          17.3,
+          19.1
         ],
-        "median_ms": 13.6,
-        "min_ms": 11.3,
-        "max_ms": 20.4
+        "median_ms": 17.3,
+        "min_ms": 14.9,
+        "max_ms": 20.0
       },
       "legacy_rescan": {
         "n": 5,
         "samples_ms": [
-          3678.8,
-          3327.4,
-          3471.5,
-          3133.2,
-          3851.1
+          3545.5,
+          2541.3,
+          3393.2,
+          3047.8,
+          3657.8
         ],
-        "median_ms": 3471.5,
-        "min_ms": 3133.2,
-        "max_ms": 3851.1
+        "median_ms": 3393.2,
+        "min_ms": 2541.3,
+        "max_ms": 3657.8
       }
     },
     "consistency": {
       "rows": 13,
       "identical": true,
-      "authoritative_first": "VIP550群【招商信诺健康活力圈】\n[15条] 管理员：涵涵: 🔔管理员温馨提",
-      "fast_first": "VIP550群【招商信诺健康活力圈】\n[15条] 管理员：涵涵: 🔔管理员温馨提"
+      "authoritative_first": "25软工肖志鹏\n？\n15:41\n",
+      "fast_first": "25软工肖志鹏\n？\n15:41\n"
     },
     "scroll": {
-      "before_first": "VIP550群【招商信诺健康活力圈】",
-      "after_first": "BIGOFFS-11-2111折扣福利群",
+      "before_first": "25软工肖志鹏",
+      "after_first": "公众号",
       "after_matches_snapshot": true,
       "first_item_changed": true,
       "restored_matches_before": true
@@ -70,10 +70,10 @@
         "not_showing": 1
       },
       "last_fallback_reason": "not_showing",
-      "last_fallback_at": 1796110283.1862578
+      "last_fallback_at": 1796111842.4847307
     }
   },
-  "warmup_first_call_s": 10.07,
+  "warmup_first_call_s": 9.96,
   "fallback_counter_api": "LinuxWeChat.session_list_stats() / pyweixin.linux_auto.session_list_stats()",
   "failures": [],
   "ok": true
