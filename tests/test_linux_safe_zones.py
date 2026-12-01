@@ -71,3 +71,36 @@ class TestSafeZone(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestBeltPointFailClosed(unittest.TestCase):
+    '''矩形签名制：签名不匹配就**拒绝**，不许沿用未验证的绝对坐标。'''
+
+    def test_known_signature_uses_verified_dy(self):
+        from pyweixin.linux.safe_zones import belt_point
+        x, y = belt_point('更多', (193, 886, 36, 36))
+        self.assertEqual(x, 211)
+        self.assertIn(y, (902, 906, 904))
+
+    def test_shifted_rect_is_refused(self):
+        '''实测矩形已从 (193,886) 上移到 (193,881) —— 必须拒绝并提示重扫。'''
+        from pyweixin.linux.safe_zones import belt_point, UnsafeZoneError
+        with self.assertRaises(UnsafeZoneError) as ctx:
+            belt_point('更多', (193, 881, 36, 36))
+        msg = str(ctx.exception)
+        self.assertIn('拒绝点击', msg)
+        self.assertIn('scan_safe_zone.py', msg)
+
+    def test_force_is_allowed_but_recorded(self):
+        from pyweixin.linux.safe_zones import belt_point
+        audit = []
+        x, y = belt_point('更多', (193, 881, 36, 36), force=True, audit=audit)
+        self.assertEqual((x, y), (211, 881 + 18))
+        self.assertEqual(audit[0]['event'], 'safe_zone_forced')
+
+    def test_dpi_or_screen_change_is_refused(self):
+        from pyweixin.linux.safe_zones import belt_point, UnsafeZoneError
+        with self.assertRaises(UnsafeZoneError):
+            belt_point('更多', (193, 886, 36, 36), dpi=120)
+        with self.assertRaises(UnsafeZoneError):
+            belt_point('更多', (193, 886, 36, 36), screen=(1920, 1080))

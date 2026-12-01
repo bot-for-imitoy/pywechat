@@ -181,3 +181,55 @@ def check_click(name: str, x: int, y: int) -> None:
 def describe() -> dict:
     """导出全部安全带（供文档/测试使用）。"""
     return {name: z.to_dict() for name, z in ZONES.items()}
+
+
+# --------------------------------------------------------------------------- #
+# 矩形签名制（fail-closed）：安全落点只在"扫描时的那个矩形"下有效
+# --------------------------------------------------------------------------- #
+class UnsafeZoneError(RuntimeError):
+    """当前控件矩形与任何扫描记录都不匹配 —— 安全落点未知，拒绝点击。"""
+
+
+#: 扫描记录：签名 -> (已验证的 dy 区间, 说明)
+#: 签名 = (name, declared_rect, 分辨率, dpi, 主题, 微信版本)
+#: 现有唯一有效记录来自 2026-12-01 早前的逐点扫描（declared=(193,886,36,36)）。
+SCAN_RECORDS = {
+    ('更多', (193, 886, 36, 36), (1600, 1000), 96, 'dark', '4.1.13.29'):
+        {'dy': (16, 20), 'x_offset': 'center',
+         'note': 'x=211 固定；dy=16/20 对应 y=902/906 弹菜单，其余弹退出框'},
+}
+
+
+def _signature(name, declared, screen, dpi, theme, version):
+    return (name, tuple(int(v) for v in declared), tuple(screen), int(dpi),
+            theme, str(version))
+
+
+def belt_point(zone, declared, *, screen=(1600, 1000), dpi=96, theme='dark',
+               version='4.1.13.29', force=False, audit=None):
+    """按**矩形签名**取安全点击点；签名未知则**拒绝**（fail-closed）。
+
+    Windows 依据：无（这是 Linux 特有风险）。-- 规则来自 MENU-MAP 9.11.4b：
+    「更多」按钮 36px 高、只有约 5px 可点，历史实测离中心几像素就弹退出登录框。
+
+    :raises UnsafeZoneError: 签名不在 `SCAN_RECORDS` 且未 `force=True`
+    """
+    sig = _signature(zone, declared, screen, dpi, theme, version)
+    rec = SCAN_RECORDS.get(sig)
+    x1, y1, w, h = declared
+    cx = x1 + w // 2
+    if rec is None:
+        msg = (f'{zone!r} 的安全落点未知：当前控件矩形与任何扫描记录都不匹配'
+               f'（当前 {tuple(declared)} / dpi {dpi} / {screen[0]}x{screen[1]}）。'
+               f'拒绝点击 —— 请运行 scripts/scan_safe_zone.py 重新扫描并登记。')
+        if not force:
+            raise UnsafeZoneError(msg)
+        import logging
+        logging.getLogger('pyweixin.linux.safe_zones').warning('FORCED: %s', msg)
+        if audit is not None:
+            audit.append({'event': 'safe_zone_forced', 'zone': zone,
+                          'declared': list(declared), 'reason': msg})
+        return cx, y1 + h // 2          # 显式 force 才退化为矩形中心
+    lo, hi = rec['dy']
+    dy = (lo + hi) // 2                 # 已验证区间的中点
+    return cx, y1 + dy
