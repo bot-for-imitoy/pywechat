@@ -413,3 +413,29 @@ sender: None   # 确定拿不到（本环境不支持）—— 调用方应当�
 
 **捡起条件**：拿到一条 `list item` **带子节点**（Button/label 且内容为昵称）的真实样本，
 或上游给出 Linux 侧的取法；否则保持 `None`。
+
+## 9. 无法与 Windows 对齐项清单（2026-12-01 汇总，按用户要求单列）
+
+> 判断"无法对齐"的标准：**找不到稳定等价信号**，或**等价物会让语义变得更危险**。
+> 每条都重审过一遍（含本轮获得真实收发权限后的重新评估）。
+
+| # | Windows 实现（file:line） | Windows 行为 | Linux 现状 | 不可对齐的确切原因 | 替代 |
+|---|---|---|---|---|---|
+| 1 | 消息级 sender：`src/pywechat/WeChatTools.py:713`（旧上游）取消息项内 Button 子控件 | 返回发送者昵称 | `read_messages()` 恒 `sender=None` | 实测群聊消息项 **name 只有正文、无任何子节点**，`class_name()/automation_id()` 恒 `''`；`pyweixin`(4.x) 无消息级实现 | 像素方向判定 `Tools.is_my_bubble`（只分自己/对方，无昵称） |
+| 2 | `Tools.where_userlib_folder`：`WeChatTools.py:284-292` 读 cmdline `--user-lib-dir=` | 从进程参数取 userlib 根目录 | 无 | 实测 Linux 主进程 cmdline 只有 `/opt/wechat/wechat`，全机无该参数 | 无（`planned`） |
+| 3 | `Monitor.listen_on_newMemberJoin`：`WeChatAuto.py:4395-4445` 靠 `class_name()=='mmui::ChatItemView'` | 监听入群/退群系统消息 | 无（`planned`） | 消息项 class_name 恒 `''`，可见区无系统消息样本 | **需真实样本才能重新评估**（本轮仍未拿到：群聊(8) 会话未成功打开，见 §9.1） |
+| 4 | `close_weixin=True`：`WeChatAuto.py:3441-3442` | 任务结束关闭微信 | 忽略参数 | **策略性不做**：关掉宿主需重新扫码，与无人值守矛盾 | 显式 `LinuxWeChat.close()` |
+| 5 | `Settings.change_language`（语言下拉） | 切换界面语言 | 不可用 | 实测下拉缺陷（MENU-MAP 9.7 已记录） | 无 |
+| 6 | `Regex_Pattern.UserLib_Pattern` `Uielements.py:816` | 匹配 `--user-lib-dir=` | 无 | 同 #2 | 无 |
+| 7 | `MMUIWindow_pattern`/`QtWindow_pattern` `Uielements.py:814/817` | 靠 class_name 认窗口 | 无 | Linux `class_name()` 恒 `''` | AT-SPI role+name |
+| 8 | `Special_Label.NotCare` `Uielements.py:921` | 按 automation_id 前缀过滤系统号 | 无 | Linux 无 automation_id | `NEVER_REPLY` 按标题过滤（语义等价） |
+| 9 | UIA 属性 30159（未读总数）`WeChatAuto.py:4478` | 单值轮询发现变化 | 逐行 diff | AT-SPI 无该属性 | 会话列表 diff（窗口 ≈ interval+10.5ms） |
+| 10 | `alt+s` 发送键 `WeChatAuto.py:3433` | 组合键发送 | `Return` | 项目纪律禁止组合键（`ctrl+w` 事故） | `Return` |
+
+### 9.1 本轮真实收发验证的实测结果（含失败，如实记录）
+
+| 项 | 结果 |
+|---|---|
+| `依依` 发 `[pyweixin e2e] …` | ✅ **真发 5.37s**，回读命中 |
+| `群聊(8)` 发 | ❌ **失败**：会话列表里该行首行是 `群聊`（`(8)` 只在标题栏），`open_chat('群聊(8)')` 精确匹配不到行；已把匹配改成**两边归一化**（`_norm_title`），但修复后点击该行**仍未切换会话**（报"点击会话后没有打开 '群聊(8)'(当前会话是 '依依')"），疑似该行不在可视区/点击落点失效。**未解决，不编造成功** |
+| 监听延迟（到达→发现） | ❌ **仍未测到**：自发送只改预览、不产生未读，10s 内监听事件数 **0**（轮数 ~50）。需要真实入站消息（第二账号或对方配合） |

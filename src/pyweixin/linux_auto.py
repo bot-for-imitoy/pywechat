@@ -314,7 +314,10 @@ class LinuxWeChat:
             return None
         lst = self._session_list()
         for item in lst.children():
-            if (item.window_text() or '').split('\n')[0].strip() == name:
+            # 会话行首行可能是「群聊」，而用户/标题栏给的是「群聊(8)」：
+            # 两边都归一化再比，否则 open_chat('群聊(8)') 找不到行 -> 退化成搜索。
+            if self._norm_title((item.window_text() or '').split('\n')[0].strip()) \
+                    == self._norm_title(name):
                 item.click_input()
                 self._wait_chat_open(name)
                 return item
