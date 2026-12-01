@@ -32,6 +32,11 @@
 
 ### 2. ~~设置面板是自绘的，读了也是空~~ ✅ **已推翻（2026-12-01）**
 
+**推翻后实际状态**：6 项里 3 项已真机验证通过（change_style / change_fontsize /
+notification_alert），2 项 partial（change_language 有 282x177 毒弹层、
+auto_download_size 无大小输入框），1 项刻意不做（Log_out）。
+详见 `WIN32-PARITY.md` 4.6。
+
 | 项 | 内容 |
 |---|---|
 | **接口** | `Settings.change_style` / `change_language` / `change_fontsize` / `auto_download_size` / `notification_alert` |
@@ -114,3 +119,18 @@
 4. **C 级 8 项**确认永久放弃？
 
 其余 7 条（🟨）只要你点头"接受差异"，我可以直接做完。
+
+---
+
+## 六、设置项 partial 说明（2026-12-01）
+
+| 项 | 状态 | 卡在哪 | 为什么不硬做 |
+|---|---|---|---|
+| `Settings.change_language` | **partial** | 第二次打开语言下拉会留下 `282x177` 弹层，不暴露 `menu item` 节点、不响应点击、拦截后续操作，只能全量重建清掉 | 硬做要像素定位选项坐标 = 使用未验证坐标，违反项目硬规则。收益（133 项里的 1 项、低频操作）远小于风险（污染整轮测试） |
+| `Settings.auto_download_size` | **partial** | Linux 设置页无「自动下载大小」输入框 | 不硬凑：`size` 参数如实返回 `size_supported=False`，只切开关 |
+
+两项都**保留 `planned`**，不标 `infeasible` —— 它们是应用层在特定状态下的缺陷，
+将来微信修了就能做。
+
+**需要你做什么**：暂无。若你希望推进 `change_language`，可考虑
+① 等微信修复；② 接受"只切一次"的用法并写进使用说明。

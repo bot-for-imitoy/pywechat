@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "60b8278",
+  "git_head": "79d8f6c",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -225,7 +225,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "能打开收藏面板；条目读取受限"
       }
     },
     {
@@ -243,7 +243,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "能打开通讯录列表（只读导航）"
       }
     },
     {
@@ -616,7 +616,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "点列表中部置焦，只读"
       }
     },
     {
@@ -689,7 +689,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "通讯录分区逐个收起，纯导航"
       }
     },
     {
@@ -705,7 +705,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "找可见浮层，不点击"
       }
     },
     {
@@ -721,7 +721,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测与账号目录名一致；仅作目录解读，非身份凭据"
       }
     },
     {
@@ -740,7 +740,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "列表下一项；真机未复验"
       }
     },
     {
@@ -759,7 +759,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "搜索结果按名字查找，只读不点击"
       }
     },
     {
@@ -848,7 +848,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "滚动比较首末项；真机未复验，见 VERIFIED-ASSUMPTIONS 二"
       }
     },
     {
@@ -917,7 +917,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "纯字符串解析 30s/2min/1h"
       }
     },
     {
@@ -972,7 +972,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "选中最新非系统消息，只读"
       }
     },
     {
@@ -990,7 +990,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测 exists=True"
       }
     },
     {
@@ -1008,7 +1008,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测 exists=True"
       }
     },
     {
@@ -1026,7 +1026,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测 exists=True"
       }
     },
     {
@@ -1044,7 +1044,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测 exists=True"
       }
     },
     {
@@ -1080,7 +1080,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测 exists=True"
       }
     },
     {
@@ -1116,7 +1116,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "2026-12-01 实测 exists=True"
       }
     },
     {
@@ -1445,7 +1445,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "通讯录联系人分区枚举，同名去重（与 Windows 一致）；note 由 VERIFIED-ASSUMPTIONS 追踪"
       }
     },
     {
@@ -1643,7 +1643,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "企业微信联系人分区枚举；同上去重"
       }
     },
     {
@@ -2087,7 +2087,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "同上，按时间过滤"
       }
     },
     {
@@ -2107,7 +2107,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "真机验证：3x3 每轮 baseline 均读到 13 个会话"
       }
     },
     {
@@ -2501,7 +2501,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "轮询实现；同上"
       }
     },
     {
@@ -2523,7 +2523,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "轮询实现（无 SetWindowsHookEx 等价）；漏检窗口未量化，见 VERIFIED-ASSUMPTIONS 二"
       }
     },
     {
