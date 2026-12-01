@@ -499,20 +499,54 @@ class Tools:
         return empirical.parse_duration(duration)
 
     @staticmethod
+    def _fresh_rows(rt, list_control):
+        """重新取列表行文本。
+
+        **不能直接用 `list_control.children()`**：那个方法读的是绑定时捕获的
+        快照（`_snap`），快照有 0.3s 缓存且不会自动刷新。实测（2026-12-01）
+        滚动后列表首项明明从「25级管理科学与工程」变成了「赵天」，
+        但 `children()` 返回的仍是旧内容 —— 于是 `is_scrollable()` **恒返回
+        False**（"列表滚不动"），实际是读到了残影。
+
+        这里强制重取快照（`force=True`），保证读到滚动后的真实状态。
+        """
+        rect = list_control.rectangle()
+        # 用新快照重新解析同名同位置的 list 元素
+        try:
+            snap = rt.client.backend.session.snapshot(
+                rt.client.main_window().resolve()._snap.app_name, force=True)
+        except Exception:
+            return [(el.window_text() or '') for el in list_control.children()]
+        name = (list_control.window_text() or '').strip()
+        for node in snap.nodes:
+            if node.role == 'list' and (node.name or '').strip() == name \
+                    and node.x == rect.left and node.y == rect.top:
+                from ..platform.linux.element import LinuxElement
+                el = LinuxElement(node, snap, rt.client.backend.session,
+                                  rt.client.backend.x11)
+                return [(c.window_text() or '') for c in el.children()]
+        return [(el.window_text() or '') for el in list_control.children()]
+
+    @staticmethod
     def is_scrollable(list_control, back: str = 'top') -> bool:
-        """列表能否竖直滚动：滚一下看首/末项是否变化，然后恢复。"""
+        """列表能否竖直滚动：滚一下看首/末项是否变化，然后恢复。
+
+        注意：比较前后内容时必须**重取快照**，否则读到的是滚动前的残影
+        （见 `_fresh_rows` 的说明）。
+        """
         rt = _rt()
         rows = list_control.children()
         if not rows:
             return False
-        before = [(el.window_text() or '') for el in rows]
+        before = Tools._fresh_rows(rt, list_control)
         try:
             rt.x11.scroll(*_center_of(list_control), 3)
-            time.sleep(0.4)
-            after = [(el.window_text() or '') for el in list_control.children()]
+            time.sleep(0.6)
+            after = Tools._fresh_rows(rt, list_control)
         finally:
             try:
                 rt.x11.scroll(*_center_of(list_control), -6 if back == 'top' else 6)
+                time.sleep(0.4)
             except Exception:
                 pass
         return before != after

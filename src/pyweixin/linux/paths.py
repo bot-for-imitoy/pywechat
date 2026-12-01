@@ -37,10 +37,20 @@ DEFAULT_ROOTS = (
 ACCOUNT_RE = re.compile(r'^(wxid_[A-Za-z0-9]+)_([0-9a-f]{4})$')
 
 #: 判断"哪个账号是当前登录"用到的热点文件（相对账号目录）
+#: 判断"哪个账号正在被使用"的信号文件。
+#:
+#: **2026-12-01 修正**：原先包含 `msg` 目录，导致**选错账号**。
+#: 实测：账号 A 正在登录（config 最新），但账号 B 的 `msg` 目录被外部工具/
+#: 旧会话碰了一下 mtime 更新 -> `current_account()` 返回 B。
+#: **选错账号 = 操作到别人的微信数据**，属隐私事故。
+#:
+#: 所以只保留"登录态强相关"的文件：
+#:   - `config/login_configv2.crc`：登录配置，只有真正登录才会写；
+#:   - `db_storage/general/general.db`：会话数据库，登录后活跃。
+#: 目录（msg/file/video 等）一律不参与，因为它们的 mtime 会被读写操作污染。
 HOT_FILES = (
     'config/login_configv2.crc',
     'db_storage/general/general.db',
-    'msg',
 )
 
 
@@ -83,14 +93,58 @@ def account_mtime(root: str, account: str) -> float:
     return best
 
 
-def current_account(root: str) -> Optional[str]:
+#: 多账号时，若"最新"与"次新"的 mtime 差距小于这个秒数，视为**无法判定**。
+#: 实测：两个账号可能几乎同时活跃（切换登录），此时按 mtime 选就是抛硬币。
+AMBIGUOUS_WINDOW = 60.0
+
+
+class AccountAmbiguous(RuntimeError):
+    """多账号无法可靠判定，且没有显式指定。"""
+
+    kind = 'account_ambiguous'
+
+
+def current_account(root: str, *, strict: bool = False) -> Optional[str]:
+    """判定"当前正在使用的账号目录"。
+
+    判定顺序：
+
+    1. **显式指定**：环境变量 `PYWEIXIN_ACCOUNT`（目录名）。指定了就用它，
+       不存在则抛错 —— 不静默回退到猜测。
+    2. 只有一个账号目录：直接用。
+    3. 多个账号：取"登录信号文件"最新的那个（见 `HOT_FILES`）。
+       但若最新与次新的 mtime 差距 < `AMBIGUOUS_WINDOW`，**视为无法判定**：
+       `strict=True` 抛 :class:`AccountAmbiguous`，否则返回最新那个并附警告。
+
+    :param strict: True 时遇到无法判定就抛错，而不是猜一个。
+    :raises AccountAmbiguous: `strict=True` 且多账号无法可靠区分。
+    """
     env = os.environ.get('PYWEIXIN_ACCOUNT')
-    if env and (Path(root) / env).is_dir():
-        return env
+    if env:
+        if (Path(root) / env).is_dir():
+            return env
+        raise AccountAmbiguous(
+            f'PYWEIXIN_ACCOUNT={env!r} 指定的目录不存在于 {root}，'
+            f'当前有 {list_accounts(root)!r}')
+
     accounts = list_accounts(root)
     if not accounts:
         return None
-    return max(accounts, key=lambda a: account_mtime(root, a))
+    if len(accounts) == 1:
+        return accounts[0]
+
+    scored = sorted(((account_mtime(root, a), a) for a in accounts), reverse=True)
+    best_mtime, best = scored[0]
+    if len(scored) > 1:
+        second_mtime = scored[1][0]
+        if best_mtime - second_mtime < AMBIGUOUS_WINDOW:
+            if strict:
+                raise AccountAmbiguous(
+                    f'有 {len(accounts)} 个账号目录且活跃时间过于接近'
+                    f'（{best!r}={best_mtime:.0f} vs {scored[1][1]!r}={second_mtime:.0f}，'
+                    f'差 {best_mtime - second_mtime:.0f}s < {AMBIGUOUS_WINDOW:.0f}s），'
+                    f'无法可靠判定当前账号。请设置 PYWEIXIN_ACCOUNT 显式指定。')
+    return best
 
 
 def wxid_of(account: str) -> str:
