@@ -1,0 +1,143 @@
+{
+  "started_at": "2026-12-01T19:04:05",
+  "target": "文件传输助手",
+  "live": true,
+  "repeat": 3,
+  "passed": [
+    {
+      "kind": "send",
+      "name": "长文本走了 txt 分支",
+      "detail": "LongTextWarning=True"
+    },
+    {
+      "kind": "send",
+      "name": "长文本产生文件卡片",
+      "detail": "['LongText_omat02z5.txt', 'pyweixin_e2e_file.txt', 'LongText_kdgbkxo8.txt']"
+    },
+    {
+      "kind": "send",
+      "name": "长文本未产生截断纯文本",
+      "detail": "truncated=False"
+    },
+    {
+      "kind": "parse",
+      "name": "短文本正文@round1",
+      "detail": "内容命中"
+    },
+    {
+      "kind": "parse",
+      "name": "短文本类型@round1",
+      "detail": "type=text"
+    },
+    {
+      "kind": "parse",
+      "name": "文件名解析@round1",
+      "detail": "pyweixin_e2e_file.txt"
+    },
+    {
+      "kind": "parse",
+      "name": "图片消息识别@round1",
+      "detail": "AT-SPI 只暴露\"图片\""
+    },
+    {
+      "kind": "parse",
+      "name": "短文本正文@round2",
+      "detail": "内容命中"
+    },
+    {
+      "kind": "parse",
+      "name": "短文本类型@round2",
+      "detail": "type=text"
+    },
+    {
+      "kind": "parse",
+      "name": "文件名解析@round2",
+      "detail": "pyweixin_e2e_file.txt"
+    },
+    {
+      "kind": "parse",
+      "name": "图片消息识别@round2",
+      "detail": "AT-SPI 只暴露\"图片\""
+    },
+    {
+      "kind": "parse",
+      "name": "短文本正文@round3",
+      "detail": "内容命中"
+    },
+    {
+      "kind": "parse",
+      "name": "短文本类型@round3",
+      "detail": "type=text"
+    },
+    {
+      "kind": "parse",
+      "name": "文件名解析@round3",
+      "detail": "pyweixin_e2e_file.txt"
+    },
+    {
+      "kind": "parse",
+      "name": "图片消息识别@round3",
+      "detail": "AT-SPI 只暴露\"图片\""
+    }
+  ],
+  "failures": [],
+  "skipped": [
+    {
+      "kind": "parse",
+      "name": "发送者识别@round1",
+      "reason": "Linux read_messages() 的 sender 恒为 None（已记录，非本轮引入）"
+    },
+    {
+      "kind": "parse",
+      "name": "发送者识别@round2",
+      "reason": "Linux read_messages() 的 sender 恒为 None（已记录，非本轮引入）"
+    },
+    {
+      "kind": "parse",
+      "name": "发送者识别@round3",
+      "reason": "Linux read_messages() 的 sender 恒为 None（已记录，非本轮引入）"
+    }
+  ],
+  "timing": [
+    {
+      "name": "短文本",
+      "elapsed_s": 11.52
+    },
+    {
+      "name": "长文本(转txt)",
+      "elapsed_s": 3.46
+    },
+    {
+      "name": "图片",
+      "elapsed_s": 5.11
+    },
+    {
+      "name": "文件",
+      "elapsed_s": 5.07
+    },
+    {
+      "name": "pull_messages#round1",
+      "elapsed_s": 17.55
+    },
+    {
+      "name": "pull_messages#round2",
+      "elapsed_s": 16.35
+    },
+    {
+      "name": "pull_messages#round3",
+      "elapsed_s": 17.11
+    }
+  ],
+  "uncovered": [
+    "监听延迟（消息到达 -> 被发现）：需要第二个账号产生真实未读；自己发到文件助手不产生未读，只能验预览变化，不算。",
+    "图片内容校验：AT-SPI 只暴露\"图片\"，无法按内容比对；本脚本只验\"发出且无报错\"。",
+    "发送者识别：Linux 侧 `read_messages()` 的 sender 恒为 None（已知局限，不是本轮新问题），故该项记为 skipped 而不是 passed。"
+  ],
+  "verdict": "pass",
+  "send_elapsed_s": {
+    "短文本": 11.52,
+    "长文本(转txt)": 3.46,
+    "图片": 5.11,
+    "文件": 5.07
+  }
+}

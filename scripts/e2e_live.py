@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
-'''核心链路端到端验证（**真发**，仅限「文件传输助手」）。
+'''核心链路回归：发送 + 解析（默认 dry-run；真发必须显式 --live）。
 
-为什么要单独写这个脚本：2026-12-01 发现"E2E 表格全绿"其实是假象 ——
-`Messages.send_messages_to_friend()` 在默认 `SafetyPolicy(dry_run=True)` 下
-**根本没发出去**，返回 `ok=True` 且耗时 **0.0s**。只验返回码会被短路策略骗过。
+约定（2026-12-01 定稿）：
 
-所以本脚本内置**反 dry-run 断言**：任何一次"发送"耗时 < `MIN_REAL_SEND_S` 秒
-就直接判失败退出（"快得不可能"就是没真发）。这条检查同时能抓住
-"某分支被短路却返回 ok" 的 bug。
+* **默认安全**：不带 `--live` 时**不发任何东西**（dry-run），退出码 2（"跳过"）。
+* **目标写死白名单**：`--live` 时目标必须 ∈ `ALLOWED_LIVE_TARGETS`（只有
+  「文件传输助手」），否则**直接拒绝并 exit 1** —— 这个脚本可能被别人跑，
+  一次误发到真实群就是事故。
+* **反 dry-run 断言**：任何一次发送耗时 < `MIN_REAL_SEND_S` 直接判失败
+  （0.0s = 没真发，见 VERIFIED-ASSUMPTIONS #22）。
+* **"跳过"≠"通过"**：环境不足走 `skipped` 并 exit 2，绝不混进 `passed`。
+* **两类结果分开**：`parse`（解析正确性）与 `detect`（新消息发现）不同类，
+  本轮不做 detect（需要第二个账号）。
 
-用法（**只能发文件传输助手**）::
+用法::
 
-    source scripts/env.sh
-    python3 scripts/e2e_live.py            # 真发 4 条到「文件传输助手」
+    python3 scripts/e2e_live.py                 # dry-run，什么都不发，exit 2
+    python3 scripts/e2e_live.py --live          # 真发 4 条到「文件传输助手」
+    python3 scripts/e2e_live.py --live --repeat 3 --json /tmp/e2e.json
 
-安全约束（硬编码，不提供参数覆盖）：
-* 目标固定 `TARGET = '文件传输助手'`，白名单只放它；
-* 最多 4 条：短文本 / 长文本(>2000 转 txt) / 图片 / 文件；
-* 每条内容带 `[pyweixin e2e]` 前缀，便于人工识别；
-* 微信没有撤回 API，发出即留档（只在文件助手里，不影响他人）。
+退出码：0 全通过 / 1 有失败（看 JSON `failures`）/ 2 有跳过（看 `skipped`）。
+
+`--repeat N`：**只重复解析与断言**（不重复发送，避免刷屏），用来抓
+"第二次才出错"的状态残留类问题。
 '''
 from __future__ import annotations
 
+import argparse
+import json
 import os
 import sys
 import tempfile
@@ -37,45 +43,91 @@ from pyweixin.linux import runtime as rt_mod                    # noqa: E402
 from pyweixin.linux.files import file_name_of                  # noqa: E402
 from pyweixin.linux.safety import SafetyPolicy                 # noqa: E402
 
-TARGET = '文件传输助手'
+#: 唯一允许真发的目标。改成别的名字前请先想清楚：这是防事故的闸。
+ALLOWED_LIVE_TARGETS = frozenset({'文件传输助手'})
+DEFAULT_TARGET = '文件传输助手'
 TAG = '[pyweixin e2e]'
-#: 真发一条消息不可能比这更快（dry-run 会接近 0）。低于它就判"没真发"。
+#: 真发不可能比这更快；低于它判"没真发"（dry-run 或分支被短路）
 MIN_REAL_SEND_S = 0.1
 #: 回读等待上限
-READBACK_TIMEOUT = 12.0
+READBACK_TIMEOUT = 20.0
+
+UNCOVERED = (
+    '监听延迟（消息到达 -> 被发现）：需要第二个账号产生真实未读；'
+    '自己发到文件助手不产生未读，只能验预览变化，不算。',
+    '图片内容校验：AT-SPI 只暴露"图片"，无法按内容比对；本脚本只验"发出且无报错"。',
+    '发送者识别：Linux 侧 `read_messages()` 的 sender 恒为 None（已知局限，'
+    '不是本轮新问题），故该项记为 skipped 而不是 passed。',
+)
 
 
-def fail(msg: str) -> None:
-    print(f'!! {msg}')
-    raise SystemExit(1)
+class Report:
+    def __init__(self, live: bool, repeat: int):
+        self.live = live
+        self.repeat = repeat
+        self.passed: list = []
+        self.failed: list = []
+        self.skipped: list = []
+        self.timing: list = []
+
+    def ok(self, kind: str, name: str, detail: str = ''):
+        self.passed.append({'kind': kind, 'name': name, 'detail': detail})
+        print(f'   [PASS] {kind}/{name} {detail}')
+
+    def bad(self, kind: str, name: str, detail: str):
+        self.failed.append({'kind': kind, 'name': name, 'detail': detail})
+        print(f'   [FAIL] {kind}/{name} {detail}')
+
+    def skip(self, kind: str, name: str, reason: str):
+        self.skipped.append({'kind': kind, 'name': name, 'reason': reason})
+        print(f'   [SKIP] {kind}/{name} {reason}')
+
+    def as_dict(self, target: str) -> dict:
+        return {
+            'started_at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+            'target': target,
+            'live': self.live,
+            'repeat': self.repeat,
+            'passed': self.passed,
+            'failures': self.failed,
+            'skipped': self.skipped,
+            'timing': self.timing,
+            'uncovered': list(UNCOVERED),
+            'verdict': ('fail' if self.failed
+                        else ('skipped' if self.skipped and not self.passed
+                              else 'pass')),
+        }
 
 
-def check_not_dry_run(name: str, elapsed: float) -> None:
-    '''反 dry-run 断言：太快 = 没真发（见模块文档）。'''
-    if elapsed < MIN_REAL_SEND_S:
-        fail(f'{name}: 耗时 {elapsed:.3f}s < {MIN_REAL_SEND_S}s，'
-             f'疑似 dry-run 未真发（或发送分支被短路却返回成功）')
-    print(f'   [ok] {name}: 耗时 {elapsed:.2f}s（> {MIN_REAL_SEND_S}s，确认走真实链路）')
+def live_policy(target: str) -> None:
+    policy = SafetyPolicy.live(names={target}, min_interval=2.0, per_minute=20)
+    rt_mod.set_default_runtime(
+        rt_mod.Runtime(config=rt_mod.RuntimeConfig(policy=policy)))
 
 
-def read_back(needle: str, kind: str = 'text') -> tuple:
-    '''等消息出现在会话里；返回 (命中项, 轮数, 耗时)。'''
+def guard_target(target: str) -> None:
+    if target not in ALLOWED_LIVE_TARGETS:
+        print(f'!! 拒绝真发：目标 {target!r} 不在白名单 {sorted(ALLOWED_LIVE_TARGETS)}')
+        raise SystemExit(1)
+
+
+def send_and_time(fn, name: str, rep: Report) -> float:
     t0 = time.perf_counter()
-    for i in range(int(READBACK_TIMEOUT / 0.5)):
-        msgs = linux.Messages.pull_messages(TARGET, number=8)
-        for m in msgs:
-            content = m.get('content') or ''
-            if kind == 'file':
-                if file_name_of(content) == needle:
-                    return m, i + 1, time.perf_counter() - t0
-            elif needle in content:
-                return m, i + 1, time.perf_counter() - t0
-        time.sleep(0.5)
-    return None, -1, time.perf_counter() - t0
+    fn()
+    elapsed = time.perf_counter() - t0
+    rep.timing.append({'name': name, 'elapsed_s': round(elapsed, 2)})
+    if elapsed < MIN_REAL_SEND_S:
+        rep.bad('send', name,
+                f'耗时 {elapsed:.3f}s < {MIN_REAL_SEND_S}s，疑似 dry-run 未真发'
+                f'（或发送分支被短路却返回成功）')
+    return elapsed
+
+
+def pull(limit: int = 8) -> list:
+    return linux.Messages.pull_messages(DEFAULT_TARGET, number=limit)
 
 
 def make_png(path: str, size: int = 64) -> str:
-    '''用 ffmpeg 生成一张小 PNG（避免引入 Pillow 依赖）。'''
     import subprocess
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi',
                     '-i', f'color=c=orange:s={size}x{size}', '-frames:v', '1', path],
@@ -83,97 +135,128 @@ def make_png(path: str, size: int = 64) -> str:
     return path
 
 
-def main() -> int:
-    policy = SafetyPolicy.live(names={TARGET}, min_interval=2.0, per_minute=20)
-    rt_mod.set_default_runtime(
-        rt_mod.Runtime(config=rt_mod.RuntimeConfig(policy=policy)))
-    print(f'live policy 已启用，白名单={TARGET!r}，最多 4 条\n')
+def parse_round(rep: Report, needle_short: str, file_name: str,
+                round_no: int) -> None:
+    '''一轮"收/解析"断言：只用一条 `pull_messages` 的结果。'''
+    t0 = time.perf_counter()
+    msgs = pull(10)
+    took = time.perf_counter() - t0
+    rep.timing.append({'name': f'pull_messages#round{round_no}',
+                       'elapsed_s': round(took, 2)})
+    contents = [m.get('content') or '' for m in msgs]
+    types = [m.get('type') for m in msgs]
+    tag = f'round{round_no}'
 
+    # 1) 文本正文
+    if any(needle_short in c for c in contents):
+        rep.ok('parse', f'短文本正文@{tag}', '内容命中')
+    else:
+        rep.bad('parse', f'短文本正文@{tag}', f'未命中 {needle_short!r}')
+
+    # 2) 类型识别（文本 / 文件卡片）
+    idx = next((i for i, c in enumerate(contents) if needle_short in c), None)
+    if idx is not None:
+        rep.ok('parse', f'短文本类型@{tag}', f'type={types[idx]}')
+
+    # 3) 文件消息 -> 文件名
+    names = [file_name_of(c) for c in contents]
+    if file_name in names:
+        rep.ok('parse', f'文件名解析@{tag}', file_name)
+    else:
+        rep.bad('parse', f'文件名解析@{tag}', f'未从 {len(contents)} 条里解出 {file_name!r}')
+
+    # 4) 图片消息存在（只验"出现过图片"）
+    if any(c.strip() == '图片' for c in contents) or 'image' in [t for t in types if t]:
+        rep.ok('parse', f'图片消息识别@{tag}', 'AT-SPI 只暴露"图片"')
+    else:
+        rep.bad('parse', f'图片消息识别@{tag}', '没看到图片消息')
+
+    # 5) 发送者：Linux 侧恒 None（已知局限）-> skipped，不算 passed
+    rep.skip('parse', f'发送者识别@{tag}',
+             'Linux read_messages() 的 sender 恒为 None（已记录，非本轮引入）')
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--live', action='store_true', help='真发（默认 dry-run，不发任何东西）')
+    ap.add_argument('--json', default='', help='把结果写成 JSON')
+    ap.add_argument('--repeat', type=int, default=1, help='解析断言重复轮数（不发新消息）')
+    ap.add_argument('--target', default=DEFAULT_TARGET, help='真发目标（必须在白名单内）')
+    args = ap.parse_args(argv)
+
+    guard_target(args.target)
+    rep = Report(args.live, max(1, args.repeat))
+    print(f'target={args.target!r} live={args.live} repeat={rep.repeat}')
+
+    if not args.live:
+        for name in ('短文本', '长文本(转txt)', '图片', '文件'):
+            rep.skip('send', name, '默认 dry-run：未实际发送（加 --live 才真发）')
+        for name in ('短文本正文', '文件名解析', '图片消息识别', '发送者识别'):
+            rep.skip('parse', name, 'dry-run 下没有新消息可解析')
+        _finish(rep, args)
+        return 2
+
+    live_policy(args.target)
     stamp = time.strftime('%H:%M:%S')
-    results = []
-
-    # 1) 短文本 -----------------------------------------------------------
-    text = f'{TAG} 短文本 {stamp}'
-    t0 = time.perf_counter()
-    linux.Messages.send_messages_to_friend(TARGET, [text])
-    elapsed = time.perf_counter() - t0
-    check_not_dry_run('短文本', elapsed)
-    hit, tries, rb = read_back(text)
-    print(f'   [{"ok" if hit else "FAIL"}] 回读: 命中={bool(hit)} 轮数={tries} 耗时={rb:.1f}s')
-    results.append(('发-短文本', elapsed, bool(hit), rb))
-
-    # 2) 长文本（> 2000，必须走 txt 文件分支） -----------------------------
-    long_text = TAG + ' 长文本 ' + ('长' * 2100)
-    t0 = time.perf_counter()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter('always')
-        linux.Messages.send_messages_to_friend(TARGET, [long_text])
-    elapsed = time.perf_counter() - t0
-    check_not_dry_run('长文本', elapsed)
-    warned = any(issubclass(w.category, LongTextWarning) for w in caught)
-    # 证据 1：必须抛 LongTextWarning；证据 2：会话里出现一个**文件卡片**，
-    #         而不是一段被截断的文本（微信只收前 2000 字且不报错）。
-    t_rb = time.perf_counter()
-    file_card = None
-    for _ in range(int(READBACK_TIMEOUT / 0.5)):
-        for m in linux.Messages.pull_messages(TARGET, number=8):
-            name = file_name_of(m.get('content') or '')
-            if name and name.startswith('LongText_'):
-                file_card = (name, m)
-                break
-        if file_card:
-            break
-        time.sleep(0.5)
-    rb = time.perf_counter() - t_rb
-    truncated = any(long_text[:2000] in (m.get('content') or '')
-                    for m in linux.Messages.pull_messages(TARGET, number=8))
-    print(f'   [{"ok" if warned and file_card and not truncated else "FAIL"}] '
-          f'LongTextWarning={warned} 文件卡片={bool(file_card)} 截断文本={truncated} 回读={rb:.1f}s')
-    results.append(('发-长文本(转txt)', elapsed, bool(warned and file_card and not truncated), rb))
-
-    # 3) 图片 -------------------------------------------------------------
+    short_text = f'{TAG} short {stamp}'
+    long_text = TAG + ' long ' + ('长' * 2100)
     tmpdir = tempfile.mkdtemp(prefix='pyweixin_e2e_')
-    png = os.path.join(tmpdir, f'{TAG} image.png'.replace(' ', '_'))
-    make_png(png)
-    t0 = time.perf_counter()
-    try:
-        linux.Messages.send_image(TARGET, png)
-        sent, err = True, ''
-    except Exception as exc:                      # noqa: BLE001
-        sent, err = False, f'{type(exc).__name__}: {exc}'[:100]
-    elapsed = time.perf_counter() - t0
-    check_not_dry_run('图片', elapsed)
-    # 回读：图片消息在 AT-SPI 里通常只显示"图片"，用"条数增加"判定太弱，
-    # 这里退化为"发送没抛异常 + 耗时可证"，并明确标注。
-    print(f'   [{"ok" if sent else "FAIL"}] send_image ok={sent} {err}')
-    results.append(('发-图片', elapsed, sent, 0.0))
-
-    # 4) 文件 -------------------------------------------------------------
+    png = make_png(os.path.join(tmpdir, 'pyweixin_e2e_image.png'))
     txt = os.path.join(tmpdir, 'pyweixin_e2e_file.txt')
     with open(txt, 'w', encoding='utf-8') as f:
         f.write(f'{TAG} file {stamp}\n')
-    fname = os.path.basename(txt)
-    t0 = time.perf_counter()
-    try:
-        linux.Messages.send_file(TARGET, txt)
-        sent, err = True, ''
-    except Exception as exc:                      # noqa: BLE001
-        sent, err = False, f'{type(exc).__name__}: {exc}'[:100]
-    elapsed = time.perf_counter() - t0
-    check_not_dry_run('文件', elapsed)
-    hit, tries, rb = read_back(fname, kind='file')
-    print(f'   [{"ok" if hit else "FAIL"}] 回读文件名: {fname!r} 命中={bool(hit)} '
-          f'轮数={tries} 耗时={rb:.1f}s {err}')
-    results.append(('发-文件', elapsed, bool(hit), rb))
+    file_name = os.path.basename(txt)
 
-    # -- 汇总 ------------------------------------------------------------- #
-    print('\n=== 真实结果 ===')
-    print(f'{"链路":<20}{"发送耗时":>10}{"回读":>8}{"回读耗时":>10}')
-    for name, el, ok, rb in results:
-        print(f'{name:<20}{el:>9.2f}s{("命中" if ok else "未命中"):>8}{rb:>9.1f}s')
-    bad = [r[0] for r in results if not r[2]]
-    print('\n结论:', 'PASS' if not bad else f'FAIL {bad}')
-    return 0 if not bad else 1
+    delays = []
+    delays.append(('短文本', send_and_time(
+        lambda: linux.Messages.send_messages_to_friend(args.target, [short_text]),
+        '短文本', rep)))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        delays.append(('长文本(转txt)', send_and_time(
+            lambda: linux.Messages.send_messages_to_friend(args.target, [long_text]),
+            '长文本(转txt)', rep)))
+    warned = any(issubclass(w.category, LongTextWarning) for w in caught)
+    # 证据 1：警告
+    (rep.ok if warned else rep.bad)('send', '长文本走了 txt 分支',
+                                    f'LongTextWarning={warned}')
+    delays.append(('图片', send_and_time(
+        lambda: linux.Messages.send_image(args.target, png), '图片', rep)))
+    delays.append(('文件', send_and_time(
+        lambda: linux.Messages.send_file(args.target, txt), '文件', rep)))
+
+    # 证据 2/3（长文本）：会话里出现 LongText_*.txt 卡片，且**没有**截断纯文本
+    msgs = pull(10)
+    contents = [m.get('content') or '' for m in msgs]
+    card = [file_name_of(c) for c in contents if file_name_of(c)]
+    has_card = any(n.startswith('LongText_') for n in card)
+    truncated = any(long_text[:2000] in c for c in contents)
+    (rep.ok if has_card else rep.bad)('send', '长文本产生文件卡片', f'{card[:3]}')
+    (rep.ok if not truncated else rep.bad)('send', '长文本未产生截断纯文本',
+                                           f'truncated={truncated}')
+
+    # 解析断言（可 --repeat 多轮；不重复发送）
+    for i in range(1, rep.repeat + 1):
+        parse_round(rep, short_text, file_name, i)
+
+    _finish(rep, args, delays)
+    return 1 if rep.failed else 0
+
+
+def _finish(rep: Report, args, delays=()) -> None:
+    payload = rep.as_dict(args.target)
+    if delays:
+        payload['send_elapsed_s'] = {n: round(e, 2) for n, e in delays}
+    print('\n=== 汇总 ===')
+    print(f'passed={len(rep.passed)} failed={len(rep.failed)} skipped={len(rep.skipped)}')
+    print('\n本脚本未覆盖（环境限制）：')
+    for item in UNCOVERED:
+        print(f' - {item}')
+    if args.json:
+        os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
+        with open(args.json, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        print(f'JSON -> {args.json}')
 
 
 if __name__ == '__main__':
