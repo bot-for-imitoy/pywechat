@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "412b811",
+  "git_head": "f83f086",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 62,
-      "planned": 71,
+      "implemented": 63,
+      "planned": 70,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 62,
-    "alignment_rate": 0.4662,
-    "alignment_rate_vs_total": 0.4397
+    "implemented": 63,
+    "alignment_rate": 0.4737,
+    "alignment_rate_vs_total": 0.4468
   },
   "entries": [
     {
@@ -1463,10 +1463,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "面板成员昵称未进 AT-SPI（截图可见、树里没有），按\"不 OCR 猜\"原则未实现"
+        "note": "已实现：list 聊天成员 下的 list item 直接枚举（实测群聊(8) 读到 8 个昵称）；此前 面板成员未进 AT-SPI 的结论是错的"
       }
     },
     {

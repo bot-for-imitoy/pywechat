@@ -276,6 +276,62 @@ def open_chat_info(rt, *, max_tries: int = 2, settle: float = 1.2,
     raise PanelUnavailable(f'聊天信息面板未出现（试过 {tried}）')
 
 
+#: 成员列表容器名（实测：群聊聊天信息面板里是 list '聊天成员'）
+MEMBER_LIST_NAME = '聊天成员'
+
+#: 成员网格里不是人的项（操作按钮）
+MEMBER_NOT_PERSON = frozenset({'添加', '移出', '移除', '搜索群成员'})
+
+
+def read_members(rt) -> list[dict]:
+    """从**已打开**的聊天信息面板里读群成员（精确路径）。
+
+    实测（2026-12-01）：成员不是 label，而是
+    ``list '聊天成员'`` 下的 ``list item``，每个都带完整昵称和坐标::
+
+        list '聊天成员' @1168,189 250x749
+          list item '王朝'        @1191,205 45x66
+          list item '25软工贾锐航' @1244,205 45x66
+          ...
+
+    这比按 label 猜可靠得多：不用过滤 UI 文案，也不会把公告当成员。
+    """
+    container = None
+    for el in rt.app_elements():
+        try:
+            if not el.is_visible():
+                continue
+            if (el.role or '') != 'list':
+                continue
+            if (el.window_text() or '').strip() != MEMBER_LIST_NAME:
+                continue
+            container = el
+            break
+        except Exception:
+            continue
+    if container is None:
+        return []
+
+    members = []
+    try:
+        children = container.children()
+    except Exception:
+        children = []
+    for el in children:
+        try:
+            if (el.role or '') != 'list item':
+                continue
+            name = (el.window_text() or '').strip()
+            if not name or name in MEMBER_NOT_PERSON:
+                continue
+            r = el.rectangle()
+            members.append({'index': len(members), 'name': name,
+                            'bbox': [r.left, r.top, r.width, r.height]})
+        except Exception:
+            continue
+    return members
+
+
 def _read_chat_info(rt, labels, tried) -> dict:
     """从面板标签里提取群名/公告/成员。"""
     texts = [t for t, *_ in labels]
@@ -285,16 +341,18 @@ def _read_chat_info(rt, labels, tried) -> dict:
             name = texts[i + 1]
         if t == '群公告' and i + 1 < len(texts):
             notice = texts[i + 1]
-    members = []
-    for t, x, y, w, h in labels:
-        if t in _UI_TEXT or t in CHAT_INFO_MARKERS:
-            continue
-        if t == name or t == notice:
-            continue
-        # 成员昵称：短文本、位于群名上方（头像网格区）
-        if len(t) <= 16:
-            members.append({'index': len(members), 'name': t,
-                            'bbox': [x, y, w, h]})
+    # 优先走精确路径（list '聊天成员'），读不到才退回 label 猜测
+    members = read_members(rt)
+    if not members:
+        for t, x, y, w, h in labels:
+            if t in _UI_TEXT or t in CHAT_INFO_MARKERS:
+                continue
+            if t == name or t == notice:
+                continue
+            # 成员昵称：短文本、位于群名上方（头像网格区）
+            if len(t) <= 16:
+                members.append({'index': len(members), 'name': t,
+                                'bbox': [x, y, w, h]})
     return {'opened': True, 'name': name, 'notice': notice,
             'member_count': len(members), 'members': members,
             'tried_buttons': tried, 'readonly': True}
