@@ -742,3 +742,24 @@ class TestRowTitlePoint(unittest.TestCase):
         item.click_input.assert_called_once()
         coords = item.click_input.call_args[0][0]
         self.assertEqual(coords, (301, 173), '必须点标题区 (301,173)，不是中心 (361,173)')
+
+
+class TestPanelOpenPredicate(unittest.TestCase):
+    '''面板开没开只能用**可见语义项**判断，不能用 kids 数量。'''
+
+    def test_closed_when_only_chrome_visible(self):
+        from pyweixin.linux.ui_state import chat_info_panel_open
+        named = ['frame:\u5fae\u4fe1', 'button:\u7f6e\u9876', 'list:\u4f1a\u8bdd',
+                 'list item:\u4f9d\u4f9d\nhi\n20:01']
+        self.assertFalse(chat_info_panel_open(named))
+
+    def test_open_when_panel_marker_visible(self):
+        from pyweixin.linux.ui_state import chat_info_panel_open
+        for marker in ('\u79fb\u51fa', '\u6dfb\u52a0', '\u804a\u5929\u6210\u5458'):
+            self.assertTrue(chat_info_panel_open(['frame:\u5fae\u4fe1', marker]),
+                            f'{marker} 出现即视为已打开')
+
+    def test_kids_count_alone_is_not_enough(self):
+        '''回归：仅凭"kids=10 没变"不能判断面板开着（关闭时也是 10）。'''
+        from pyweixin.linux.ui_state import chat_info_panel_open
+        self.assertFalse(chat_info_panel_open([]))
