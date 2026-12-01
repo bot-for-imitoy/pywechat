@@ -36,6 +36,11 @@ DANGEROUS_ITEMS = frozenset({
 })
 
 
+#: 打开菜单的最大尝试轮数（硬上限）。失败重试必须有上限，
+#: 超限就报错退出，不要无限重试把界面点乱。
+MAX_OPEN_ATTEMPTS = 2
+
+
 class MenuError(RuntimeError):
     kind = 'menu_error'
 
@@ -159,14 +164,47 @@ def click(rt, item: MenuItem, *, allow_safe_only: bool = True,
     time.sleep(settle)
     if modal_open(rt):
         abort_if_modal(rt)
-        raise MenuError(f'点击 {name!r} 后出现了模态框，已 Escape 退出',
+        raise MenuError(f'点击 {name!r} 后出现了模态框，已停止（未按 Esc、未点确定）',
                         kind='modal_after_click')
     return {'clicked': name, 'at': (x, y)}
 
 
+#: 关掉弹出菜单用的「安全空白落点」（屏幕坐标）。
+#: 实测（2026-11-30 22:45，3/3）：菜单打开时点聊天头部空白 `(1000,100)` 能关掉菜单，
+#: 且不改变会话列表、不弹模态框。**绝不用 Esc**：面板/菜单打开时按 Esc 不关闭面板，
+#: 反而会叠出「确定退出登录？」确认框（见 docs/MENU-MAP.md 9.9）。
+MENU_DISMISS_POINT = (1000, 100)
+
+#: 关闭后确认菜单已消失的轮询次数上限（每次 0.2s）
+DISMISS_POLLS = 10
+
+
+def menu_open() -> bool:
+    """当前是否有弹出的菜单（`role=menu item` 是否存在）。"""
+    return bool(list_items(timeout=0.2))
+
+
+def dismiss(rt, *, settle: float = 0.3) -> bool:
+    """幂等关闭弹出菜单：点菜单外空白。**不使用 Esc**。
+
+    返回关闭后是否已无菜单。已经是关的也返回 True（幂等）。
+    点击落点固定在 `MENU_DISMISS_POINT`（聊天头部空白），
+    不会触达底部危险区、也不会改变会话列表。
+    """
+    if not menu_open():
+        return True
+    x, y = MENU_DISMISS_POINT
+    rt.x11.click(x, y)
+    for _ in range(DISMISS_POLLS):
+        time.sleep(settle / DISMISS_POLLS if settle else 0.05)
+        if not menu_open():
+            return True
+    return False
+
+
 def close(rt, settle: float = 0.4) -> None:
-    rt.key('Escape')
-    time.sleep(settle)
+    """兼容旧调用名：等同于 :func:`dismiss`，**不按 Esc**。"""
+    dismiss(rt, settle=settle)
 
 
 # --------------------------------------------------------------------------- #
@@ -255,7 +293,7 @@ def blockers() -> list[str]:
     return out
 
 
-def open_session_menu_robust(rt, session_row, *, attempts: int = 2,
+def open_session_menu_robust(rt, session_row, *, attempts: int = MAX_OPEN_ATTEMPTS,
                              poll_timeout: float = 2.0,
                              poll_interval: float = 0.2,
                              hover: float = 0.45) -> dict:
@@ -266,14 +304,18 @@ def open_session_menu_robust(rt, session_row, *, attempts: int = 2,
     2. 落点依次 left+150 / left+90 / 居中；
     3. 每个落点：move → 悬停 hover → click 3（move=False）→ **轮询** poll_timeout 秒；
     4. 轮询期间每 poll_interval 检查 AT-SPI 的 menu item，出现即返回；
-    5. 全部失败则返回诊断信息（不抛），由调用方决定是否重试。
+    5. 全部失败则**幂等关闭**（点空白，不按 Esc）后返回诊断信息（不抛）。
+
+    `attempts` 上限被 `MAX_OPEN_ATTEMPTS` 夹住：失败重试必须有上限，
+    否则会把界面点乱。调用方拿到 ``ok=False`` 应停止，不要无限重试。
     """
+    attempts = max(1, min(int(attempts), MAX_OPEN_ATTEMPTS))
     diag = {'attempts': [], 'blockers': blockers()}
     rect = session_row.rectangle()
     cy = rect.top + rect.height // 2
     points = [rect.left + 150, rect.left + 90, rect.left + rect.width // 2]
 
-    for attempt in range(attempts):
+    for _attempt in range(attempts):
         for x in points:
             # 动态重读矩形：列表可能因排序/滚动变化
             try:
@@ -296,7 +338,7 @@ def open_session_menu_robust(rt, session_row, *, attempts: int = 2,
                 seen += 1
                 time.sleep(poll_interval)
             diag['attempts'].append({'x': x, 'y': cy, 'ok': False, 'polls': seen})
-            rt.key('Escape')
-            time.sleep(0.2)
+            # 关掉可能残留的菜单：点空白，**不按 Esc**（Esc 会弹退出登录确认框）
+            diag['attempts'][-1]['dismissed'] = dismiss(rt)
     return {'ok': False, 'items': [], 'attempts': diag['attempts'],
             'blockers': diag['blockers']}
