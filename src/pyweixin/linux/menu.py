@@ -76,10 +76,16 @@ class MenuItem:
 
 
 def _fresh_walk():
-    """直接遍历 AT-SPI 桌面（不用缓存快照），返回所有 menu item。"""
+    """直接遍历 AT-SPI 桌面（不用缓存快照），返回所有 menu item。
+
+    **调用 get_desktop 前必须先探测总线**：没有会话总线时 glib 会 abort，
+    进程 core dump，Python 的 try/except 抓不到（见 atspi.bus_available）。
+    """
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi
+    from ..platform.linux import atspi as _atspi_mod
+    _atspi_mod.ensure_bus_env()
     Atspi.init()
     desktop = Atspi.get_desktop(0)
     items: list[MenuItem] = []

@@ -291,9 +291,12 @@ def _switch_pixels(rt, x: int, y: int, w: int, h: int) -> Optional[bool]:
 
 
 def _atspi():
+    """返回 Atspi 模块；**调用前先探测总线**，否则 get_desktop 会 abort。"""
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi
+    from ..platform.linux import atspi as _atspi_mod
+    _atspi_mod.ensure_bus_env()
     Atspi.init()
     return Atspi
 

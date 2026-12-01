@@ -33,6 +33,72 @@ _ROLE_ALIASES = {
 }
 
 
+def bus_available() -> tuple:
+    """探测 AT-SPI 总线是否可用，返回 ``(ok, reason)``。
+
+    **为什么必须先探测而不是 try/except**：没有会话总线时
+    `Atspi.get_desktop(0)` 会在 glib 层 `abort()`
+    （打印 `atspi-ERROR **: Couldn't connect to accessibility bus`），
+    **进程直接 core dump，Python 的 try/except 抓不到**。
+    所以只能"先探测、可用才调用"。
+
+    探测逻辑（全部是纯 Python，不碰 gi）：
+
+    1. 有 `DBUS_SESSION_BUS_ADDRESS` 且指向存在的 socket → 可用；
+    2. 没设但 `$XDG_RUNTIME_DIR/bus` 或 `/run/user/<uid>/bus` 存在
+       → 可用（并可由 :func:`ensure_bus_env` 自动补上环境变量）；
+    3. 都没有 → 不可用。
+
+    :return: ``(ok: bool, reason: str)``
+    """
+    import os
+
+    addr = os.environ.get('DBUS_SESSION_BUS_ADDRESS', '')
+    if addr.startswith('unix:path='):
+        path = addr[len('unix:path='):]
+        if os.path.exists(path):
+            return True, f'DBUS_SESSION_BUS_ADDRESS -> {path}'
+        return False, f'DBUS_SESSION_BUS_ADDRESS 指向不存在的 {path}'
+    if addr:
+        # 其它形式（tcp/abstract）无法用 os.path 判断，乐观放行
+        return True, f'DBUS_SESSION_BUS_ADDRESS={addr}'
+
+    candidates = []
+    xdg = os.environ.get('XDG_RUNTIME_DIR')
+    if xdg:
+        candidates.append(os.path.join(xdg, 'bus'))
+    candidates.append(f'/run/user/{os.getuid()}/bus')
+    for c in candidates:
+        if os.path.exists(c):
+            return True, f'会话总线在 {c}（环境变量未设，可用 ensure_bus_env 补上）'
+    return False, ('找不到会话总线：DBUS_SESSION_BUS_ADDRESS 未设，'
+                   f'且 {candidates} 都不存在')
+
+
+def ensure_bus_env() -> tuple:
+    """若环境变量没设但总线 socket 存在，就补上 `DBUS_SESSION_BUS_ADDRESS`。
+
+    :return: ``(ok, reason)``
+    """
+    import os
+
+    ok, reason = bus_available()
+    if not ok:
+        return False, reason
+    if os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
+        return True, reason
+    xdg = os.environ.get('XDG_RUNTIME_DIR')
+    candidates = []
+    if xdg:
+        candidates.append(os.path.join(xdg, 'bus'))
+    candidates.append(f'/run/user/{os.getuid()}/bus')
+    for c in candidates:
+        if os.path.exists(c):
+            os.environ['DBUS_SESSION_BUS_ADDRESS'] = f'unix:path={c}'
+            return True, f'已自动设置 DBUS_SESSION_BUS_ADDRESS=unix:path={c}'
+    return False, reason
+
+
 class AtspiUnavailable(RuntimeError):
     '''无障碍总线不可用(没装 at-spi2、没开 toolkit-accessibility、或没有会话总线)。'''
 
@@ -214,7 +280,17 @@ class AtspiSession:
         return self._scale
 
     # -- 应用 ------------------------------------------------------------- #
+    def _require_bus(self) -> None:
+        """调用 get_desktop 前必须确认总线可用，否则 glib 会 abort（core dump）。
+
+        见 :func:`bus_available` 的说明 —— 这是"崩溃 vs 异常"的分界线。
+        """
+        ok, reason = ensure_bus_env()
+        if not ok:
+            raise AtspiUnavailable(f'AT-SPI 总线不可用：{reason}')
+
     def applications(self) -> list[str]:
+        self._require_bus()
         Atspi = self.Atspi
         desktop = Atspi.get_desktop(0)
         names = []
@@ -231,6 +307,7 @@ class AtspiSession:
         cached = self._cache.get(app_name)
         if cached is not None and not force and (now - cached.taken_at) < self.cache_ttl:
             return cached
+        self._require_bus()
         Atspi = self.Atspi
         desktop = Atspi.get_desktop(0)
         app = None
