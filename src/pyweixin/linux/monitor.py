@@ -71,9 +71,16 @@ class Listener:
         "读不到"与"没变化"必须分开：前者说明监听已经不可信，需要有上限，
         否则"永远跳过"会变成第二种静默死亡。
 
-    可观测：`panel()` 返回计数与现场（跳过了几轮、最后成功是第几秒、
-    停止原因）。子类在 `poll()` 里：读不到 UI 调 `note_unavailable(reason)`，
-    成功读到调 `note_ok(elapsed)`。
+    "读不到"期间查登录态是**退避**的（第 1 轮必查，之后每
+    `LOGIN_PROBE_INTERVAL_ROUNDS` 轮一次，**不做指数退避**）。实测成本不对称：
+    在"跳过"轮里探测只要 **5–10ms**（紧跟在失败的整树重扫之后，快照缓存还热），
+    但**恢复当轮**的探测要自己建一次快照（**~2.8s**，因为快路径不建快照）。
+    所以退避省下的其实不多；它真正的价值是"不依赖'探测一定便宜'"，
+    以及给未来更贵的探针留余量。列表一恢复则**立刻**查一次（代价见上）。
+
+    可观测：`panel()` 返回计数与现场（跳过了几轮、登录态查了几次/省了几次、
+    最后成功是第几秒、停止原因）。子类在 `poll()` 里：读不到 UI 调
+    `note_unavailable(reason)`，成功读到调 `note_ok(elapsed)`。
     '''
 
     #: 连续多少轮读不到 UI 就放弃。默认 60 轮。**注意每轮真实成本**：会话列表
@@ -83,6 +90,10 @@ class Listener:
 
     #: 连续读不到 UI 多少**秒**就放弃（默认 5 分钟）。与轮数上限取"先到先算"。
     MAX_UNAVAILABLE_SECONDS = 300.0
+
+    #: "读不到"期间多久查一次登录态（退避）：第 1 轮必查，之后每 N 轮查一次。
+    #: **不许改成指数退避** —— 见 `_should_probe_login()`。
+    LOGIN_PROBE_INTERVAL_ROUNDS = 3
 
     #: 实测（2026-12-01）：单轮 `poll()` ≈ **10.5ms**（中位数，n=6）—— 会话列表
     #: 走「子树快照」快路径（只读缓存节点的直接子节点），不再整树重扫。
@@ -121,6 +132,9 @@ class Listener:
         self._gap_seconds: Optional[float] = None   # 当前这段"读不到"已经持续多久
         self._last_ok_at: Optional[float] = None   # 墙钟时间
         self._stop_reason = ''
+        #: 会话列表监听专用：实际查了几次登录态 / 因退避省了几次
+        self._login_probes = 0
+        self._login_probe_skipped = 0
 
     # -- 状态 ------------------------------------------------------------- #
     def panel(self) -> dict:
@@ -138,6 +152,8 @@ class Listener:
             'skip_limit': self.max_consecutive_unavailable,
             'skip_limit_seconds': self.max_unavailable_seconds,
             'gap_seconds': self._gap_seconds,
+            'login_probes': self._login_probes,
+            'login_probe_skipped': self._login_probe_skipped,
             'last_skip_reason': self._last_unavailable_reason,
             'last_ok_elapsed': self._last_ok_elapsed,
             'last_ok_at': self._last_ok_at,
@@ -312,19 +328,46 @@ class _SessionListener(Listener):
             logger.warning('is_logged_in() 调用失败，按"不在登录态"处理：%s', exc)
             return False
 
+    def _should_probe_login(self) -> bool:
+        '''这一轮"读不到"要不要去确认登录态？
+
+        第 1 轮**必查**（否则"未登录"永远发现不了），之后每
+        `LOGIN_PROBE_INTERVAL_ROUNDS` 轮查一次 —— 即**最多间隔 3 轮**。
+        刻意**不做指数退避**：1/2/4/8… 会退到"几分钟才查一次"，
+        等于把"未登录必停"这条废掉。
+        '''
+        if self._consecutive == 0:
+            return True
+        return self._consecutive % self.LOGIN_PROBE_INTERVAL_ROUNDS == 0
+
+    def _abandon_not_logged_in(self, note: str) -> None:
+        self._stop_reason = f'not_logged_in: {note}'
+        logger.warning('监听终止：%s', self._stop_reason)
+        raise ListenAbandoned(f'微信不在登录态（{note}）')
+
     def poll(self, elapsed: float) -> Optional[dict]:
         try:
             rows = self._rows()
         except Exception as exc:                    # noqa: BLE001
             if not self._is_unavailable(exc):
                 raise                               # 未登录/没启动/其它错误：照常抛
-            if not self._is_logged_in():
-                self._stop_reason = f'not_logged_in: {exc}'
-                logger.warning('监听终止：读不到会话列表，且当前不在登录态（%s）', exc)
-                raise ListenAbandoned(f'微信不在登录态（{exc}）') from exc
+            if self._should_probe_login():
+                self._login_probes += 1
+                if not self._is_logged_in():
+                    self._abandon_not_logged_in(str(exc))
+            else:
+                # 退避：这一轮省掉一次登录态检查（实测 5–10ms），但**照样**记一轮"读不到"
+                self._login_probe_skipped += 1
             # 已登录、只是列表暂时不可见：当"本轮无变化"，但**必须计数**。
             self.note_unavailable(f'会话列表当前不可见：{exc}', elapsed=elapsed)
             return None
+        if self._consecutive:
+            # 约束 2：列表一恢复就**立刻**确认一次登录态（不等下一个退避周期）。
+            # 列表能读本来就说明已登录，这里是防御性确认：万一客户端状态自相矛盾，
+            # 宁可停下报错，也不要带着可疑状态继续监听。
+            self._login_probes += 1
+            if not self._is_logged_in():
+                self._abandon_not_logged_in('会话列表恢复可读，但登录态检查为否')
         self.note_ok(elapsed)          # 这一轮确实读到了 UI
         current = signatures(rows)
         changed = diff_signatures(self._base, current)

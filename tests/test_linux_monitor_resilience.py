@@ -265,6 +265,109 @@ class TestConsecutiveSkipLimit(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------- #
+# 登录态探测的退避（第 1 轮必查，之后最多间隔 3 轮）
+# --------------------------------------------------------------------------- #
+class TestLoginProbeBackoff(unittest.TestCase):
+    '''每轮查一次登录态要整树快照 ~3s，所以要退避；但**不许退成"不查"**。
+
+    三条硬约束（见 `_SessionListener._should_probe_login`）：
+    ① 第 1 轮必查、之后最多间隔 `LOGIN_PROBE_INTERVAL_ROUNDS` 轮（不是指数退避）；
+    ② 列表一恢复**立刻**查一次；
+    ③ 5 分钟封顶仍然生效（两个上限互补，不是替代）。
+    '''
+
+    def test_backoff_limits_probe_frequency(self):
+        '''连续跳 20 轮：登录探测次数必须远小于 20（否则每轮 3s 白花）。'''
+        client = UnstableClient()
+        listener = make_listener(client, max_consecutive_unavailable=10_000,
+                                 max_unavailable_seconds=10_000.0)
+        client.gone = True
+        for _ in range(20):
+            self.assertIsNone(listener.poll(0.0))
+        panel = listener.panel()
+        # 第 1/4/7/10/13/16/19 轮各查一次
+        self.assertEqual(panel['login_probes'], 7, panel)
+        self.assertEqual(panel['login_probe_skipped'], 13, panel)
+        self.assertLess(panel['login_probes'], 20)
+        # 每次探测之后最多隔 LOGIN_PROBE_INTERVAL_ROUNDS 轮，不存在"越来越稀"
+        self.assertGreaterEqual(
+            panel['login_probes'],
+            -(-panel['skipped_rounds'] // listener.LOGIN_PROBE_INTERVAL_ROUNDS))
+
+    def test_backoff_is_not_exponential(self):
+        '''40 轮里探测次数应当线性增长（指数退避会明显更少）。'''
+        client = UnstableClient()
+        listener = make_listener(client, max_consecutive_unavailable=10_000,
+                                 max_unavailable_seconds=10_000.0)
+        client.gone = True
+        for _ in range(40):
+            listener.poll(0.0)
+        self.assertEqual(listener.panel()['login_probes'], 14)   # ceil(40/3)+1
+
+    def test_list_restored_probes_immediately(self):
+        '''列表恢复的那一轮必须马上查登录态，不能等下一个退避周期。'''
+        client = UnstableClient()
+        listener = make_listener(client)
+        client.gone = True
+        listener.poll(0.0)                 # 第 1 轮：探测（已登录）
+        listener.poll(0.0)                 # 第 2 轮：退避，不探测
+        panel = listener.panel()
+        self.assertEqual(panel['login_probes'], 1)
+        self.assertEqual(panel['login_probe_skipped'], 1)
+
+        client.gone = False                # 列表回来了
+        self.assertIsNone(listener.poll(0.0))
+        panel = listener.panel()
+        self.assertEqual(panel['login_probes'], 2, '恢复当轮必须立刻探测')
+        self.assertEqual(panel['consecutive_skipped'], 0)
+        self.assertIsNone(panel['gap_seconds'])
+
+    def test_logout_detected_within_backoff(self):
+        '''退避期间被登出：最迟在下一个探测轮发现（≤ LOGIN_PROBE_INTERVAL_ROUNDS）。'''
+        client = UnstableClient()
+        listener = make_listener(client, max_consecutive_unavailable=10_000,
+                                 max_unavailable_seconds=10_000.0)
+        client.gone = True
+        listener.poll(0.0)                 # 第 1 轮：探测 -> 已登录
+        client.logged_in = False           # 用户在 gap 里被登出
+        with self.assertRaises(ListenAbandoned) as ctx:
+            for i in range(1, listener.LOGIN_PROBE_INTERVAL_ROUNDS + 2):
+                listener.poll(0.0)
+                self.assertLess(i, listener.LOGIN_PROBE_INTERVAL_ROUNDS,
+                                '超过"最多间隔 N 轮"才报，说明退避退过头了')
+        self.assertIn('不在登录态', str(ctx.exception))
+        self.assertTrue(listener.panel()['stop_reason'].startswith('not_logged_in'))
+
+    def test_time_cap_still_applies_with_backoff(self):
+        '''约束 ③：退避生效时，5 分钟（这里用 30s）封顶照样会触发。'''
+        client = UnstableClient()
+        listener = make_listener(client, max_consecutive_unavailable=10_000,
+                                 max_unavailable_seconds=30.0)
+        self.assertIsNone(listener.poll(100.0))     # 成功，锚点 100s
+        client.gone = True
+        self.assertIsNone(listener.poll(110.0))     # gap 10s（顺便探测）
+        self.assertIsNone(listener.poll(120.0))     # gap 20s（退避，不探测）
+        with self.assertLogs('pyweixin.linux.monitor', level='WARNING'):
+            with self.assertRaises(ListenAbandoned):
+                listener.poll(131.0)                # gap 31s > 30s
+        panel = listener.panel()
+        self.assertEqual(panel['login_probes'], 1, '秒数封顶不该靠登录探测触发')
+        self.assertEqual(panel['gap_seconds'], 31.0)
+
+    def test_probe_interval_constant_is_three(self):
+        self.assertEqual(monitor.Listener.LOGIN_PROBE_INTERVAL_ROUNDS, 3)
+
+    def test_first_skip_always_probes(self):
+        '''约束 ①：第 1 轮必查（否则"未登录"永远发现不了）。'''
+        client = UnstableClient(logged_in=False)
+        listener = make_listener(client)
+        client.gone = True
+        with self.assertRaises(ListenAbandoned):
+            listener.poll(0.0)
+        self.assertEqual(client.login_calls, 1)
+
+
+# --------------------------------------------------------------------------- #
 # 边界 4：状态可查
 # --------------------------------------------------------------------------- #
 class TestPanelObservable(unittest.TestCase):
@@ -276,6 +379,7 @@ class TestPanelObservable(unittest.TestCase):
         for key in ('rounds', 'events', 'stop_requested', 'stop_reason',
                     'skipped_rounds', 'consecutive_skipped', 'skip_limit',
                     'skip_limit_seconds', 'gap_seconds',
+                    'login_probes', 'login_probe_skipped',
                     'last_skip_reason', 'last_ok_elapsed', 'last_ok_at'):
             self.assertIn(key, panel)
         self.assertIsNotNone(panel['last_ok_elapsed'])

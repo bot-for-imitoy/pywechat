@@ -146,7 +146,7 @@ wx.reset_session_list_stats()
 `session_rows()` 抛 `NotFoundError`。修复前 `Listener.run()` 没有人接，
 **监听循环直接终止** —— 用户以为还在监听，实际已经死了，而且不报错。
 
-现在 `poll()` 分三条路（`tests/test_linux_monitor_resilience.py` 23 例锁死）：
+现在 `poll()` 分三条路（`tests/test_linux_monitor_resilience.py` 30 例锁死）：
 
 | 情况 | 行为 |
 |---|---|
@@ -163,6 +163,26 @@ wx.reset_session_list_stats()
 每轮都要整树重扫（实测 ~3s），所以 60 轮在那种状态下约 2–4 分钟，
 真正的"多久算太久"由 5 分钟那条封顶。
 
+**"读不到"期间查登录态是退避的**：
+
+| 时机 | 是否查 `is_logged_in()` | 实测成本 |
+|---|---|---|
+| 这段"读不到"的**第 1 轮** | **必查**（不查的话"未登录"永远发现不了） | ~5–10 ms |
+| 之后每 `LOGIN_PROBE_INTERVAL_ROUNDS`=**3** 轮 | 查一次（**最多间隔 3 轮，不做指数退避**） | ~5–10 ms |
+| 列表**一恢复** | **立刻**查一次（不等下一个退避周期） | **~2.8 s**（要自建快照） |
+| 到 60 轮 / 5 分钟 | 放弃（两条上限与退避无关，照常兜底） | — |
+
+故意不用指数退避：1/2/4/8… 会退到"几分钟才查一次"，等于把"未登录必停"废掉。
+
+**成本是诚实的（2026-12-01 实测，n=5）**：跳过轮里的探测只要 5–10ms —— 它紧跟在
+失败的整树重扫之后，快照缓存（0.3s TTL）还是热的；失败的 `session_rows()` 本身
+要 2.8–3.6s，那才是每轮的大头。所以**退避省下的其实很少**，它的价值是"不依赖
+'探测一定便宜'"以及给将来更贵的探针留余量。反过来，**恢复当轮的探测要 ~2.8s**
+（快路径不建快照，探测得自己建一次），这是"必须马上确认登录态"的代价：
+切回微信后的第一次轮询会从 ~15ms 变成 ~2.8s，之后恢复 1s 节奏。
+这个场景只在用户主动切到「通讯录」时发生，属于罕见操作，**不值得**为此改
+AT-SPI 快照架构。
+
 **状态可查**：
 
 ```python
@@ -171,6 +191,7 @@ wx.Monitor.listen_on_sessionList(duration='60s', panel=panel)   # 门面也支�
 # 或 monitor.listen_on_session_list(client, ..., panel=panel)
 panel   # {'rounds':.., 'skipped_rounds':.., 'consecutive_skipped':..,
         #  'gap_seconds':.., 'skip_limit':60, 'skip_limit_seconds':300.0,
+        #  'login_probes':.., 'login_probe_skipped':..,   # 登录态查了几次 / 退避省了几次
         #  'last_skip_reason':.., 'last_ok_elapsed':.., 'last_ok_at':..,
         #  'stop_reason':..}
 ```
@@ -180,6 +201,7 @@ panel   # {'rounds':.., 'skipped_rounds':.., 'consecutive_skipped':..,
 
 ```
 [跳过] 切到通讯录 9s：rounds 19 skipped 2，线程仍活着；切回后 consecutive=0、stop_reason=duration
+[退避] 连续跳 20 轮：login_probes=7 / login_probe_skipped=13（不是 20 次，也不是指数退避）
 [放弃] max_consecutive_unavailable=2：抛 ListenAbandoned（连续 2 轮），panel skipped 2/2
 ```
 
