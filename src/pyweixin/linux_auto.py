@@ -139,6 +139,8 @@ class LinuxWeChat:
         #: None = 不限制收件人;frozenset = 只允许这些名字
         self.allowed_recipients: Optional[frozenset] = normalize_allowed_recipients(
             allowed_recipients)
+        #: 会话列表的子树快照缓存(惰性创建,见 `session_list_view()`)
+        self._session_list_view = None
 
     def _assert_allowed(self, friend: str) -> str:
         '''按实例级白名单校验(未启用白名单时是空操作)。'''
@@ -214,17 +216,82 @@ class LinuxWeChat:
         """会话列表项的原始元素（带 rect），供方向/定位类能力使用。
 
         只读、不点击。
+
+        注意：这条路径**仍然整树重扫**（需要每个元素的坐标与快照绑定），
+        要"只要名字"的高频读请用 `session_rows()`（走子树快照快速路径）。
         """
         return self._session_list().children()
+
+    # -- 会话列表:子树快照快速路径 ------------------------------------------ #
+    def _rescan_session_list(self):
+        """整树重扫一次会话列表，返回 ``(list 节点, [子项名字...])``。
+
+        这是快速路径的**慢路径**：只在冷启动或缓存失效时走。
+        异常语义与旧实现完全一致（找不到窗口 -> `NotStartError`，
+        找不到列表 -> `NotFoundError`），所以调用方不用改。
+        """
+        # 失效回退必须读实时树：0.3s 的 Snapshot 缓存会让我们把旧树又缓存一遍
+        session = getattr(self.backend, 'session', None)
+        if session is not None:
+            session.invalidate()
+        lst = self._session_list()
+        el = lst.resolve()
+        return el.node, [(item.window_text() or '') for item in el.children()]
+
+    def _list_extents(self, obj):
+        """缓存节点坐标（物理像素，与 `Node.x/y/w/h` 同一坐标系）。"""
+        from .platform.linux.atspi import screen_extents
+        x, y, w, h = screen_extents(obj)
+        scale = getattr(getattr(self.backend, 'session', None), 'scale', 1.0) or 1.0
+        if scale != 1.0:
+            x, y, w, h = (int(round(x * scale)), int(round(y * scale)),
+                          int(round(w * scale)), int(round(h * scale)))
+        return x, y, w, h
+
+    def session_list_view(self):
+        """会话列表的"缓存视图"（首次调用会整树重扫一次，之后只读缓存节点）。"""
+        if self._session_list_view is None:
+            from .Uielements import Lists
+            from .platform.linux.subtree import CachedSubtreeChildren
+            from .platform.selector import translate
+            self._session_list_view = CachedSubtreeChildren(
+                rescan=self._rescan_session_list,
+                selector=translate(Lists.ConversationList),
+                extents_fn=self._list_extents,
+            )
+        return self._session_list_view
+
+    def session_list_stats(self) -> dict:
+        """快速路径的计数（可观测性）。
+
+        形如::
+
+            {'fast_hits': 120, 'rescans': 3, 'fallbacks': 2,
+             'fallback_reasons': {'proxy_dead:GLib.Error': 1,
+                                  'identity_changed:list/会话->list/联系人': 1},
+             'last_fallback_reason': '...', 'last_fallback_at': 1764...}
+
+        `fallbacks` 只统计**校验失败导致的回退**，不含首次冷启动。
+        常驻 > 0 说明缓存经常失效（窗口重建 / 列表被换掉），值得查。
+        """
+        return self.session_list_view().stats.as_dict()
+
+    def reset_session_list_stats(self) -> None:
+        """清零计数（不影响缓存本身）。"""
+        self.session_list_view().reset_stats()
 
     def session_rows(self) -> list[str]:
         """枚举会话列表项的原始 name（形如 ``备注\\n预览\\n时间``）。
 
         只读、不点击。解析交给 `pyweixin.linux.empirical.parse_chat_row`，
         这样"格式怎么解析"与"怎么读 UI"分开，改版时只动前者。
+
+        **性能**：走"子树快照"快路径 —— 首次整树重扫（~2.5s）后缓存 list 节点，
+        之后只读该节点的直接子节点（实测 ~8ms；含有效性校验 < 20ms）。
+        校验不过（节点失效 / 身份变了 / 读到空）会**自动回退**整树重扫一次，
+        并记一次 fallback（见 `session_list_stats()`）。
         """
-        lst = self._session_list()
-        return [(item.window_text() or '') for item in lst.children()]
+        return self.session_list_view().names()
 
     @staticmethod
     def _norm_title(name: str) -> str:
@@ -604,6 +671,16 @@ def read_messages(count: int = 10) -> list[dict]:
 
 def capture_login_qrcode(path: str = 'qr_login.png') -> str:
     return client().capture_login_qrcode(path)
+
+
+def session_list_stats() -> dict:
+    '''会话列表快速路径的计数(单例视角)。见 `LinuxWeChat.session_list_stats`。'''
+    return client().session_list_stats()
+
+
+def reset_session_list_stats() -> None:
+    '''清零会话列表快速路径的计数(单例视角)。'''
+    client().reset_session_list_stats()
 
 
 # --------------------------------------------------------------------------- #

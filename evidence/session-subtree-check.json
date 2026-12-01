@@ -1,0 +1,71 @@
+{
+  "started_at": "2026-12-01T15:23:26",
+  "checks": {
+    "timing": {
+      "fast": {
+        "n": 5,
+        "samples_ms": [
+          16.4,
+          14.8,
+          17.6,
+          14.2,
+          13.5
+        ],
+        "median_ms": 14.8,
+        "min_ms": 13.5,
+        "max_ms": 17.6
+      },
+      "legacy_rescan": {
+        "n": 5,
+        "samples_ms": [
+          2256.6,
+          2149.3,
+          2457.6,
+          2201.6,
+          2688.6
+        ],
+        "median_ms": 2256.6,
+        "min_ms": 2149.3,
+        "max_ms": 2688.6
+      }
+    },
+    "consistency": {
+      "rows": 13,
+      "identical": true,
+      "authoritative_first": "25软工肖志鹏\n[1条] \n我做实验，跟你一组，你帮我占个位置\n15:22\n",
+      "fast_first": "25软工肖志鹏\n[1条] \n我做实验，跟你一组，你帮我占个位置\n15:22\n"
+    },
+    "scroll": {
+      "before_first": "25软工肖志鹏",
+      "after_first": "公众号",
+      "after_matches_snapshot": true,
+      "first_item_changed": true,
+      "restored_matches_before": true
+    },
+    "invalidate": {
+      "before_fast_hits": 1,
+      "raised_while_list_gone": "NotFoundError: 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+      "fallbacks_after": 1,
+      "last_fallback_reason": "not_showing",
+      "fallback_reasons": {
+        "not_showing": 1
+      },
+      "restored_matches_baseline": true,
+      "restored_rows": 13
+    },
+    "stats": {
+      "fast_hits": 1,
+      "rescans": 2,
+      "fallbacks": 1,
+      "fallback_reasons": {
+        "not_showing": 1
+      },
+      "last_fallback_reason": "not_showing",
+      "last_fallback_at": 1796109839.4267395
+    }
+  },
+  "warmup_first_call_s": 9.48,
+  "fallback_counter_api": "LinuxWeChat.session_list_stats() / pyweixin.linux_auto.session_list_stats()",
+  "failures": [],
+  "ok": true
+}

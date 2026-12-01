@@ -99,6 +99,43 @@ def ensure_bus_env() -> tuple:
     return False, reason
 
 
+#: 缓存的 Atspi 模块(避免每次 require_version)
+_ATSPI_MOD = None
+
+
+def _atspi_module():
+    global _ATSPI_MOD
+    if _ATSPI_MOD is None:
+        import gi
+        gi.require_version('Atspi', '2.0')
+        from gi.repository import Atspi
+        _ATSPI_MOD = Atspi
+    return _ATSPI_MOD
+
+
+def screen_extents(obj) -> tuple:
+    '''取一个 AT-SPI 对象的屏幕坐标 ``(x, y, w, h)``(96 DPI 逻辑坐标)。
+
+    这是**单点查询**,不会遍历子树 —— 用于"这个缓存节点还活着吗"这类
+    低成本校验(见 `platform.linux.subtree`)。坐标缩放由调用方处理。
+    '''
+    e = obj.get_extents(_atspi_module().CoordType.SCREEN)
+    return (e.x, e.y, e.width, e.height)
+
+
+def is_showing(obj) -> bool:
+    '''对象当前是否带 AT-SPI 的 ``SHOWING`` 状态位。
+
+    实测(2026-12-01,见 docs/VERIFIED-ASSUMPTIONS.md #20):控件被销毁后
+    Qt **不会**把对象标成 ``DEFUNCT``,名字/角色/子节点数量都还读得到旧值,
+    只有 ``SHOWING``/``VISIBLE`` 变 False、``get_extents()`` 变 ``0x0``。
+    所以这两条是判断"缓存节点还活着吗"的**唯一**可靠信号。
+    '''
+    st = obj.get_state_set()
+    return bool(st.contains(_atspi_module().StateType.SHOWING))
+
+
+
 class AtspiUnavailable(RuntimeError):
     '''无障碍总线不可用(没装 at-spi2、没开 toolkit-accessibility、或没有会话总线)。'''
 
