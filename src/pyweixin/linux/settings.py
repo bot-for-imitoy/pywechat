@@ -37,14 +37,25 @@ STYLE_OPTIONS = {0: '跟随系统', 1: '浅色模式', 2: '深色模式'}
 #: 「语言」下拉的选项 -> Windows `change_language(language)` 的枚举值
 LANGUAGE_OPTIONS = {0: '跟随系统', 1: '简体中文', 2: 'English', 3: '繁體中文'}
 
-#: 通知设置页的开关名（实测「通知」页）
+#: 通知设置页的开关名。
+#:
+#: 实测（2026-12-01）「通知」页只有 4 个 check box，名称是：
+#:   仅提醒朋友与我的互动 / 通知标记朋友圈 /
+#:   语音和视频通话通知声音 / 新消息通知声音
+#: 与 Windows `alert_map` 的 5 个键**不是一一对应**：
+#: Windows 有 Game（游戏）而 Linux 没有；Linux 的"仅提醒朋友与我的互动"
+#: 在 Windows 里对应 Interaction_only。这里做显式映射，缺的直接报错，
+#: 不假装成功。
 NOTIFICATION_KEYS = {
-    'newMessage': '新消息',
-    'Call': '语音和视频通话',
-    'Moments': '朋友圈',
-    'Game': '游戏',
-    'Interaction_only': '仅互动消息',
+    'newMessage': '新消息通知声音',
+    'Call': '语音和视频通话通知声音',
+    'Moments': '通知标记朋友圈',
+    'Interaction_only': '仅提醒朋友与我的互动',
+    # Windows 有、Linux 设置页没有对应开关 -> 显式标为不支持
 }
+
+#: Windows 有但 Linux 设置页不存在的通知键
+NOTIFICATION_UNSUPPORTED = ('Game',)
 
 
 class SettingsError(RuntimeError):

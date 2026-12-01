@@ -1104,11 +1104,22 @@ class Settings:
         settings.open_category(rt, '通知')
         results = {}
         for key, want in alert_map.items():
+            if key in settings.NOTIFICATION_UNSUPPORTED:
+                results[key] = {'ok': False, 'supported': False,
+                                'reason': f'Linux 设置页无对应开关（Windows 有）'}
+                continue
             label = settings.NOTIFICATION_KEYS.get(key)
             if label is None:
-                results[key] = {'ok': False, 'reason': f'未知通知键 {key!r}'}
+                results[key] = {'ok': False, 'supported': False,
+                                'reason': f'未知通知键 {key!r}，'
+                                          f'可用：{sorted(settings.NOTIFICATION_KEYS)}'}
                 continue
-            results[key] = settings.set_check(rt, label, bool(want))
+            try:
+                results[key] = dict(settings.set_check(rt, label, bool(want)),
+                                    supported=True)
+            except Exception as exc:
+                results[key] = {'ok': False, 'supported': True,
+                                'reason': str(exc)[:120]}
         return results
 
     @staticmethod
