@@ -1,13 +1,22 @@
-# One-pass live-run checklist (:99 release)
+# One-pass live-run checklist (:99 release) — **FINAL**
 
 > Execute **in order, in one exclusive session**. Started only on the explicit
 > release signal. Safety policy (boss, 2026-12-03): destructive/account-visible
-> steps stay commit-gated; **saving a note requires the boss's explicit
-> authorization before step 4**; anything that might leave the client modified
-> is either rolled back in-step or reported plainly as left-modified.
+> steps stay commit-gated; anything that might leave the client modified is
+> either rolled back in-step or reported plainly as left-modified.
+>
+> **Two authorizations pending (boss being asked 2026-12-04 evening); both are
+> OPT-IN steps and will be SKIPPED unless her explicit word is relayed:**
+> 1. **Notes flow (step 4)**: creating **and deleting** one test note
+>    (`livepass-测试-可删除`). Without her word: run only the read-only
+>    `save_notes` export, never `take_notes`.
+> 2. **`change_language` round-trip (step 8b, OPTIONAL)**: the recorded
+>    option (a) verification — 跟随系统 → 简体中文 → back, with screenshots at
+>    every step. Known defect: the 2nd dropdown open may leave a node-less
+>    282×177 popup and **may not switch back** — that risk is hers to accept.
 >
 > Baseline before starting: 117 implemented / 16 planned / 8 infeasible,
-> suite 670 green, tree clean at `fc592f3`+.
+> suite 670 green, tree clean at `d4867cb`+.
 
 ## 0. Preconditions (read-only, 2 min)
 - [ ] Confirm both login signals: WeChat window ≥ 800 px wide **and** AT-SPI `list '会话'` present with rows.
@@ -32,11 +41,18 @@
 - Rollback: close the note window; nothing saved.
 - Flip notes: `open_note` live-deferred → verified; `open_collections` re-verified.
 
-## 4. Notes flows — **BLOCKED on boss authorization**
-- `Collections.take_notes` **saves a visible note** in her client. Run **only** if she has explicitly authorized; preferred pattern: create note titled `livepass-测试-可删除` so she can delete it manually after.
-- `save_notes` (export to md) is read-only → safe to run: export 1 note to `/tmp/bl2-notes-test`, verify md file exists + non-empty, leave temp dir.
-- **Expected evidence**: md file path + first lines; note-window screenshots.
-- Rollback: delete temp exports; the created note (if any) is left with its obvious `livepass` title — deletion needs her action (deleting = destructive, not auto-run).
+## 4. Notes flows — **GATED on boss authorization (gate #1)**
+- **With her word**: `Collections.take_notes(text='livepass-测试-可删除')` →
+  verify the note appears → **delete that note** (deletion pre-authorized by the
+  same word; verify it's gone). Then `save_notes` export (read-only) to
+  `/tmp/bl2-notes-test`, verify md exists + non-empty.
+- **Without her word**: run ONLY the `save_notes` export half (read-only);
+  `take_notes` is skipped and reported as gated.
+- **Expected evidence**: note-window screenshots; note visible-then-gone pairs;
+  md file path + first lines.
+- Rollback: delete the `livepass` note (in-pass, if authorized); `rm -rf` the
+  temp exports. If deletion fails mid-way → report the note as left-behind with
+  its exact title.
 
 ## 5. Collections flows (read-only)
 - `Collections.cardLink_to_url(number=3, delete=False)` → dict of urls (or empty if no link cards — honest either way).
@@ -60,6 +76,20 @@
 - [ ] `open_add_friend_panel`: one more `快捷操作` attempt with hover; if the popup appears → dump items, dismiss. Else confirm fail-closed with 3-attempt evidence.
 - **Expected evidence**: either window/item dumps (→ then implement next code batch) or clean "absent/fail-closed" records to close those notes.
 - Rollback: dismiss any popped panels; no state change.
+
+## 8b. OPTIONAL — `change_language` round-trip — **GATED (gate #2)**
+- **Only with the boss's explicit word** (the recorded option (a) verification).
+- Steps: screenshot baseline → `Settings.change_language('简体中文')` (from 跟随系统) →
+  screenshot + verify UI switched → `change_language` back → screenshot + verify
+  restore. Every step screenshot-documented.
+- **Expected evidence**: 3+ screenshots (before/after/restore), registry note flips
+  from "partial, may not switch back" to a verified record — or to a precise
+  defect record if the known 2nd-dropdown failure reproduces.
+- **Rollback / known risk**: the documented defect — second dropdown open may
+  leave a node-less 282×177 popup and **the language may not switch back**. If
+  restore fails: stop immediately, report the exact UI language state, leave it
+  (manual restore in 设置→通用 is trivial for her). That residual risk is
+  pre-accepted **only** if she authorized this step.
 
 ## 9. Post-pass housekeeping
 - [ ] Verify message lists unchanged in touched chats (screenshots before/after pairs).
