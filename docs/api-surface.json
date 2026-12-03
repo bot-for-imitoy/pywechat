@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "ee1e6f7",
+  "git_head": "f8c2f55",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 99,
-      "planned": 34,
+      "implemented": 101,
+      "planned": 32,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 99,
-    "alignment_rate": 0.7444,
-    "alignment_rate_vs_total": 0.7021
+    "implemented": 101,
+    "alignment_rate": 0.7594,
+    "alignment_rate_vs_total": 0.7163
   },
   "entries": [
     {
@@ -2697,10 +2697,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "同上"
+        "note": "已实现（2026-12-03，合成像素单测）：近白/浅灰块扫描（r/g/b>220、两两差<15、命中>=5）与 Windows 一致；失败回退原坐标"
       }
     },
     {
@@ -2717,10 +2717,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "ffmpeg 截图 + RGB 判定"
+        "note": "已实现（2026-12-03，合成像素单测）：RGB 绿色启发式与 Windows _is_green_pixel 逐行一致；区域公式同款（双区域探测）；识别失败回退原坐标点击（Windows 同语义）；捕获走已验证的 x11.capture_rgb"
       }
     },
     {

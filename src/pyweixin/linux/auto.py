@@ -21,7 +21,8 @@ import time
 import warnings
 from typing import Optional
 
-from . import (actions, autoreply, chain, collections, compat, contacts, dismiss,
+from . import (actions, autoreply, chain, colormatch, collections, compat,
+               contacts, dismiss,
                empirical, friend_settings,
                history, media, mention, monitor, panels, parsing, pixels, search,
                sessions, settings, single_instance)
@@ -1521,6 +1522,23 @@ def _settings_combo(rt, which: str):
 @compat.finalize
 class ColorMatch:
     '''像素识别（绿色发送键 / 灰色省略号）。B 级：依赖截图。'''
+
+    @staticmethod
+    def click_green_send_button(rectangle, x_offset: int = 70,
+                                y_offset: int = 42) -> bool:
+        """识别并点击评论区绿色发送按钮（对应 Windows `utils.ColorMatch`）。
+
+        颜色识别失败回退原坐标点击（Windows 同语义）。
+        """
+        return colormatch.click_green_send_button(_rt(), rectangle, x_offset,
+                                                  y_offset)
+
+    @staticmethod
+    def click_gray_ellipsis_button(rectangle, x_offset: int = 70,
+                                   y_offset: int = 33) -> bool:
+        """识别并点击灰色省略号按钮（对应 Windows 同名）。失败回退原坐标。"""
+        return colormatch.click_gray_ellipsis_button(_rt(), rectangle, x_offset,
+                                                     y_offset)
 
 
 class _UtilsNamespace:

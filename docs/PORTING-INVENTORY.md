@@ -185,6 +185,9 @@
 > `auto.py`'s import block (restored + verified), one failed harmlessly at
 > compile; lesson recorded: **use the edit tool only**. Registry 97 → **99
 > implemented** (alignment **74.4%**); tests 625 → **634**.
+>
+> **Round log 14 (2026-12-04 00:3x, batch 10 — ColorMatch):**
+> `utils.ColorMatch.click_green_send_button` + `click_gray_ellipsis_button` **implemented with 8 synthetic-pixel unit tests** — the RGB heuristics (`_is_green_pixel` thresholds, near-white block scan, step-2 sampling, bbox gates) copied **line-for-line** from Windows; capture goes through the verified `x11.capture_rgb`; fail-to-fallback-coordinate semantics preserved. This is the pixel layer Moments flows will build on. Live-deferred per the :99 scheduling decision (naming line owns exclusive input). Registry 99 → **101 implemented** (alignment **75.9%**); tests 634 → **642**.
 
 ## 0. Method and evidence discipline
 
