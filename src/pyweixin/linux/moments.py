@@ -272,3 +272,146 @@ def like_posts(rt, recent: str = 'Today', with_name: bool = False,
         results.append({'row': parse_post_row(row.window_text()),
                         'committed': True, 'gray_matched': opened, **acted})
     return results
+
+
+# --------------------------------------------------------------------------- #
+# 好友朋友圈 / 笔记分享（对应 Windows `Moments.dump_friend_posts` /
+# `like_friend_posts` / `post_notes`）
+# --------------------------------------------------------------------------- #
+
+def open_friend_moments(rt, friend: str, *, timeout: float = 10.0):
+    """打开好友朋友圈（对应 Windows `Navigator.open_friend_moments`）。
+
+    链：资料页（已验证）-> 「朋友圈」行 -> 好友 feed。"""
+    from . import contacts
+    els = contacts.open_profile_pane(rt, friend, timeout=timeout)
+    row = None
+    for e in els:
+        if (e.window_text() or '').strip() == '朋友圈' and e.is_visible():
+            row = e
+    if row is None:
+        raise MomentsError('资料页里找不到「朋友圈」入口行')
+    r = row.rectangle()
+    rt.x11.click(r.center.x, r.center.y)
+    time.sleep(1.0)
+    return _feed_rows(rt)
+
+
+def _like_rows(rt, rows, callback, commit: bool) -> list:
+    """对一组帖子行走灰省略号 -> 赞/评论（like_posts/like_friend_posts 共用）。"""
+    results = []
+    for row in rows:
+        rect = row.rectangle()
+        opened = colormatch.click_gray_ellipsis_button(rt, rect)
+        time.sleep(0.6)
+        items = menu.list_items(timeout=1.5)
+        like_item = next((i for i in items if i.name.strip() in ('赞', '赞一下',
+                                                                 'Like')), None)
+        comment_text = (callback(row.window_text()) if callback else '') or ''
+        comment_item = next((i for i in items if '评论' in i.name), None)
+        if not commit:
+            menu.dismiss(rt)
+            results.append({'row': parse_post_row(row.window_text()),
+                            'committed': False, 'gray_matched': opened})
+            continue
+        acted = {}
+        if like_item is not None:
+            menu.click(rt, like_item, allow_safe_only=False)
+            acted['liked'] = True
+            time.sleep(0.5)
+        if comment_text and comment_item is not None:
+            menu.click(rt, comment_item, allow_safe_only=False)
+            time.sleep(0.5)
+            rt.paste_text(comment_text)
+            rt.x11.key('Return')
+            acted['commented'] = True
+        results.append({'row': parse_post_row(row.window_text()),
+                        'committed': True, 'gray_matched': opened, **acted})
+    return results
+
+
+def dump_friend_posts(rt, friend: str, number: int, save_detail: bool = False,
+                      target_folder: str = None, search_pages: int = None,
+                      is_maximize=None, close_weixin=None) -> list:
+    """采集好友朋友圈（对应 Windows `Moments.dump_friend_posts`）。
+
+    返回 ``[{'内容','图片数量','视频数量','发布时间'}]``（Windows 同形；
+    图/视频数量按行文本标记启发式计数，计不到为 0 —— 与 Windows 数子控件
+    的差异已记录）。`save_detail` 需图片/视频预览另存链路，未移植（显式报错）。
+    """
+    if save_detail:
+        raise NotImplementedError(
+            '[pyweixin.linux] dump_friend_posts(save_detail=True) 需预览另存链路，未移植')
+    rows = open_friend_moments(rt, friend)
+    texts = [(r.window_text() or '') for r in rows][:int(number) if number else None]
+    out = []
+    for t in texts:
+        p = parse_post_row(t)
+        out.append({'内容': p['content'] or p['name'],
+                    '图片数量': len(_IMG_MARK.findall(t)),
+                    '视频数量': len(_VID_MARK.findall(t)),
+                    '发布时间': p['time']})
+    return out
+
+
+_IMG_MARK = re.compile(r'\[?图片\]?')
+_VID_MARK = re.compile(r'\[?视频\]?')
+
+
+def like_friend_posts(rt, friend: str, number: int = None, callback=None,
+                      search_pages: int = None, is_maximize=None,
+                      close_weixin=None, *, commit: bool = True) -> list:
+    """给好友朋友圈点赞/评论（对应 Windows `Moments.like_friend_posts`）。
+
+    **点赞=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）。"""
+    rows = open_friend_moments(rt, friend)
+    sel = rows[:int(number)] if number else rows
+    return _like_rows(rt, sel, callback, commit)
+
+
+def post_notes(rt, content: str = None, files: list = None, text: str = None,
+               is_maximize=None, close_weixin=None, *,
+               commit: bool = True, timeout: float = 12.0) -> dict:
+    """新建笔记并分享到朋友圈（对应 Windows `Moments.post_notes`）。
+
+    链：`take_notes`（已实现）-> 笔记窗「更多」->「分享到朋友圈」-> 发布面板
+    -> ColorMatch 绿色发表。**分享=发朋友圈（账号可见动作）**：
+    commit=False 在最终发表前收手（单测钉死）。"""
+    from . import collections as _c
+    made = _c.take_notes(rt, content, files)
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    more = None
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in ('更多', 'More') and e.is_visible():
+            more = e
+    if more is None:
+        raise MomentsError('笔记窗里找不到「更多」按钮')
+    r = more.rectangle()
+    rt.x11.move(r.center.x, r.center.y); time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)
+    time.sleep(0.8)
+    items = menu.list_items(timeout=1.5)
+    share = next((i for i in items if '朋友圈' in i.name or '分享' in i.name), None)
+    if share is None:
+        menu.dismiss(rt)
+        raise MomentsError(f'「更多」菜单里没有分享到朋友圈：{[i.name for i in items]}')
+    if not commit:
+        menu.dismiss(rt)          # 不点分享 —— 发表链的第一步都不到达
+        return {'ok': True, 'committed': False, 'note_saved': made.get('ok'),
+                'note': '草稿已存笔记，未分享朋友圈'}
+    menu.click(rt, share, allow_safe_only=False)
+    time.sleep(1.0)
+    if text:
+        els = [e for e in rt.app_elements() if e.is_visible()]
+        field = _find_publish_edit(els)
+        if field is not None:
+            fr = field.rectangle()
+            rt.x11.click(fr.left + fr.width // 2, fr.top + fr.height // 2)
+            time.sleep(0.3)
+            rt.paste_text(text)
+    rect = _publish_item_rect(rt)
+    ok = colormatch.click_green_send_button(rt, rect)
+    time.sleep(0.8)
+    return {'ok': True, 'committed': True, 'green_matched': ok,
+            'note': '已分享到朋友圈（真发）'}

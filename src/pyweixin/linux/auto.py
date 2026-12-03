@@ -1314,6 +1314,38 @@ class Moments:
         return moments.like_posts(_rt(), recent, with_name, number, callback,
                                   commit=commit)
 
+    @staticmethod
+    def dump_friend_posts(friend: str, number: int, save_detail: bool = False,
+                          target_folder: str = None, search_pages: int = None,
+                          is_maximize=None, close_weixin=None):
+        """采集好友朋友圈（对应 Windows `Moments.dump_friend_posts`）。
+
+        返回 ``[{'内容','图片数量','视频数量','发布时间'}]``；`save_detail`
+        未移植（显式报错）。
+        """
+        return moments.dump_friend_posts(_rt(), friend, number, save_detail,
+                                         target_folder)
+
+    @staticmethod
+    def like_friend_posts(friend: str, number: int = None, callback=None,
+                          search_pages: int = None, is_maximize=None,
+                          close_weixin=None, *, commit: bool = True):
+        """给好友朋友圈点赞/评论（对应 Windows `Moments.like_friend_posts`）。
+
+        **点赞=账号可见动作**：commit=False 在点「赞」前收手。
+        """
+        return moments.like_friend_posts(_rt(), friend, number, callback,
+                                         commit=commit)
+
+    @staticmethod
+    def post_notes(content: str = None, files: list = None, text: str = None,
+                   is_maximize=None, close_weixin=None, *, commit: bool = True):
+        """新建笔记并分享到朋友圈（对应 Windows `Moments.post_notes`）。
+
+        **分享=发朋友圈（账号可见动作）**：commit=False 不点分享/发表。
+        """
+        return moments.post_notes(_rt(), content, files, text, commit=commit)
+
 
 @compat.finalize
 class Monitor:

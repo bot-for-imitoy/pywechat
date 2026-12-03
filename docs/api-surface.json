@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "d280e99",
+  "git_head": "dcee068",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 104,
-      "planned": 29,
+      "implemented": 107,
+      "planned": 26,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 104,
-    "alignment_rate": 0.782,
-    "alignment_rate_vs_total": 0.7376
+    "implemented": 107,
+    "alignment_rate": 0.8045,
+    "alignment_rate_vs_total": 0.7589
   },
   "entries": [
     {
@@ -1253,7 +1253,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S4",
-        "note": "文章列表在 Web 容器内"
+        "note": "部分实现（2026-12-04）：文章链接采集 collect_article_links 已按「复制链接」模式实现并单测（cardLink_to_url 同款已验证原语，只读）；**打开公众号主页**依赖 Navigator.search_official_account（planned：文章列表在 WeChatAppEx Web 容器，需真机取证），调用在该步抛可读 NotImplementedError -> 整体保持 planned"
       }
     },
     {
@@ -2319,10 +2319,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：资料页「朋友圈」行->好友 feed 采集；返回 {内容,图片数量,视频数量,发布时间}（Windows 同形；图/视频数按行文本标记启发式计数，与 Windows 数子控件的差异已记录）；save_detail 未移植（显式报错）；live-deferred"
       }
     },
     {
@@ -2366,10 +2366,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：与 like_posts 共用灰省略号->赞/评论链；**点赞=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）；live-deferred"
       }
     },
     {
@@ -2432,10 +2432,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：take_notes -> 笔记「更多」->「分享到朋友圈」-> 发布面板 -> ColorMatch 绿发表；**分享=发朋友圈**：commit=False 连分享项都不点（单测钉死）；live-deferred"
       }
     },
     {

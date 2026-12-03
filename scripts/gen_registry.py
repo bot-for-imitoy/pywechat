@@ -274,7 +274,10 @@ IMPLEMENTED = frozenset({
     'utils.ColorMatch.click_gray_ellipsis_button',
     'WeChatAuto.Moments.post_moments',
     'WeChatAuto.Moments.dump_recent_posts',
-    'WeChatAuto.Moments.like_posts',})
+    'WeChatAuto.Moments.like_posts',
+    'WeChatAuto.Moments.dump_friend_posts',
+    'WeChatAuto.Moments.like_friend_posts',
+    'WeChatAuto.Moments.post_notes',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

@@ -179,3 +179,74 @@ class TestFacade(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestMomentsTail(unittest.TestCase):
+    """dump_friend_posts / like_friend_posts / post_notes：策略与拆分。"""
+
+    def test_dump_friend_posts_shape(self):
+        rows = [FakeEl('list item', '张三\n内容[图片]\n今天 10:00',
+                       Rect(300, 100, 600, 80))]
+        rt = FakeRt(rows)
+        with mock.patch.object(M, 'open_friend_moments', lambda rt_, f: rows):
+            out = M.dump_friend_posts(rt, '张三', 5)
+        self.assertEqual(out[0]['图片数量'], 1)
+        self.assertIn('内容', out[0]['内容'])
+        self.assertEqual(out[0]['发布时间'], '今天 10:00')
+
+    def test_dump_friend_posts_save_detail_raises(self):
+        with self.assertRaises(NotImplementedError):
+            M.dump_friend_posts(FakeRt([]), '张三', 1, save_detail=True)
+
+    def test_like_friend_posts_commit_false_never_clicks_like(self):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        rt = FakeRt([row])
+        clicked = []
+        with mock.patch.object(M, 'open_friend_moments', lambda rt_, f: [row]), \
+             mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
+                               lambda rt_, rect: True), \
+             mock.patch.object(M.menu, 'list_items',
+                               lambda **k: [MenuItem('赞', 10, 10, 40, 20)]), \
+             mock.patch.object(M.menu, 'click',
+                               lambda rt_, it, **k: clicked.append(it.name)), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None):
+            out = M.like_friend_posts(rt, '张三', number=1, commit=False)
+        self.assertFalse(out[0]['committed'])
+        self.assertEqual(clicked, [])
+
+    def test_post_notes_commit_false_never_shares(self):
+        more = FakeEl('button', '更多', Rect(1450, 179, 24, 24))
+        rt = FakeRt([more])
+        clicked = []
+        with mock.patch('pyweixin.linux.collections.take_notes',
+                        lambda rt_, *a, **k: {'ok': True}), \
+             mock.patch.object(M.menu, 'list_items',
+                               lambda **k: [MenuItem('分享到朋友圈', 10, 10, 80, 20)]), \
+             mock.patch.object(M.menu, 'click',
+                               lambda rt_, it, **k: clicked.append(it.name)), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None), \
+             mock.patch.object(M.colormatch, 'click_green_send_button',
+                               lambda rt_, rect: True):
+            out = M.post_notes(rt, content='x', commit=False)
+        self.assertFalse(out['committed'])
+        self.assertEqual(clicked, [])          # 「分享到朋友圈」绝不被点
+
+    def test_post_notes_commit_true_runs_share_chain(self):
+        more = FakeEl('button', '更多', Rect(1450, 179, 24, 24))
+        edit = FakeEl('text', '', Rect(400, 250, 500, 200))
+        post = FakeEl('button', '发表', Rect(300, 150, 80, 30))
+        rt = FakeRt([more, edit, post])
+        clicked = []
+        green = []
+        with mock.patch('pyweixin.linux.collections.take_notes',
+                        lambda rt_, *a, **k: {'ok': True}), \
+             mock.patch.object(M.menu, 'list_items',
+                               lambda **k: [MenuItem('分享到朋友圈', 10, 10, 80, 20)]), \
+             mock.patch.object(M.menu, 'click',
+                               lambda rt_, it, **k: clicked.append(it.name)), \
+             mock.patch.object(M.colormatch, 'click_green_send_button',
+                               lambda rt_, rect: green.append(1) or True):
+            out = M.post_notes(rt, content='x', text='hi', commit=True)
+        self.assertTrue(out['committed'])
+        self.assertEqual(clicked, ['分享到朋友圈'])
+        self.assertEqual(len(green), 1)

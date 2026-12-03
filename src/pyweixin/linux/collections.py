@@ -341,3 +341,48 @@ def _close_window(rt, win) -> None:
                 rt.x11.click(r.center.x, r.center.y)
                 time.sleep(0.5)
                 return
+
+
+# --------------------------------------------------------------------------- #
+# 公众号文章链接（对应 Windows `Collections.collect_offAcc_articles`）
+# --------------------------------------------------------------------------- #
+
+def collect_article_links(rt, number: int = 5, delay: float = 1.5) -> dict:
+    """对当前可见的文章卡片逐个右键「复制链接」-> 剪贴板读 url。
+
+    与 `cardLink_to_url` 同一复制链接模式（真机验证过的菜单+剪贴板原语）。
+    返回 ``{url: 标题}``。**只读**（不点收藏/关注）。"""
+    rows = collection_rows(rt)
+    links: dict = {}
+    copied = 0
+    for row in rows:
+        if copied >= int(number):
+            break
+        items = menu.open_message_menu(rt, row)
+        copy = next((i for i in items if i.name.strip() in ('复制链接', '拷贝链接',
+                                                            '复制网址')), None)
+        if copy is None:
+            menu.dismiss(rt)
+            time.sleep(0.2)
+            continue
+        menu.click(rt, copy, allow_safe_only=False)
+        time.sleep(max(0.1, delay))
+        url = (rt.x11.clipboard_text_or_none() or '').strip()
+        if url:
+            links[url] = _strip_timestamp(row.window_text() or '')
+            copied += 1
+    return links
+
+
+def collect_offAcc_articles(rt, name: str, number: int = 5, delay: float = 1.5,
+                            is_maximize=None, close_weixin=None) -> dict:
+    """获取公众号文章链接（对应 Windows `Collections.collect_offAcc_articles`）。
+
+    ⚠ **部分实现**：文章链接采集（`collect_article_links`）已按复制链接模式
+    实现并单测；**打开公众号主页**那一步依赖 `Navigator.search_official_account`
+    （planned：文章列表在 WeChatAppEx Web 容器内，需真机取证）——该步调用会
+    抛出带可读原因的 NotImplementedError。注册表保持 planned。
+    """
+    from .auto import Navigator
+    Navigator.search_official_account(name, load_delay=delay)   # planned: 会抛可读错误
+    return collect_article_links(rt, number, delay)

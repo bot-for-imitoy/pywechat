@@ -199,6 +199,20 @@
 > `like_friend_posts` / `post_notes` remain as thin compositions for the next
 > batch. Live-deferred per the :99 scheduling. Registry 101 → **104
 > implemented** (alignment **78.2%**); tests 642 → **651**.
+>
+> **Round log 16 (2026-12-04 01:2x, batch 12 — Moments tail):**
+> `dump_friend_posts` + `like_friend_posts` + `post_notes` **implemented with
+> the full suites (28 tests across moments+collections)** — friend-feed
+> variants share the like/dump loops; `post_notes` chains the implemented
+> `take_notes` → 更多 → 分享到朋友圈 → ColorMatch green key. **Commit gates
+> pinned**: `commit=False` never clicks 分享到朋友圈 / 赞. `dump_friend_posts`
+> returns Windows's dict shape (图片/视频数量 by text-marker heuristic — the
+> Windows-vs-Linux counting difference is documented). `collect_offAcc_articles`:
+> the article-link core (`collect_article_links`, the verified 复制链接
+> pattern) is in and tested, but the OA-page open depends on the planned
+> `search_official_account` (Web container) — it raises with a readable reason,
+> and the function **stays `planned`** end-to-end. Alignment **crosses 80%**:
+> registry 104 → **107 implemented** (80.5%); tests 651 → **658**.
 
 ## 0. Method and evidence discipline
 

@@ -259,3 +259,32 @@ class TestNotes(unittest.TestCase):
         from pyweixin.linux.auto import Collections
         self.assertTrue(callable(Collections.take_notes))
         self.assertTrue(callable(Collections.save_notes))
+
+
+class TestArticleLinks(unittest.TestCase):
+    def test_collect_article_links_copy_pattern(self):
+        lst = FakeEl('list', '收藏', Rect(260, 140, 800, 700),
+                     children=make_rows('文章A 2026年12月4日', '文章B 2026年12月3日'))
+        rt = FakeRt([lst], text='https://mp.weixin.qq.com/s/abc')
+
+        def fake_open(rt_, row, **k):
+            return [MenuItem('复制链接', 10, 10, 80, 20)]
+
+        n = {'i': 0}
+
+        def fake_click(rt_, it, **k):
+            n['i'] += 1
+            rt_.x11._text = f'https://mp.weixin.qq.com/s/{n["i"]}'
+
+        with mock.patch.object(C.menu, 'open_message_menu', fake_open), \
+             mock.patch.object(C.menu, 'click', fake_click), \
+             mock.patch.object(C.menu, 'dismiss', lambda rt_, **k: None):
+            out = C.collect_article_links(rt, number=2, delay=0)
+        self.assertEqual(len(out), 2)          # 每篇 url 不同 -> 两条
+        self.assertIn('文章A', out['https://mp.weixin.qq.com/s/1'])
+
+    def test_offacc_partial_dependency_raises(self):
+        # 打开公众号依赖 planned 的 search_official_account -> 可读 NotImplementedError
+        from pyweixin.linux import collections as Cc
+        with self.assertRaises(NotImplementedError):
+            Cc.collect_offAcc_articles(FakeRt([]), '某号', 1)
