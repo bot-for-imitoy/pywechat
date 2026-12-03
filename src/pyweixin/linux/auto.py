@@ -800,6 +800,33 @@ class Navigator:
         return settings.open_settings(_rt())
 
     @staticmethod
+    def open_moments(is_maximize: Optional[bool] = None,
+                     close_weixin: Optional[bool] = None):
+        """打开朋友圈（对应 Windows `Navigator.open_moments`）。
+
+        侧边栏「朋友圈」入口（post_moments/dump_recent_posts 同链）。⚠ 帖子
+        内的 Web 内容（图片/链接卡）可读性受 Web 容器限制（旧注 a11y 标记）。
+        """
+        return moments.open_moments(_rt())
+
+    @staticmethod
+    def open_chatSearch_window(keyword: str = None,
+                               window_maximize: Optional[bool] = None,
+                               is_maximize: Optional[bool] = None,
+                               close_weixin: Optional[bool] = None):
+        """打开聊天记录搜索窗口（对应 Windows `Navigator.open_chatSearch_window`）。
+
+        ⚠ 入口差异（已记录）：Windows 走顶部搜索框；Linux 走**已真机确认的**
+        聊天信息面板「查找聊天内容」按钮（1172,247）。对当前会话操作；
+        `keyword` 只粘贴不回车（纯浏览，search.search 同安全约定）。
+        """
+        rt = _rt()
+        friend = rt.current_chat()
+        if not friend:
+            raise LinuxRuntimeError('not_found', '当前没有打开的会话')
+        return history.open_chat_search(rt, friend, keyword)
+
+    @staticmethod
     def open_friend_moments(friend: str, search_pages: Optional[int] = None,
                             is_maximize: Optional[bool] = None,
                             close_weixin: Optional[bool] = None):

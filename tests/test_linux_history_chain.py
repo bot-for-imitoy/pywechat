@@ -8,6 +8,7 @@
 '''
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -278,3 +279,62 @@ class TestFacadeWiring(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestChatSearch(unittest.TestCase):
+    def test_open_chat_search_clicks_find_content_and_window(self):
+        from pyweixin.linux import history as H
+        btn = FakeEl('button', '查找聊天内容', Rect(1172, 247, 210, 30))
+        win = FakeEl('frame', '与"A"的聊天记录', Rect(519, 139, 560, 720))
+        rt = FakeRt([btn])
+        state = {'opened': False}
+
+        def els():
+            return [btn, win] if state['opened'] else [btn]
+
+        rt.app_elements = els
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y)
+            if (x, y) == (1277, 262):
+                state['opened'] = True
+        rt.x11.click = click
+        with mock.patch('pyweixin.linux.panels.open_chat_info', lambda rt_: None), \
+             mock.patch.object(H, '_ensure_chat_view_open', lambda rt_, f: None):
+            out = H.open_chat_search(rt, 'A', timeout=1.0, poll=0.01)
+        self.assertIn(('click', 1277, 262), rt.x11.calls)
+        self.assertTrue(any((e.window_text() or '') == '与"A"的聊天记录'
+                            for e in out))
+
+    def test_keyword_pasted_without_enter(self):
+        from pyweixin.linux import history as H
+        btn = FakeEl('button', '查找聊天内容', Rect(1172, 247, 210, 30))
+        win = FakeEl('frame', '搜索', Rect(519, 139, 560, 720))
+        search = FakeEl('text', '搜索', Rect(560, 160, 300, 26))
+        rt = FakeRt([btn])
+        state = {'opened': False}
+
+        def els():
+            return [btn, win, search] if state['opened'] else [btn]
+
+        rt.app_elements = els
+        rt.pasted = []
+        rt.paste_text = lambda t: rt.pasted.append(t)
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y)
+            state['opened'] = True
+        rt.x11.click = click
+        with mock.patch('pyweixin.linux.panels.open_chat_info', lambda rt_: None), \
+             mock.patch.object(H, '_ensure_chat_view_open', lambda rt_, f: None):
+            H.open_chat_search(rt, 'A', keyword='你好', timeout=1.0, poll=0.01)
+        self.assertEqual(rt.pasted, ['你好'])
+        self.assertNotIn(('key', 'Return'), rt.x11.calls)   # 绝不回车
+
+    def test_missing_button_raises(self):
+        from pyweixin.linux import history as H
+        rt = FakeRt([FakeEl('label', '别的', Rect(1, 1, 10, 10))])
+        with mock.patch('pyweixin.linux.panels.open_chat_info', lambda rt_: None), \
+             mock.patch.object(H, '_ensure_chat_view_open', lambda rt_, f: None):
+            with self.assertRaises(H.HistoryWindowNotFound):
+                H.open_chat_search(rt, 'A', timeout=0.2, poll=0.01)

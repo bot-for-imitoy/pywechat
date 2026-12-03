@@ -235,6 +235,17 @@
 > `get_serAcc_info`/`get_offAcc_info`), so ser/offAcc detail return the same
 > slice — noted, not hidden. Registry 112 → **115 implemented** (alignment
 > **86.5%**); tests 663 → **666**.
+>
+> **Round log 19 (2026-12-04 02:3x, batch 15 — final wiring + chat-search):**
+> Final drift sweep found one more unwired helper (`moments.open_moments`
+> behind a stub — same class as `open_settings`); wired + flipped with the
+> Web-content caveat preserved. `Navigator.open_chatSearch_window` implemented
+> via the **live-confirmed** chat-info `查找聊天内容` entry (Windows uses the
+> top-search route — divergence recorded); keyword is pasted-only, never
+> submitted (the `search.search` safety contract). Registry 115 → **117
+> implemented** (alignment **88.0%**); tests 666 → **669**. Code-side is now
+> complete except the classified blockers (Web-container probes, UI states,
+> policy gates, one permanent API gap).
 
 ## 0. Method and evidence discipline
 

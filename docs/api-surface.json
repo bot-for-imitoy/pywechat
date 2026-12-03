@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "bf7d9f4",
+  "git_head": "6f85803",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 115,
-      "planned": 18,
+      "implemented": 117,
+      "planned": 16,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 115,
-    "alignment_rate": 0.8647,
-    "alignment_rate_vs_total": 0.8156
+    "implemented": 117,
+    "alignment_rate": 0.8797,
+    "alignment_rate_vs_total": 0.8298
   },
   "entries": [
     {
@@ -142,10 +142,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "搜索窗口结构需适配"
+        "note": "已实现（2026-12-04，单测）：⚠ 入口差异已记录——Windows 走顶部搜索框，Linux 走**真机确认过**的聊天信息面板「查找聊天内容」(1172,247) -> 聊天记录/搜索窗；keyword 只粘贴不回车（纯浏览，search.search 同安全约定）；对当前会话操作；live-deferred"
       }
     },
     {
@@ -360,10 +360,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "需 --force-renderer-accessibility 才有 a11y 树"
+        "note": "已实现（2026-12-04，接线）：侧边栏「朋友圈」入口（post_moments/dump_recent_posts 同链）；⚠ 帖子内 Web 内容（图片/链接卡）可读性受 Web 容器限制（旧注 a11y 标记保留）；live-deferred"
       }
     },
     {

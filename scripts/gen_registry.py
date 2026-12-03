@@ -285,7 +285,9 @@ IMPLEMENTED = frozenset({
     'Tools.is_sns_at_bottom',
     'WeChatAuto.Contacts.get_wecom_friends_detail',
     'WeChatAuto.Contacts.get_serAcc_detail',
-    'WeChatAuto.Contacts.get_offAcc_detail',})
+    'WeChatAuto.Contacts.get_offAcc_detail',
+    'Navigator.open_moments',
+    'Navigator.open_chatSearch_window',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

@@ -299,3 +299,63 @@ def _grid_items(rt, frame) -> list:
         except Exception:
             continue
     return out
+
+
+def open_chat_search(rt, friend: str, keyword: str = None, *,
+                     timeout: float = 10.0, poll: float = 0.3):
+    """打开聊天记录搜索窗口（对应 Windows `Navigator.open_chatSearch_window`）。
+
+    链（入口已真机确认）：开「聊天信息」面板 -> 点 `查找聊天内容` (1172,247)
+    -> 聊天记录/搜索窗口（与 open_chat_history 同族的独立窗）。可选输关键词
+    （Clipboard 粘贴；**不按回车** —— 与 `search.search` 同安全约定，纯浏览）。
+    """
+    from . import panels
+    _ensure_chat_view_open(rt, friend)
+    panels.open_chat_info(rt)
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    btn = None
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() == '查找聊天内容' and e.is_visible():
+            btn = e
+    if btn is None:
+        raise HistoryWindowNotFound('聊天信息面板里找不到「查找聊天内容」按钮')
+    r = btn.rectangle()
+    rt.x11.move(r.center.x, r.center.y); time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)
+    t0 = time.monotonic()
+    win = None
+    while time.monotonic() - t0 < timeout:
+        for e in rt.app_elements():
+            role = (getattr(e, 'role', '') or '').lower()
+            name = (e.window_text() or '')
+            if role in ('frame', 'dialog', 'window') and e.is_visible() \
+                    and ('聊天记录' in name or '搜索' in name or '查找' in name):
+                win = e
+                break
+        if win is not None:
+            break
+        time.sleep(poll)
+    if win is None:
+        raise HistoryWindowNotFound('点「查找聊天内容」后搜索窗口未出现')
+    if keyword:
+        # 纯浏览：只粘贴关键词进搜索框，不回车（search.search 同安全约定）
+        els = [e for e in rt.app_elements() if e.is_visible()]
+        for e in els:
+            if (getattr(e, 'role', '') or '').lower() in ('text', 'entry') \
+                    and '搜索' in (e.window_text() or '') and e.is_visible():
+                rr = e.rectangle()
+                rt.x11.click(rr.center.x, rr.center.y)
+                time.sleep(0.2)
+                rt.paste_text(keyword)
+                break
+    return [e for e in rt.app_elements() if e.is_visible()]
+
+
+def _ensure_chat_view_open(rt, friend):
+    """确保目标会话已开（open_chat_search 的前置）。"""
+    from . import contacts
+    contacts._ensure_chat_view(rt)
+    rt.open_chat(friend)
+    import time as _t
+    _t.sleep(0.5)
