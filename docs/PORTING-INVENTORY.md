@@ -13,6 +13,11 @@
 > `src/pyweixin/linux/_registry.py` (AST-generated from the Windows source), 
 > `docs/WIN32-PARITY.md`, `docs/MENU-MAP.md`, `docs/windows-only-inventory.md`, and
 > fresh empirical probes against real WeChat (wechat-bin 4.13.x on Xvfb :99).
+>
+> **Round log (2026-12-03):** bottom-layer gaps BL-2/BL-3/BL-4/BL-5 are **ported and
+> tested** (commits `b81104b` `feat(system)`, `d5638f6` `feat(dialogs)`): full
+> `WinSettings.SystemSettings` (15/15) + `utils.NativeChooseFolder`; tests 462 → **516**.
+> BL-1 stays substituted (no bus data, §0.1) and BL-9 stays mechanical UI-flow work.
 
 ## 0. Method and evidence discipline
 
@@ -53,8 +58,8 @@ recover a UIA-only property. This fact drives BL-1 below and the group-member an
 | Windows public functions (registry) | 141 | WeChatAuto 70, Tools 31, utils 13, Navigator 27 |
 | `WinSettings.SystemSettings` (not in registry) | 15 | system/audio/clipboard file layer |
 | **Total Windows-side functions** | **156** | |
-| already on Linux (implemented + verified) | 66 (registry) + 4 (SystemSettings capability present, §5) | |
-| missing but feasible ("planned") | 67 + 11 | 4 plain ports + 7 blocked on BL-3/4/5 (§4) |
+| already on Linux (implemented + verified) | 67 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
+| missing but feasible ("planned") | 66 | BL-1 substitutes + BL-9 mechanical ports (§4) |
 | infeasible in this environment | 8 | §6, device/container limits |
 
 Per-registry alignment rate: 66/133 feasible = 49.6% (`docs/api-surface.json`).
@@ -88,10 +93,10 @@ pycaw/sounddevice/SetThreadExecutionState/DPI (8), screenshots (pyautogui → ff
 | BL-0 | UIA tree: `child_window/children/descendants/window_text/...` (~900) | AT-SPI snapshot + `LinuxElement` (`platform/linux/{atspi,element,subtree}.py`) | ✅ done (session-list fast path 15–20 ms) |
 | BL-0b | input: `click_input/type_keys/set_text` (pyautogui 161) | XTest via `platform/linux/x11.py` | ✅ done (no `Action.DoAction` — crashes) |
 | BL-1 | UIA identity: `class_name()` (47), `automation_id()` (11), `runtime_id`, FullDescription 30159 | **no bus data** (see §0.1) → substituted by role/name/structure heuristics (`linux/parsing.py`, `empirical.py`) | ⚠️ substituted, some features blocked (§4 BL-1) |
-| BL-2 | native file dialog `FindWindow('#32770')` + `utils.NativeChooseFolder` | GTK/portal file dialog driving | ❌ missing (`save_media`, `NativeChooseFolder`) |
-| BL-3 | clipboard **read**: `GetClipboardData` CF_BITMAP/CF_DIB (images), CF_HDROP (files) | X11 selection **read** of `image/png` and `text/uri-list` | ❌ missing (write side ✅ `set_clipboard_text/uris/png`) |
-| BL-4 | audio: `pycaw` volume + `sounddevice` default output | `pactl` (PulseAudio/PipeWire) | ❌ missing (`set_system_volume`, `get_default_output`) |
-| BL-5 | `SetThreadExecutionState` (prevent sleep/lock during listens) | X11 DPMS/screensaver inhibit (`xset -dpms s off`, `systemd-inhibit`) | ❌ missing (`open_listening_mode`) |
+| BL-2 | native file dialog `FindWindow('#32770')` + `utils.NativeChooseFolder` | GTK/portal file dialog driving | ✅ **ported 2026-12-03** (`linux/dialogs.py`; untested against a live save flow — noted in registry) |
+| BL-3 | clipboard **read**: `GetClipboardData` CF_BITMAP/CF_DIB (images), CF_HDROP (files) | X11 selection **read** of `image/png` and `text/uri-list` | ✅ **ported 2026-12-03** (`x11.get_clipboard_uris/get_clipboard_image`, live-verified on real X) |
+| BL-4 | audio: `pycaw` volume + `sounddevice` default output | `pactl` (PulseAudio/PipeWire) | ✅ **ported 2026-12-03** (unit-tested; live skipped — no audio server in sandbox) |
+| BL-5 | `SetThreadExecutionState` (prevent sleep/lock during listens) | X11 DPMS/screensaver inhibit (`xset -dpms s off`, `systemd-inhibit`) | ✅ **ported 2026-12-03** (xset path + systemd-inhibit fallback, live-verified fallback) |
 | BL-6 | `winreg` InstallPath/Version (9) | fixed `/opt/wechat` + binary version scan (`linux/paths.py`) | ✅ done (verified) |
 | BL-7 | `win32gui` window mgmt: SendMessage maximize/restore/minimize, HWND_TOPMOST, MoveWindow, GetSystemMetrics, EnumWindows, IsWindowVisible (22) | X11/EWMH: `windows()/find_window/resize_window/focus_window/remove_window_above` (`x11.py`), `xdotool` | 🟡 mostly done; `cancel_pin` degrades gracefully without a WM |
 | BL-8 | embedded Chromium (WeChatAppEx) content: Moments/Channels/MiniProgram | same container on Linux; a11y tree unreliable headless | ⛔ container limit, not a porting gap |
@@ -114,26 +119,26 @@ Windows registry names. This is the work list for step 3, **function by function
 * unread detection in `check_new_messages` / `scan_for_new_messages` / `listen_on_*` —
   ✅ already substituted by `[N条]` text + row diff (miss window quantified: interval+10.5 ms).
 
-### BL-2 (native dialog driver) — implement
+### BL-2 (native dialog driver) — ✅ ported 2026-12-03 (commit d5638f6)
 * `utils.NativeChooseFolder` (Windows: drives `#32770` "选择文件夹") → GTK/portal dialog.
 * `Messages.save_media` (right-click → 另存为 → dialog) and other 另存为 flows.
 * Bottom-layer work: locate the GTK dialog window via AT-SPI, type path into the location
   bar (Ctrl+L / GTK entry), confirm; treat unknown dialog toolkits fail-closed.
 
-### BL-3 (clipboard read) — implement
+### BL-3 (clipboard read) — ✅ ported 2026-12-03 (commit b81104b)
 * `WinSettings.SystemSettings.save_pasted_image` (Windows: `GetClipboardData(CF_BITMAP)`)
   → read `image/png`/`image/bmp` selection and write file.
 * `SystemSettings.save_pasted_video` / `save_pasted_file` (Windows: `CF_HDROP`) → parse
   `text/uri-list` selection and copy/move files.
 * Unblocks: `Moments.dump_*` image saving, any "save what is on the clipboard" flow.
 
-### BL-4 (audio) — implement
+### BL-4 (audio) — ✅ ported 2026-12-03 (commit b81104b)
 * `SystemSettings.set_system_volume` (pycaw `IAudioEndpointVolume`) → `pactl set-sink-volume`.
 * `SystemSettings.get_default_output` (sounddevice) → `pactl get-default-sink` / list sinks.
 * Unblocks: `open_listening_mode(volume=True)`. (`send_audios_to_friend` / `process_audios`
   additionally need a *recording* device → remain `infeasible` in this environment, §6.)
 
-### BL-5 (power management) — implement
+### BL-5 (power management) — ✅ ported 2026-12-03 (commit b81104b)
 * `SystemSettings.open_listening_mode` / `close_listening_mode`
   (`SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED)`)
   → `xset -dpms -s off` / restore, best-effort `systemd-inhibit --what=sleep`.
@@ -161,7 +166,12 @@ state, `rect=(0,0,0,0)` transitions — see `docs/MENU-MAP.md` §9.13), not the 
 
 ## 5. `WinSettings.SystemSettings` (15 methods — outside the generated registry)
 
-| Windows method | Linux status | Bottom-layer gap |
+> **All 15 ported 2026-12-03** (`src/pyweixin/linux/system.py`, commit `b81104b`),
+> same names/signatures as Windows; test `tests/test_linux_system.py` asserts the
+> method-name set matches `WinSettings.SystemSettings` exactly. Statuses below are
+> pre-port, kept as the gap record.
+
+| Windows method | Linux status (before 2026-12-03) | Bottom-layer gap |
 |---|---|---|
 | `copy_text_to_clipboard` | capability ✅ (`x11.set_clipboard_text`) | facade missing (BL-9) |
 | `get_copied_text` | capability ✅ (`x11.get_clipboard`) | facade missing (BL-9) |
