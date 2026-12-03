@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "6aeb3ec",
+  "git_head": "8e3b8eb",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 90,
-      "planned": 43,
+      "implemented": 92,
+      "planned": 41,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 90,
-    "alignment_rate": 0.6767,
-    "alignment_rate_vs_total": 0.6383
+    "implemented": 92,
+    "alignment_rate": 0.6917,
+    "alignment_rate_vs_total": 0.6525
   },
   "entries": [
     {
@@ -2019,10 +2019,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "邀请卡片为自绘控件，靠文本定位"
+        "note": "已实现（2026-12-03，单测）：find_invite_cards 只读扫描 + 接受点击链路；**接受=真进群（账号状态改变）**，按老板批示真机只做只读扫描、不点接受；整链真机验证待人工授权"
       }
     },
     {
@@ -2129,10 +2129,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "probe 完成（2026-12-03）：入口=输入框粘贴 #接龙（xdotool 打字会丢 CJK 字，须走剪贴板）-> 内联「群接龙」卡 -> 编辑接龙表格 -> **独立 X 窗口**(562x723)：格式示例/序号项/填写补充内容 + 发起接龙/取消；取消会弹「退出接龙后此次编辑的内容不会保存」(退出/取消)；该窗口在主窗下层，屏幕坐标点击会被主窗吃掉（需先 activate/raise）；实现与真机验证（到取消为止）下一轮做"
+        "note": "已实现（2026-12-03，单测 9 项）：链路按真机探明映射（粘贴 #接龙 -> 编辑接龙表格 -> 独立窗字段填充 -> 发起/取消->退出）；commit 默认 True（Windows 真发语义），验证用 commit=False（单测钉死「发起接龙」绝不被点）；**真机整链未验**：当晚 X 输入层故障（悬停有效、点击/键盘失效，见 PORTING-INVENTORY Round log 10）"
       }
     },
     {

@@ -135,6 +135,18 @@
 > on accumulated panel state (previously verified — clean-state retest next).
 > All three stay `planned`, pinned in `TestPlannedGuards` — **no fake
 > completion**. Suite 604 ✅ unchanged.
+>
+> **Round log 10 (2026-12-03 night 7, batch 6 code + live-input anomaly):**
+> `message_chain` + `accept_group_invitation` **implemented with 9 unit tests**
+> (probe-map flow: paste-`#接龙` → 编辑接龙表格 → separate chain window →
+> fields → 发起 / 取消→退出; `commit=False` paths pin that 发起接龙 / 接受 are
+> **never clicked** — the boss's destructive policy encoded in the tests).
+> **Live verification blocked by a UI input-layer anomaly**: since the parallel
+> work line's Firefox window appeared on :99, WeChat shows hover highlights but
+> **clicks and keyboard events don't activate** (ground-truthed by screenshots;
+> stacking raise/lower cycles don't help; pointer contention ruled out — stable
+> cursor). The leftover `#接龙` input card is inert (never auto-sends). Registry
+> 90 → **92 implemented** (alignment 69.2%); tests 604 → **613**.
 
 ## 0. Method and evidence discipline
 

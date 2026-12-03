@@ -21,7 +21,7 @@ import time
 import warnings
 from typing import Optional
 
-from . import (actions, compat, contacts, dismiss, empirical, friend_settings,
+from . import (actions, chain, compat, contacts, dismiss, empirical, friend_settings,
                history, media, mention, monitor, panels, parsing, pixels, search,
                sessions, settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
@@ -194,6 +194,28 @@ class Messages:
         （右键另存为 + 系统对话框；保留原始文件名；只处理可见区）。
         """
         return media.save_media(_rt(), friend, number, target_folder)
+
+    @staticmethod
+    def message_chain(group: str, content: str = None, theme: str = None,
+                      example: str = None, description: str = None,
+                      search_pages=None, is_maximize=None, close_weixin=None, *,
+                      commit: bool = True):
+        """在群聊中发起接龙（对应 Windows `Messages.message_chain`）。
+
+        `commit=False` 填完走「取消->退出」丢草稿（真机验证用）；默认 True
+        与 Windows 同为真发。"""
+        return chain.message_chain(_rt(), group, content, theme, example,
+                                   description, commit=commit)
+
+    @staticmethod
+    def accept_group_invitation(friend: str, number: int = 1, max_num: int = 10,
+                                is_maximize=None, close_weixin=None, *,
+                                commit: bool = True):
+        """从消息里接受入群邀请（对应 Windows `Messages.accept_group_invitation`）。
+
+        **接受=真进群**：真机只做只读扫描（`commit=False`）；点击链路由单测覆盖。"""
+        return chain.accept_group_invitation(_rt(), friend, number, max_num,
+                                             commit=commit)
 
     @staticmethod
     def forward_message(source: str, target: str, quote_text: str, **kwargs):

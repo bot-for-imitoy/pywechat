@@ -260,7 +260,9 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.FriendSettings.delete_friend',
     'WeChatAuto.FriendSettings.block_friend',
     'WeChatAuto.FriendSettings.change_privacy',
-    'WeChatAuto.FriendSettings.get_common_groups',})
+    'WeChatAuto.FriendSettings.get_common_groups',
+    'WeChatAuto.Messages.message_chain',
+    'WeChatAuto.Messages.accept_group_invitation',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {
