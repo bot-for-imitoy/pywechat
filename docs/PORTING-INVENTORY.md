@@ -172,6 +172,19 @@
 > pin on `open_note` was consciously flipped when it became real — the guard
 > doing its job. Registry 94 → **97 implemented** (alignment **72.9%**);
 > tests 621 → **625**.
+>
+> **Round log 13 (2026-12-04 00:1x, batch 9 — AutoReply):**
+> `AutoReply.auto_reply_to_friend` + `auto_reply_messages` **implemented with 9
+> unit tests** — pure orchestration over already-live-verified primitives
+> (`monitor.listen_on_chat` diff, `scan_for_new_messages`, the send chain,
+> `open_listening_mode` prevent-sleep). Callback contract matches Windows
+> (empty reply = no send); `never_reply` folds in `empirical.NEVER_REPLY`;
+> `save_file/save_media` listener flags raise explicitly (same gap as the
+> listener itself). Live-deferred (the :99 input anomaly persists at 00:1x).
+> Process note: two careless throwaway replace-scripts this round — one broke
+> `auto.py`'s import block (restored + verified), one failed harmlessly at
+> compile; lesson recorded: **use the edit tool only**. Registry 97 → **99
+> implemented** (alignment **74.4%**); tests 625 → **634**.
 
 ## 0. Method and evidence discipline
 

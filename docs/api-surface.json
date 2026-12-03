@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "92ea092",
+  "git_head": "ee1e6f7",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 97,
-      "planned": 36,
+      "implemented": 99,
+      "planned": 34,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 97,
-    "alignment_rate": 0.7293,
-    "alignment_rate_vs_total": 0.6879
+    "implemented": 99,
+    "alignment_rate": 0.7444,
+    "alignment_rate_vs_total": 0.7021
   },
   "entries": [
     {
@@ -1138,10 +1138,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "依赖未读识别，精度低于 Windows"
+        "note": "已实现（2026-12-03，单测）：scan_for_new_messages 未读扫描 + 逐个回复；chatOnly 跳群聊、never_reply 黑名单（含 empirical.NEVER_REPLY）、maxPages=0 置顶区安全模式；live-deferred（同上）"
       }
     },
     {
@@ -1163,10 +1163,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "依赖监听 diff + 消息方向判定"
+        "note": "已实现（2026-12-03，单测）：编排已验证原语（listen_on_chat diff 监听 + 发送链 + open_listening_mode 防息屏）；callback(消息,contexts)->回复，空返回不发；save_file/save_media 与 Windows 同为监听器参数、Linux 监听器未实现该两项（显式报错）；live-deferred（:99 输入层故障）"
       }
     },
     {

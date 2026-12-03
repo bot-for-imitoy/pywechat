@@ -21,7 +21,7 @@ import time
 import warnings
 from typing import Optional
 
-from . import (actions, chain, collections, compat, contacts, dismiss,
+from . import (actions, autoreply, chain, collections, compat, contacts, dismiss,
                empirical, friend_settings,
                history, media, mention, monitor, panels, parsing, pixels, search,
                sessions, settings, single_instance)
@@ -849,6 +849,38 @@ class Navigator:
 @compat.finalize
 class AutoReply:
     '''自动回复。'''
+
+    @staticmethod
+    def auto_reply_to_friend(dialog_window, duration: str, callback,
+                             contexts: list = None, save_file: bool = False,
+                             save_media: bool = False, target_folder: str = None,
+                             close_dialog_window: bool = True, *,
+                             on_reply=None):
+        """对单个会话自动回复（对应 Windows `AutoReply.auto_reply_to_friend`）。
+
+        `callback(消息, contexts) -> 回复文本`；空返回 = 不回复。
+        `save_file`/`save_media` 与 Windows 同为监听器参数，Linux 监听器未实现
+        该两项（显式报错）。`on_reply` 为测试注入的发送器。
+        """
+        return autoreply.auto_reply_to_friend(
+            _rt(), dialog_window, duration, callback, contexts,
+            save_file, save_media, target_folder, close_dialog_window,
+            on_reply=on_reply)
+
+    @staticmethod
+    def auto_reply_messages(callback, duration: str, chatOnly: bool = False,
+                            maxPages: int = 1, never_reply: list = None,
+                            scroll_delay: float = 0.5,
+                            is_maximize=None, close_weixin=None, *,
+                            on_reply=None):
+        """扫描会话未读并自动回复（对应 Windows `AutoReply.auto_reply_messages`）。
+
+        `callback(好友, 消息) -> 回复文本`；`chatOnly` 跳过群聊；`never_reply`
+        黑名单；`maxPages=0` 只处理置顶区（Windows 官方安全模式）。
+        """
+        return autoreply.auto_reply_messages(
+            _rt(), callback, duration, chatOnly, maxPages, never_reply,
+            scroll_delay, on_reply=on_reply)
 
 
 @compat.finalize

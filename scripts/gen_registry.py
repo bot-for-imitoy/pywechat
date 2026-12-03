@@ -267,7 +267,9 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Collections.save_files',
     'Navigator.open_note',
     'WeChatAuto.Collections.take_notes',
-    'WeChatAuto.Collections.save_notes',})
+    'WeChatAuto.Collections.save_notes',
+    'WeChatAuto.AutoReply.auto_reply_to_friend',
+    'WeChatAuto.AutoReply.auto_reply_messages',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {
