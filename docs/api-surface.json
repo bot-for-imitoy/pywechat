@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "f8c2f55",
+  "git_head": "d280e99",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 101,
-      "planned": 32,
+      "implemented": 104,
+      "planned": 29,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 101,
-    "alignment_rate": 0.7594,
-    "alignment_rate_vs_total": 0.7163
+    "implemented": 104,
+    "alignment_rate": 0.782,
+    "alignment_rate_vs_total": 0.7376
   },
   "entries": [
     {
@@ -2343,10 +2343,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "朋友圈是内嵌 Chromium，文本可能拿不全，需 OCR 兜底"
+        "note": "已实现（2026-12-04，单测）：只读滚动采集帖子行，parse_post_row 拆 name/content/time（Windows parse_post 同思路）；save_detail 存图链路未移植（显式报错）；live-deferred"
       }
     },
     {
@@ -2389,10 +2389,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "Windows 本身就用像素识别按钮，Linux 可照做"
+        "note": "已实现（2026-12-04，单测）：ColorMatch 灰省略号->菜单「赞」/评论；**点赞/评论=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）；live-deferred"
       }
     },
     {
@@ -2410,10 +2410,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "选图走文件对话框；发布面板自绘"
+        "note": "已实现（2026-12-04，单测）：发表右键->相册->文件对话框装媒体（BL-2 驱动）->粘贴文本->ColorMatch 绿色发表键；**发表=账号可见动作**：commit=False 在最终发表前收手（单测钉死发表坐标绝不被点），默认 True（Windows 真发）；live-deferred（:99 归命名线）"
       }
     },
     {

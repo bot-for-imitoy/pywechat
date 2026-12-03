@@ -22,10 +22,9 @@ import warnings
 from typing import Optional
 
 from . import (actions, autoreply, chain, colormatch, collections, compat,
-               contacts, dismiss,
-               empirical, friend_settings,
-               history, media, mention, monitor, panels, parsing, pixels, search,
-               sessions, settings, single_instance)
+               contacts, dismiss, empirical, friend_settings,
+               history, media, mention, moments, monitor, panels, parsing,
+               pixels, search, sessions, settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -1280,6 +1279,40 @@ class FriendSettings:
 @compat.finalize
 class Moments:
     '''朋友圈。'''
+
+    @staticmethod
+    def post_moments(text: str = '', medias: list = None, *,
+                     commit: bool = True):
+        """发表朋友圈（对应 Windows `Moments.post_moments`）。
+
+        链：发表右键 -> 相册 -> 文件对话框装媒体（BL-2 驱动）-> 粘贴文本 ->
+        ColorMatch 绿色发表键。**发表=账号可见动作**：`commit=False` 在最终
+        发表前收手（单测钉死发表坐标绝不被点）。默认 True（Windows 真发）。
+        """
+        return moments.post_moments(_rt(), text, medias, commit=commit)
+
+    @staticmethod
+    def dump_recent_posts(recent: str = 'Today', number: int = None,
+                          with_name: bool = False, save_detail: bool = False,
+                          target_folder: str = None,
+                          is_maximize=None, close_weixin=None):
+        """只读采集朋友圈帖子（对应 Windows `Moments.dump_recent_posts`）。
+
+        返回 ``[{name, content, time}]``；`save_detail` 存图链路未移植（显式报错）。
+        """
+        return moments.dump_recent_posts(_rt(), recent, number, with_name,
+                                         save_detail, target_folder)
+
+    @staticmethod
+    def like_posts(recent: str = 'Today', with_name: bool = False,
+                   number: int = None, callback=None,
+                   is_maximize=None, close_weixin=None, *, commit: bool = True):
+        """朋友圈点赞/评论（对应 Windows `Moments.like_posts`）。
+
+        **点赞/评论=账号可见动作**：`commit=False` 在点「赞」之前收手。
+        """
+        return moments.like_posts(_rt(), recent, with_name, number, callback,
+                                  commit=commit)
 
 
 @compat.finalize

@@ -188,6 +188,17 @@
 >
 > **Round log 14 (2026-12-04 00:3x, batch 10 — ColorMatch):**
 > `utils.ColorMatch.click_green_send_button` + `click_gray_ellipsis_button` **implemented with 8 synthetic-pixel unit tests** — the RGB heuristics (`_is_green_pixel` thresholds, near-white block scan, step-2 sampling, bbox gates) copied **line-for-line** from Windows; capture goes through the verified `x11.capture_rgb`; fail-to-fallback-coordinate semantics preserved. This is the pixel layer Moments flows will build on. Live-deferred per the :99 scheduling decision (naming line owns exclusive input). Registry 99 → **101 implemented** (alignment **75.9%**); tests 634 → **642**.
+>
+> **Round log 15 (2026-12-04 00:5x, batch 11 — Moments core):**
+> `post_moments` + `dump_recent_posts` + `like_posts` **implemented with 9
+> unit tests**, composed from the verified layers (BL-2 dialog driver for media
+> attach, clipboard paste for CJK, the batch-10 ColorMatch pixel layer for
+> 发表/灰省略号). **Commit gates pinned in tests**: `commit=False` paths assert
+> the 发表-key and 赞 coordinates never enter the click sequence (account-visible
+> actions = the same policy class as 接龙 posting). `dump_friend_posts` /
+> `like_friend_posts` / `post_notes` remain as thin compositions for the next
+> batch. Live-deferred per the :99 scheduling. Registry 101 → **104
+> implemented** (alignment **78.2%**); tests 642 → **651**.
 
 ## 0. Method and evidence discipline
 

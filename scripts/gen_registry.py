@@ -271,7 +271,10 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.AutoReply.auto_reply_to_friend',
     'WeChatAuto.AutoReply.auto_reply_messages',
     'utils.ColorMatch.click_green_send_button',
-    'utils.ColorMatch.click_gray_ellipsis_button',})
+    'utils.ColorMatch.click_gray_ellipsis_button',
+    'WeChatAuto.Moments.post_moments',
+    'WeChatAuto.Moments.dump_recent_posts',
+    'WeChatAuto.Moments.like_posts',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

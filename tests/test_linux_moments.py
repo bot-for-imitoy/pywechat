@@ -1,0 +1,181 @@
+'''
+朋友圈移植(`pyweixin.linux.moments`)的验收测试。
+
+安全钉死（老板批示）：**发表/点赞 = 账号可见动作** ——
+`post_moments(commit=False)` / `like_posts(commit=False)` 路径钉死
+「绿色发表键」「赞」坐标绝不进点击序列。live-deferred（:99 归命名线）。
+'''
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'src'))
+
+from pyweixin.linux import moments as M
+from pyweixin.linux.menu import MenuItem
+from pyweixin.platform.base import Rect
+
+
+class FakeEl:
+    def __init__(self, role, name, rect, children=None):
+        self.role = role
+        self._name = name
+        self._rect = rect
+        self._children = list(children or [])
+
+    def window_text(self):
+        return self._name
+
+    def rectangle(self):
+        return self._rect
+
+    def is_visible(self):
+        return True
+
+    def children(self, **kw):
+        return list(self._children)
+
+
+class FakeX11:
+    def __init__(self):
+        self.calls = []
+
+    def click(self, x, y, button=1, count=1):
+        self.calls.append(('click', x, y, button))
+
+    def move(self, x, y):
+        self.calls.append(('move', x, y))
+
+    def key(self, spec):
+        self.calls.append(('key', spec))
+
+
+class FakeRt:
+    def __init__(self, elements):
+        self._elements = elements
+        self.x11 = FakeX11()
+        self.pasted = []
+
+    def paste_text(self, t):
+        self.pasted.append(t)
+
+    def app_elements(self):
+        return list(self._elements)
+
+
+class TestParsePostRow(unittest.TestCase):
+    def test_splits_name_content_time(self):
+        out = M.parse_post_row('张三\n今天天气不错\n今天 12:30')
+        self.assertEqual(out['name'], '张三')
+        self.assertEqual(out['content'], '今天天气不错')
+        self.assertEqual(out['time'], '今天 12:30')
+
+    def test_no_time(self):
+        out = M.parse_post_row('李四\n你好')
+        self.assertEqual(out['time'], '')
+
+
+class TestPostMoments(unittest.TestCase):
+    def _env(self):
+        post = FakeEl('button', '发表', Rect(300, 150, 80, 30))
+        edit = FakeEl('text', '', Rect(400, 250, 500, 200))
+        cancel = FakeEl('button', '取消', Rect(900, 800, 80, 30))
+        return FakeRt([post, edit, cancel])
+
+    def _run(self, rt, commit, text='你好'):
+        green_clicks = []
+
+        def fake_green(rt_, rect):
+            green_clicks.append(rect)
+            return True
+
+        with mock.patch.object(M, 'open_moments', lambda rt_, **k: rt._elements), \
+             mock.patch.object(M.menu, 'list_items', lambda **k: []), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None), \
+             mock.patch.object(M.colormatch, 'click_green_send_button', fake_green):
+            return M.post_moments(rt, text=text, commit=commit)
+
+    def test_commit_false_never_clicks_publish(self):
+        rt = self._env()
+        out = self._run(rt, commit=False)
+        self.assertFalse(out['committed'])
+        # 绿色发表键绝不被触发；且点了取消收场
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertIn(('click', 940, 815, 1), clicks)     # 取消
+        self.assertEqual(len(rt.pasted), 1)               # 文本已进草稿
+
+    def test_commit_true_uses_green_button(self):
+        rt = self._env()
+        calls = []
+        with mock.patch.object(M, 'open_moments', lambda rt_, **k: rt._elements), \
+             mock.patch.object(M.menu, 'list_items', lambda **k: []), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None), \
+             mock.patch.object(M.colormatch, 'click_green_send_button',
+                               lambda rt_, rect: calls.append(1) or True):
+            out = M.post_moments(rt, text='hi', commit=True)
+        self.assertTrue(out['committed'])
+        self.assertEqual(len(calls), 1)                    # 发表键走 ColorMatch
+
+
+class TestLikePosts(unittest.TestCase):
+    def test_commit_false_never_clicks_like(self):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        rt = FakeRt([row])
+        clicked = []
+        with mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
+                               lambda rt_, rect: True), \
+             mock.patch.object(M.menu, 'list_items',
+                               lambda **k: [MenuItem('赞', 10, 10, 40, 20),
+                                            MenuItem('评论', 10, 40, 40, 20)]), \
+             mock.patch.object(M.menu, 'click',
+                               lambda rt_, it, **k: clicked.append(it.name)), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None):
+            out = M.like_posts(rt, number=1, commit=False)
+        self.assertFalse(out[0]['committed'])
+        self.assertEqual(clicked, [])          # 「赞」绝不被点
+
+    def test_commit_true_clicks_like(self):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        rt = FakeRt([row])
+        clicked = []
+        with mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
+                               lambda rt_, rect: True), \
+             mock.patch.object(M.menu, 'list_items',
+                               lambda **k: [MenuItem('赞', 10, 10, 40, 20)]), \
+             mock.patch.object(M.menu, 'click',
+                               lambda rt_, it, **k: clicked.append(it.name)), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None):
+            out = M.like_posts(rt, number=1, commit=True)
+        self.assertTrue(out[0]['committed'])
+        self.assertEqual(clicked, ['赞'])
+
+
+class TestDump(unittest.TestCase):
+    def test_dump_readonly_parses_rows(self):
+        rows = [FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))]
+        rt = FakeRt(rows)
+        with mock.patch.object(M, '_feed_rows', lambda rt_: rows), \
+             mock.patch('pyweixin.linux.history.collect_history',
+                        lambda *a, **k: (['张三\n内容\n今天 10:00'], None)):
+            out = M.dump_recent_posts(rt, number=5)
+        self.assertEqual(out[0]['name'], '张三')
+
+    def test_save_detail_not_implemented(self):
+        with self.assertRaises(NotImplementedError):
+            M.dump_recent_posts(FakeRt([]), save_detail=True)
+
+
+class TestFacade(unittest.TestCase):
+    def test_facade_methods(self):
+        from pyweixin.linux.auto import Moments
+        for n in ('post_moments', 'dump_recent_posts', 'like_posts'):
+            self.assertTrue(callable(getattr(Moments, n)), n)
+        import inspect
+        self.assertIn('commit', inspect.signature(Moments.post_moments).parameters)
+        self.assertIn('commit', inspect.signature(Moments.like_posts).parameters)
+
+
+if __name__ == '__main__':
+    unittest.main()

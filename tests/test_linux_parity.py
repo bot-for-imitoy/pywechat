@@ -130,8 +130,9 @@ class TestGrading(unittest.TestCase):
         self.assertIn('docs/LINUX-PARITY.md', msg)
 
     def test_planned_stub_reason(self):
-        # 用一个仍然是 planned 的名字（pull_messages/save_media/message_chain 已实现）
-        spec = compat.get('WeChatAuto.Moments.post_moments')
+        # 用一个仍然是 planned 的名字（历史样本 pull_messages/save_media/message_chain/
+        #     post_moments 全都被实现掉了——这就是推进的证明；现用守卫钉死的 open_chatfiles）
+        spec = compat.get('Navigator.open_chatfiles')   # TestPlannedGuards 钉死，样本稳定
         self.assertEqual(spec.status, 'planned')
         with self.assertRaises(NotImplementedError) as ctx:
             resolve(spec.name)('张三', 10)
