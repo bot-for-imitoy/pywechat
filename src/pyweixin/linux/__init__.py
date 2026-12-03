@@ -31,9 +31,11 @@ from .auto import (AutoReply, Call, Collections, ColorMatch, Contacts, Files,
                    Settings, Tools, utils)
 from .runtime import (LinuxRuntimeError, Runtime, RuntimeConfig,
                       default_runtime, set_default_runtime)
+from .system import SystemSettings
 
 __all__ = [
     'WeChatAuto', 'Tools', 'Navigator', 'utils', 'ColorMatch',
+    'SystemSettings',
     'models', 'empirical', 'safety', 'compat', 'runtime',
     'Runtime', 'RuntimeConfig', 'LinuxRuntimeError',
     'default_runtime', 'set_default_runtime',

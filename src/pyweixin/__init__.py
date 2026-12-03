@@ -106,7 +106,8 @@ else:
         if PLATFORM == 'linux':
             if name == 'linux':
                 return _linux_module()
-            if name in ('WeChatAuto', 'Tools', 'Navigator', 'utils'):
+            if name in ('WeChatAuto', 'Tools', 'Navigator', 'utils',
+                        'SystemSettings'):
                 return getattr(_linux_module(), name)
             if name in _LINUX_FLAT:
                 return getattr(_linux_module().WeChatAuto, name)
@@ -123,6 +124,7 @@ else:
         extra = ['linux_auto']
         if PLATFORM == 'linux':
             extra += ['linux', 'WeChatAuto', 'Tools', 'Navigator', 'utils',
+                      'SystemSettings',
                       'AutoReply', 'Call', 'Collections', 'Contacts', 'Files',
                       'FriendSettings', 'Messages', 'Moments', 'Monitor', 'Settings']
         return sorted(set(list(globals()) + extra))
@@ -135,6 +137,7 @@ if PLATFORM == 'windows':
                 'Tools', 'Navigator', 'SystemSettings']
 elif PLATFORM == 'linux':
     __all__ += ['linux_auto', 'linux', 'WeChatAuto', 'Tools', 'Navigator', 'utils',
+                'SystemSettings',
                 'AutoReply', 'Call', 'Collections', 'Contacts', 'Files',
                 'FriendSettings', 'Messages', 'Moments', 'Monitor', 'Settings']
 

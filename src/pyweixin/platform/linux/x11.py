@@ -38,6 +38,36 @@ KEY_TOKENS = {
 MODIFIER_PREFIX = {'^': 'ctrl', '%': 'alt', '+': 'shift'}
 
 
+def parse_uri_list(data: bytes | str) -> list[str]:
+    """解析 X11 `text/uri-list`(RFC 2483),返回本地文件绝对路径列表。
+
+    规则:逐行,CRLF 或 LF 均可;`#` 开头是注释;只收 `file://` URI
+    (百分号解码,`file://host/path` 的 host 忽略);结尾的 NUL 字节忽略。
+    其它 scheme(http 等)跳过 —— 与 Windows CF_HDROP 只含文件路径语义一致。
+    """
+    if isinstance(data, bytes):
+        text = data.decode('utf-8', 'ignore')
+    else:
+        text = data
+    text = text.replace('\r\n', '\n').replace('\r', '\n').strip('\x00')
+    out: list[str] = []
+    from urllib.parse import unquote as _unquote
+    for line in text.split('\n'):
+        line = line.strip().strip('\x00')
+        if not line or line.startswith('#'):
+            continue
+        if not line.startswith('file://'):
+            continue
+        rest = line[len('file://'):]
+        # file://host/path -> 只取 path;file:///abs -> /abs
+        slash = rest.find('/')
+        path = rest[slash:] if slash >= 0 else ''
+        path = _unquote(path)
+        if path:
+            out.append(path)
+    return out
+
+
 class X11Unavailable(RuntimeError):
     def __init__(self, detail: str):
         super().__init__(detail + '\n需要 xdotool / xclip / ffmpeg,请先安装:'
@@ -235,6 +265,27 @@ class X11:
 
     def set_clipboard_png(self, data: bytes) -> None:
         self._xclip_set(data, target='image/png')
+
+    # -- 剪贴板读取（BL-3：对齐 WinSettings 的 GetClipboardData/CF_HDROP） --- #
+    def get_clipboard_uris(self) -> list[str]:
+        """读 `text/uri-list`,返回本地文件绝对路径列表(解码 `file://` URI)。
+
+        Windows 对应:`win32clipboard.GetClipboardData(CF_HDROP)`。解析规则见
+        模块级 `parse_uri_list`(纯函数,可单测)。读不到返回 `[]`。
+        """
+        return parse_uri_list(self.get_clipboard('text/uri-list'))
+
+    def get_clipboard_image(self) -> Optional[bytes]:
+        """读剪贴板位图数据(`image/png` 优先,其次 jpeg/bmp);没有返回 `None`。
+
+        Windows 上微信"复制图片"走的是 CF_HDROP 文件,但部分来源只提供位图,
+        这里是 Linux 侧的超集兜底。"""
+        for target in ('image/png', 'image/jpeg', 'image/bmp'):
+            data = self.get_clipboard(target)
+            if data:
+                return data
+        return None
+
 
     def clipboard_text_or_none(self) -> Optional[str]:
         """尽力读取文本剪贴板；读不到返回 None（不抛异常）。"""

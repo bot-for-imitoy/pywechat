@@ -1,0 +1,11 @@
+{
+ "text_roundtrip": true,
+ "uri_roundtrip": true,
+ "save_pasted_image_uri": true,
+ "save_pasted_image_png": true,
+ "save_pasted_file_safe": true,
+ "copy_files": true,
+ "clear_folder": true,
+ "power_hold": "systemd-inhibit",
+ "volume": "skip: RuntimeError: pactl 设置音量失败: Connection failure: Connection refused\npa_context_connect() failed: Connection refused"
+}
