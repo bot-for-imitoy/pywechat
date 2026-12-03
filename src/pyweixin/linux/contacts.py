@@ -550,3 +550,38 @@ def check_my_info(rt, head_image: str = None, *, timeout: float = 8.0) -> dict:
     p = _paths.resolve()
     out['wxid'] = p.wxid if p is not None else ''
     return out
+
+
+def open_seperate_dialog_window(rt, friend: str, select: bool = True,
+                                window_minimize: bool = False, *,
+                                timeout: float = 10.0, poll: float = 0.3):
+    """单独打开某好友的聊天窗口（对应 Windows `Navigator.open_seperate_dialog_window`）。
+
+    链：会话行**双击** -> 微信弹出独立聊天窗（2026-12-03 真机取证：出现过
+    922x892 的独立 `微信` 窗口，AT-SPI/截图双确认）。返回新窗口的元素集。
+    """
+    _ensure_chat_view(rt)
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    row = None
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() == 'list item' \
+                and (e.window_text() or '').strip().startswith(friend) \
+                and e.rectangle().left < 480 and e.rectangle().width > 0:
+            row = e
+            break
+    if row is None:
+        raise ProfileNotOpened(f'会话列表里找不到 {friend!r}')
+    def _matches():
+        return [e for e in rt.app_elements()
+                if (getattr(e, 'role', '') or '').lower() in ('frame', 'window')
+                and e.is_visible() and friend in (e.window_text() or '')]
+
+    before = len(_matches())          # 内嵌聊天 frame 也叫好友名 -> 基线差分
+    rr = row.rectangle()
+    rt.x11.click(rr.center.x, rr.center.y, count=2)     # 双击 = 独立窗
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        if len(_matches()) > before:
+            return [e for e in rt.app_elements() if e.is_visible()]
+        time.sleep(poll)
+    raise ProfileNotOpened(f'双击后 {timeout:.0f}s 内没有出现 {friend!r} 的独立聊天窗')

@@ -213,6 +213,18 @@
 > `search_official_account` (Web container) — it raises with a readable reason,
 > and the function **stays `planned`** end-to-end. Alignment **crosses 80%**:
 > registry 104 → **107 implemented** (80.5%); tests 651 → **658**.
+>
+> **Round log 17 (2026-12-04 01:5x, batch 13 — wiring + small ports):**
+> Five planned names flipped: `Navigator.open_settings` (**wiring drift caught
+> by audit** — the verified `settings.open_settings` sat behind a stub facade),
+> `Navigator.open_friend_moments` (same class — implemented helper, unwired
+> facade), `Navigator.open_seperate_dialog_window` (double-click session row →
+> separate window, evidence-backed by the 922×892 detached window from
+> 2026-12-03; baseline-diff avoids the embedded-frame same-name trap),
+> `Tools.activate_momentsList`, `Tools.is_sns_at_bottom` (scroll-delta bottom
+> judgment — the is_scrollable semantics, since class_name doesn't exist).
+> 5 unit tests added. Registry 107 → **112 implemented** (alignment **84.2%**);
+> tests 658 → **663**.
 
 ## 0. Method and evidence discipline
 

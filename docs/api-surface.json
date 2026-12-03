@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "dcee068",
+  "git_head": "62c6999",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 107,
-      "planned": 26,
+      "implemented": 112,
+      "planned": 21,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 107,
-    "alignment_rate": 0.8045,
-    "alignment_rate_vs_total": 0.7589
+    "implemented": 112,
+    "alignment_rate": 0.8421,
+    "alignment_rate_vs_total": 0.7943
   },
   "entries": [
     {
@@ -301,10 +301,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：资料页「朋友圈」行 -> 好友 feed；dump/like_friend_posts 同链"
       }
     },
     {
@@ -439,10 +439,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "已实现（2026-12-04，单测）：会话行双击 -> 独立聊天窗（2026-12-03 真机取证 922x892 独立微信窗）；基线差分判新窗（内嵌聊天 frame 同名陷阱）"
       }
     },
     {
@@ -458,10 +458,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "已实现（2026-12-04，接线）：复用已真机验证的 settings.open_settings（六大分类全可读，change_style/change_fontsize 等即此路径）"
       }
     },
     {
@@ -631,10 +631,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "已实现（2026-12-04，单测）：点 feed 置焦 + Home（activate_chatHistoryList 同款）"
       }
     },
     {
@@ -864,10 +864,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "朋友圈列表底部判定"
+        "note": "已实现（2026-12-04，单测）：滚一步后首项不变即到底（Linux 无 class_name，is_scrollable 同判据；Windows 数 AlbumBaseCell 子控件）"
       }
     },
     {

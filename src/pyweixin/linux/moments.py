@@ -415,3 +415,36 @@ def post_notes(rt, content: str = None, files: list = None, text: str = None,
     time.sleep(0.8)
     return {'ok': True, 'committed': True, 'green_matched': ok,
             'note': '已分享到朋友圈（真发）'}
+
+
+def activate_moments_list(rt, moments_list=None) -> None:
+    """激活朋友圈列表以便按键遍历（对应 Windows `Tools.activate_momentsList`）。
+
+    与 activate_chatHistoryList 同款：点列表置焦 + Home。"""
+    rows = moments_list if moments_list is not None else _feed_rows(rt)
+    if not rows:
+        raise MomentsError('朋友圈列表为空（feed 未加载？）')
+    r = rows[0].rectangle()
+    rt.x11.click(r.center.x, r.center.y)
+    time.sleep(0.2)
+    rt.x11.key('Home')
+
+
+def is_sns_at_bottom(rt, listview=None, listitem=None) -> bool:
+    """朋友圈是否滚到底（对应 Windows `Tools.is_sns_at_bottom`）。
+
+    Windows：下一项是空文本的 `AlbumBaseCell` 即到底。Linux 无 class_name，
+    语义等价：滚动一步后**首项不变**（与 `Tools.is_scrollable` 同判据）。
+    """
+    rows = _feed_rows(rt)
+    if not rows:
+        return True
+    first_before = (rows[0].window_text() or '')
+    rr = rows[0].rectangle()
+    rt.x11.scroll(rr.center.x, rr.center.y, -3)      # 向下滚
+    time.sleep(0.6)
+    rows2 = _feed_rows(rt)
+    if not rows2:
+        return True
+    first_after = (rows2[0].window_text() or '')
+    return first_after == first_before

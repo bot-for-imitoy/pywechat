@@ -51,6 +51,9 @@ class FakeX11:
     def key(self, spec):
         self.calls.append(('key', spec))
 
+    def scroll(self, x, y, clicks):
+        self.calls.append(('scroll', x, y, clicks))
+
 
 class FakeRt:
     def __init__(self, elements):
@@ -250,3 +253,67 @@ class TestMomentsTail(unittest.TestCase):
         self.assertTrue(out['committed'])
         self.assertEqual(clicked, ['分享到朋友圈'])
         self.assertEqual(len(green), 1)
+
+
+class TestMomentsHelpers(unittest.TestCase):
+    def test_activate_moments_list_clicks_and_home(self):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        rt = FakeRt([row])
+        with mock.patch.object(M, '_feed_rows', lambda rt_: [row]):
+            M.activate_moments_list(rt)
+        self.assertIn(('click', 600, 140, 1), rt.x11.calls)
+        self.assertIn(('key', 'Home'), rt.x11.calls)
+
+    def test_is_sns_at_bottom_unchanged_first_row(self):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        rt = FakeRt([row])
+        with mock.patch.object(M, '_feed_rows', lambda rt_: [row]):
+            self.assertTrue(M.is_sns_at_bottom(rt))
+
+    def test_is_sns_at_bottom_scroll_changes(self):
+        a = FakeEl('list item', '旧帖', Rect(300, 100, 600, 80))
+        b = FakeEl('list item', '新帖', Rect(300, 100, 600, 80))
+        rt = FakeRt([a])
+        state = {'n': 0}
+
+        def feed(rt_):
+            state['n'] += 1
+            return [a] if state['n'] == 1 else [b]
+
+        with mock.patch.object(M, '_feed_rows', feed):
+            self.assertFalse(M.is_sns_at_bottom(rt))
+
+
+class TestSeparateWindow(unittest.TestCase):
+    def test_double_click_opens_new_window(self):
+        from pyweixin.linux import contacts as C
+        row = FakeEl('list item', '郭柄谦\n你好', Rect(241, 200, 240, 65))
+        chat_frame = FakeEl('frame', '郭柄谦', Rect(481, 93, 927, 845))
+        rt = FakeRt([row, chat_frame])
+        state = {'extra': False}
+
+        def els():
+            out = [row, chat_frame]
+            if state['extra']:
+                out.append(FakeEl('frame', '郭柄谦-独立', Rect(100, 50, 400, 300)))
+            return out
+
+        rt.app_elements = els
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            if count == 2:
+                state['extra'] = True
+        rt.x11.click = click
+        with mock.patch.object(C, '_ensure_chat_view', lambda rt_: None):
+            out = C.open_seperate_dialog_window(rt, '郭柄谦', timeout=1.0, poll=0.01)
+        self.assertTrue(len(out) >= 3)
+
+    def test_no_new_window_raises(self):
+        from pyweixin.linux import contacts as C
+        row = FakeEl('list item', '郭柄谦\n你好', Rect(241, 200, 240, 65))
+        chat_frame = FakeEl('frame', '郭柄谦', Rect(481, 93, 927, 845))
+        rt = FakeRt([row, chat_frame])
+        with mock.patch.object(C, '_ensure_chat_view', lambda rt_: None):
+            with self.assertRaises(C.ProfileNotOpened):
+                C.open_seperate_dialog_window(rt, '郭柄谦', timeout=0.2, poll=0.01)

@@ -598,6 +598,19 @@ class Tools:
         return history.activate_chatHistoryList(_rt(), chat_history_list)
 
     @staticmethod
+    def activate_momentsList(moments_list=None):
+        """激活朋友圈列表（对应 Windows `Tools.activate_momentsList`）。"""
+        return moments.activate_moments_list(_rt(), moments_list)
+
+    @staticmethod
+    def is_sns_at_bottom(listview=None, listitem=None) -> bool:
+        """朋友圈是否滚到底（对应 Windows `Tools.is_sns_at_bottom`）。
+
+        Linux 无 class_name，语义等价：滚一步后首项不变（is_scrollable 同判据）。
+        """
+        return moments.is_sns_at_bottom(_rt(), listview, listitem)
+
+    @staticmethod
     def select_chatHistoryList(chat_history_window):
         """选中聊天记录窗口内最新一条（对应 Windows `Tools.select_chatHistoryList`）。"""
         return history.select_chatHistoryList(_rt(), chat_history_window)
@@ -775,6 +788,38 @@ class Navigator:
         """
         els = contacts.open_my_profile(_rt())
         return contacts.parse_my_profile(els)
+
+    @staticmethod
+    def open_settings(is_maximize: Optional[bool] = None,
+                      close_weixin: Optional[bool] = None):
+        """打开微信设置界面（对应 Windows `Navigator.open_settings`）。
+
+        复用已真机验证的 `settings.open_settings`（六大分类、复选框/下拉框
+        全可读 —— change_style/change_fontsize 等就是这么验的）。
+        """
+        return settings.open_settings(_rt())
+
+    @staticmethod
+    def open_friend_moments(friend: str, search_pages: Optional[int] = None,
+                            is_maximize: Optional[bool] = None,
+                            close_weixin: Optional[bool] = None):
+        """打开好友朋友圈（对应 Windows `Navigator.open_friend_moments`）。
+
+        资料页「朋友圈」行 -> 好友 feed；返回 feed 行元素集。
+        """
+        return moments.open_friend_moments(_rt(), friend)
+
+    @staticmethod
+    def open_seperate_dialog_window(friend: str, select: bool = True,
+                                    is_maximize: Optional[bool] = None,
+                                    window_minimize: Optional[bool] = None,
+                                    close_weixin: Optional[bool] = None):
+        """单独打开某好友的聊天窗口（对应 Windows 同名）。
+
+        会话行双击 -> 独立聊天窗（2026-12-03 真机取证：922x892 独立微信窗）。
+        """
+        return contacts.open_seperate_dialog_window(_rt(), friend, select,
+                                                    bool(window_minimize))
 
     @staticmethod
     def open_note(is_maximize=None, close_weixin=None):

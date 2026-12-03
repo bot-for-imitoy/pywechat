@@ -277,7 +277,12 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Moments.like_posts',
     'WeChatAuto.Moments.dump_friend_posts',
     'WeChatAuto.Moments.like_friend_posts',
-    'WeChatAuto.Moments.post_notes',})
+    'WeChatAuto.Moments.post_notes',
+    'Navigator.open_settings',
+    'Navigator.open_friend_moments',
+    'Navigator.open_seperate_dialog_window',
+    'Tools.activate_momentsList',
+    'Tools.is_sns_at_bottom',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {
