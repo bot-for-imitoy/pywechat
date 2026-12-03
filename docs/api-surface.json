@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "8e3b8eb",
+  "git_head": "a4e86eb",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 92,
-      "planned": 41,
+      "implemented": 94,
+      "planned": 39,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 92,
-    "alignment_rate": 0.6917,
-    "alignment_rate_vs_total": 0.6525
+    "implemented": 94,
+    "alignment_rate": 0.7068,
+    "alignment_rate_vs_total": 0.6667
   },
   "entries": [
     {
@@ -1228,10 +1228,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "卡片链接需解析"
+        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live-deferred**（收藏面板当晚打不开，UI 输入层故障）"
       }
     },
     {
@@ -1273,10 +1273,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "收藏文件另存"
+        "note": "已实现（2026-12-03，单测）：右键「复制」-> save_pasted_file（BL-3 真机验证过的剪贴板文件读取）落盘；返回 (时间戳, 文件名)（时间戳正则已对齐无年形态 6月2日）；**live-deferred**（同上）"
       }
     },
     {

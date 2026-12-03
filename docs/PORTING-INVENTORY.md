@@ -147,6 +147,17 @@
 > stacking raise/lower cycles don't help; pointer contention ruled out — stable
 > cursor). The leftover `#接龙` input card is inert (never auto-sends). Registry
 > 90 → **92 implemented** (alignment 69.2%); tests 604 → **613**.
+>
+> **Round log 11 (2026-12-03 night 8, batch 7 — Collections code):**
+> `Collections.cardLink_to_url` + `Collections.save_files` **implemented with 8
+> unit tests**, composed entirely from previously verified primitives
+> (right-click menu driver + clipboard read + the live-verified
+> `save_pasted_file`). The delete-collections-card branch is destructive →
+> **unit-tested only, live forbidden without explicit human authorization**
+> (policy encoded). Live-verified `message_chain`/openers remain blocked by the
+> :99 input anomaly (long-press test included — activation events dead while
+> motion works; Firefox bisect inconclusive after its window content closed).
+> Registry 92 → **94 implemented** (alignment **70.7%**); tests 613 → **621**.
 
 ## 0. Method and evidence discipline
 

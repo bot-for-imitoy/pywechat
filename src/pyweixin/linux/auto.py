@@ -21,7 +21,8 @@ import time
 import warnings
 from typing import Optional
 
-from . import (actions, chain, compat, contacts, dismiss, empirical, friend_settings,
+from . import (actions, chain, collections, compat, contacts, dismiss,
+               empirical, friend_settings,
                history, media, mention, monitor, panels, parsing, pixels, search,
                sessions, settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
@@ -850,6 +851,29 @@ class Call:
 @compat.finalize
 class Collections:
     '''收藏与笔记。'''
+
+    @staticmethod
+    def cardLink_to_url(number: int = 5, delete: bool = False,
+                        scroll_delay: float = 0.15, load_delay: float = 0.5,
+                        is_maximize=None, close_weixin=None):
+        """获取收藏卡片链接的 url（对应 Windows `Collections.cardLink_to_url`）。
+
+        返回 ``{url: 标题}``。`delete=True` **真删收藏卡（破坏性）**——真机
+        只用 False；删除分支单测覆盖，真机执行需人工明确授权。
+        """
+        return collections.cardLink_to_url(_rt(), number, delete, scroll_delay,
+                                           load_delay)
+
+    @staticmethod
+    def save_files(number: int, target_folder: str = None,
+                   scroll_delay: float = 0.15, load_delay: float = 0.5,
+                   is_maximize=None, close_weixin=None):
+        """保存收藏里的文件（对应 Windows `Collections.save_files`）。
+
+        右键「复制」-> `save_pasted_file` 落盘；返回 ``[(时间戳, 文件名)]``。
+        """
+        return collections.save_files(_rt(), number, target_folder,
+                                      scroll_delay, load_delay)
 
 
 @compat.finalize

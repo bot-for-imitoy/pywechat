@@ -1,0 +1,185 @@
+'''
+收藏面板移植(`pyweixin.linux.collections`)的验收测试。
+
+安全钉死（老板批示）：`cardLink_to_url(delete=True)` 删收藏卡 = 破坏性 ——
+分支由单测覆盖，真机只用 delete=False；`save_files` 只复制文件出来（非破坏）。
+live-deferred：收藏面板当晚打不开（UI 输入层故障）。
+'''
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'src'))
+
+from pyweixin.linux import collections as C
+from pyweixin.linux.menu import MenuItem
+from pyweixin.platform.base import Rect
+
+
+class FakeEl:
+    def __init__(self, role, name, rect, children=None):
+        self.role = role
+        self._name = name
+        self._rect = rect
+        self._children = list(children or [])
+
+    def window_text(self):
+        return self._name
+
+    def rectangle(self):
+        return self._rect
+
+    def is_visible(self):
+        return True
+
+    def children(self, **kw):
+        return list(self._children)
+
+
+class FakeX11:
+    def __init__(self, text=None):
+        self.calls = []
+        self._text = text
+
+    def click(self, x, y, button=1, count=1):
+        self.calls.append(('click', x, y))
+
+    def clipboard_text_or_none(self):
+        return self._text
+
+
+class FakeRt:
+    def __init__(self, elements, text=None):
+        self._elements = elements
+        self.x11 = FakeX11(text)
+        self.dismissed = 0
+
+    def app_elements(self):
+        return list(self._elements)
+
+
+def make_rows(*names):
+    return [FakeEl('list item', n, Rect(300, 100 + i * 60, 500, 50))
+            for i, n in enumerate(names)]
+
+
+def env_rows():
+    lst = FakeEl('list', '收藏', Rect(260, 140, 800, 700),
+                 children=make_rows('链接卡标题 2026年12月3日',
+                                    '报告.docx 6月2日',
+                                    '普通卡片'))
+    return FakeRt([lst])
+
+
+class TestCollectionRows(unittest.TestCase):
+    def test_finds_collection_list_not_session_list(self):
+        sess = FakeEl('list', '会话', Rect(241, 141, 240, 700),
+                      children=make_rows('a'))
+        rt = env_rows()
+        rt._elements.append(sess)
+        rows = C.collection_rows(rt)
+        self.assertTrue(all(r.rectangle().left > 240 for r in rows))
+        self.assertEqual(len(rows), 3)
+
+    def test_missing_raises(self):
+        with self.assertRaises(C.CollectionsError):
+            C.collection_rows(FakeRt([]))
+
+
+class TestCardLinkToUrl(unittest.TestCase):
+    def _run(self, rt, menu_map, **kw):
+        clicked = []
+
+        def fake_open(rt_, row, **k):
+            return [MenuItem(n, 10, 10, 80, 20) for n in menu_map.get(
+                (row.window_text() or ''), [])]
+
+        def fake_click(rt_, item, **k):
+            clicked.append(item.name)
+
+        with mock.patch.object(C.menu, 'open_message_menu', fake_open), \
+             mock.patch.object(C.menu, 'click', fake_click), \
+             mock.patch.object(C.menu, 'dismiss',
+                               lambda rt_, **k: setattr(rt_, 'dismissed',
+                                                        rt_.dismissed + 1)):
+            out = C.cardLink_to_url(rt, **kw)
+        return out, clicked
+
+    def test_reads_urls_and_skips_non_link_rows(self):
+        rt = env_rows()
+        rt.x11._text = 'https://x.y/z'
+        out, clicked = self._run(
+            rt, {'链接卡标题 2026年12月3日': ['复制链接'],
+                 '普通卡片': ['收藏']},
+            number=5)
+        self.assertEqual(out, {'https://x.y/z': '链接卡标题'})
+        self.assertIn('复制链接', clicked)
+        self.assertNotIn('收藏', clicked)      # 非链接行只 dismiss 不点
+        self.assertEqual(rt.dismissed, 2)   # 两个非链接行都只 dismiss
+
+    def test_number_limits(self):
+        rt = FakeRt([FakeEl('list', '收藏', Rect(260, 140, 800, 700),
+                            children=make_rows('A 1月1日', 'B 1月2日'))])
+        rt.x11._text = 'https://u/1'
+        out, _ = self._run(rt, {'A 1月1日': ['复制链接'], 'B 1月2日': ['复制链接']},
+                           number=1)
+        self.assertEqual(len(out), 1)
+
+    def test_delete_branch_clicks_delete_and_confirm_unit_only(self):
+        # 破坏性分支：单测覆盖，真机禁用
+        rt = env_rows()
+        rt.x11._text = 'https://x.y/z'
+        confirm = FakeEl('button', '确定', Rect(700, 500, 80, 30))
+        rt._elements.append(confirm)
+        out, clicked = self._run(
+            rt, {'链接卡标题 2026年12月3日': ['复制链接', '删除']},
+            number=1, delete=True)
+        self.assertIn('删除', clicked)
+        self.assertIn(('click', 740, 515), rt.x11.calls)   # 确认被点（分支内）
+
+
+class TestSaveFiles(unittest.TestCase):
+    def test_saves_via_copy_and_save_pasted_file(self):
+        rt = env_rows()
+        saved = []
+
+        def fake_open(rt_, row, **k):
+            names = {'报告.docx 6月2日': ['复制'],
+                     '链接卡标题 2026年12月3日': ['复制链接']}.get(
+                         (row.window_text() or ''), [])
+            return [MenuItem(n, 10, 10, 80, 20) for n in names]
+
+        def fake_save(folder, x11=None):
+            saved.append(folder)
+            return '报告.docx'
+
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(C.menu, 'open_message_menu', fake_open), \
+             mock.patch.object(C.menu, 'click', lambda rt_, it, **k: None), \
+             mock.patch.object(C.menu, 'dismiss', lambda rt_, **k: None), \
+             mock.patch.object(C.SystemSettings, 'save_pasted_file', fake_save):
+            out = C.save_files(rt, 5, td)
+        self.assertEqual(out, [('6月2日', '报告.docx')])
+        self.assertEqual(len(saved), 1)        # 只对「复制」行保存
+
+    def test_bad_target_raises(self):
+        with self.assertRaises(C.CollectionsError):
+            C.save_files(env_rows(), 1, '/nonexistent-dir-xyz')
+
+
+class TestFacade(unittest.TestCase):
+    def test_facade_methods(self):
+        from pyweixin.linux.auto import Collections
+        self.assertTrue(callable(Collections.cardLink_to_url))
+        self.assertTrue(callable(Collections.save_files))
+        import inspect
+        self.assertIn('delete',
+                      inspect.signature(Collections.cardLink_to_url).parameters)
+
+
+if __name__ == '__main__':
+    unittest.main()
