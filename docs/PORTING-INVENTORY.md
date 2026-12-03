@@ -158,6 +158,20 @@
 > :99 input anomaly (long-press test included — activation events dead while
 > motion works; Firefox bisect inconclusive after its window content closed).
 > Registry 92 → **94 implemented** (alignment **70.7%**); tests 613 → **621**.
+>
+> **Round log 12 (2026-12-03 night 9, batch 8 — Collections notes):**
+> `Navigator.open_note` + `Collections.take_notes` + `Collections.save_notes`
+> **implemented with 12 unit tests total in the collections suite** (Windows
+> chains composed: collections→first-item→note window; CJK via clipboard;
+> files via the verified clipboard-file paste; Ctrl+S save; note export via
+> `Notes2MD` + favoriteTemp cache diffing — `where_favoriteTemp_folder`
+> semantics). Policy encoded: `share_moments=True` (posts to Moments =
+> destructive) raises NotImplementedError; saving a note leaves a visible note
+> (state change) → live exercise needs human authorization → **live-deferred**
+> (also still blocked by the :99 input anomaly). The old `TestPlannedGuards`
+> pin on `open_note` was consciously flipped when it became real — the guard
+> doing its job. Registry 94 → **97 implemented** (alignment **72.9%**);
+> tests 621 → **625**.
 
 ## 0. Method and evidence discipline
 

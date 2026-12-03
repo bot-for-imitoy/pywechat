@@ -264,7 +264,10 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Messages.message_chain',
     'WeChatAuto.Messages.accept_group_invitation',
     'WeChatAuto.Collections.cardLink_to_url',
-    'WeChatAuto.Collections.save_files',})
+    'WeChatAuto.Collections.save_files',
+    'Navigator.open_note',
+    'WeChatAuto.Collections.take_notes',
+    'WeChatAuto.Collections.save_notes',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

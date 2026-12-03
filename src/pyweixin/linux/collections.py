@@ -154,3 +154,190 @@ def save_files(rt, number: int, target_folder: str = None,
             saved.append((_row_timestamp(row.window_text() or ''), filename))
             taken += 1
     return saved
+
+
+# --------------------------------------------------------------------------- #
+# 笔记（对应 Windows `Collections.take_notes` / `save_notes`）
+# --------------------------------------------------------------------------- #
+
+def _note_window(rt):
+    """当前可见的笔记窗口 frame（标题含「笔记」）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('frame', 'window') \
+                and e.is_visible() and '笔记' in (e.window_text() or ''):
+            return e
+    return None
+
+
+def open_note(rt, *, timeout: float = 8.0, poll: float = 0.3):
+    """收藏 -> 左列表首项 -> 笔记窗口（对应 Windows `Navigator.open_note`）。
+
+    真机链路未验证（当晚 UI 输入层故障）；结构按 Windows 源映射。"""
+    from . import contacts
+    contacts._ensure_chat_view(rt)
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    entry = None
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in ('收藏', 'Favorites',
+                                                        '收藏夹') and e.is_visible():
+            entry = e
+    if entry is None:
+        raise CollectionsError('找不到侧边栏「收藏」入口')
+    r = entry.rectangle()
+    rt.x11.move(r.center.x, r.center.y); time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)
+    time.sleep(0.8)
+    rows = collection_rows(rt)
+    if not rows:
+        raise CollectionsError('收藏列表为空，无法新建笔记')
+    first = rows[0]
+    fr = first.rectangle()
+    rt.x11.click(fr.center.x, fr.center.y, count=2)   # Windows: 首项 click
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        win = _note_window(rt)
+        if win is not None:
+            return win
+        time.sleep(poll)
+    raise CollectionsError('点收藏首项后笔记窗口未出现')
+
+
+def take_notes(rt, text: str = None, files: list = None,
+               share_moments: bool = False, is_maximize=None,
+               close_weixin=None, *, timeout: float = 10.0) -> dict:
+    """新建微信笔记（对应 Windows `Collections.take_notes`）。
+
+    流程与 Windows 一致：笔记窗编辑区写文本 -> 文件走剪贴板 Ctrl+V ->
+    **Ctrl+S 保存**。`share_moments=True` = 发朋友圈（**破坏性**），按老板批示
+    显式 NotImplementedError（不静默、不真机）。
+
+    ⚠ 真机验证注意事项：保存会在老板的笔记里**留下一条新笔记**（状态改变），
+    演练需人工授权；live-deferred。
+    """
+    if share_moments:
+        raise NotImplementedError(
+            '[pyweixin.linux] take_notes(share_moments=True) = 发朋友圈（破坏性），'
+            '按老板批示不做；需人工明确授权后再实现')
+    from .system import SystemSettings as SS
+    win = open_note(rt, timeout=timeout)
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    # 编辑区：笔记窗里最大的 text/entry（Windows 用 auto_id xeditorInputId）
+    field = None
+    best = 0
+    wr = win.rectangle()
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() not in ('text', 'entry', 'document'):
+            continue
+        rr = e.rectangle()
+        area = rr.width * rr.height
+        inside = (wr.left <= rr.left and rr.right <= wr.right
+                  and wr.top <= rr.top and rr.bottom <= wr.bottom)
+        if inside and area > best:
+            field, best = e, area
+    if field is None:
+        raise CollectionsError('笔记窗口里找不到编辑区')
+    fr = field.rectangle()
+    rt.x11.click(fr.left + fr.width // 2, fr.top + fr.height // 2)
+    time.sleep(0.3)
+    if text:
+        rt.paste_text(text)                 # CJK 走剪贴板（真机教训）
+    for path in (files or []):
+        SS.copy_file_to_clipboard(path, x11=rt.x11)   # 已验证原语
+        time.sleep(0.2)
+        rt.x11.key('ctrl+v')
+        time.sleep(0.5)
+    rt.x11.key('ctrl+s')                    # 保存（Windows 同）
+    time.sleep(0.8)
+    return {'ok': True, 'text': bool(text), 'files': len(files or []),
+            'note': '已保存笔记（真机会在笔记列表留下新条目）'}
+
+
+def save_notes(rt, number: int, target_folder: str = None,
+               scroll_delay: float = 0.1, load_delay: float = 1.5,
+               is_maximize=None, close_weixin=None, *, timeout: float = 12.0) -> list:
+    """把收藏内的笔记导出为 Markdown（对应 Windows `Collections.save_notes`）。
+
+    流程与 Windows 一致：清 favoriteTemp 缓存 -> 双击笔记行 -> 笔记窗缓存落盘 ->
+    `Notes2MD.export_weixin_note` 转 md -> 关窗。返回 ``[时间戳, ...]``
+    （Windows 同形）。
+    """
+    import os
+    import shutil
+    from .system import SystemSettings as SS
+
+    if target_folder is not None and not os.path.isdir(target_folder):
+        raise CollectionsError(f'所选路径不是文件夹: {target_folder}')
+    if target_folder is None:
+        target_folder = os.path.join(os.getcwd(), 'save_notes笔记导出')
+    os.makedirs(target_folder, exist_ok=True)
+    # favoriteTemp：where_favoriteTemp_folder 同语义（business/favorite/temp）
+    fav = _favorite_temp(rt)
+    saved = []
+    taken = 0
+    for row in collection_rows(rt):
+        if taken >= int(number):
+            break
+        ts = _row_timestamp(row.window_text() or '')
+        out_dir = os.path.join(target_folder, str(taken + 1))
+        os.makedirs(out_dir, exist_ok=True)
+        SS.clear_folder_with_powershell(out_dir)
+        SS.clear_folder_with_powershell(fav)
+        rr = row.rectangle()
+        rt.x11.click(rr.center.x, rr.center.y, count=2)   # 双击开笔记
+        t0 = time.monotonic()
+        win = None
+        while time.monotonic() - t0 < timeout:
+            win = _note_window(rt)
+            if win is not None:
+                break
+            time.sleep(0.3)
+        if win is None:
+            continue                      # 不是笔记行 -> 跳过
+        time.sleep(max(0.2, load_delay))
+        # 缓存 -> output_dir -> md
+        for item in os.listdir(fav):
+            src = os.path.join(fav, item)
+            shutil.copy2(src, out_dir, follow_symlinks=False)
+        md_name = (ts or f'note{taken + 1}') + '.md'
+        try:
+            _export_note(out_dir, md_name=md_name)
+            saved.append(ts or f'note{taken + 1}')
+            taken += 1
+        except Exception as exc:
+            saved.append(f'error: {type(exc).__name__}')
+        # 关笔记窗
+        _close_window(rt, win)
+    return saved
+
+
+def _export_note(resource_dir: str, md_name: str = 'Notes.md') -> str:
+    """Notes2MD 导出（需 bs4；缺依赖时错误清晰）。独立成函数便于测试注入。"""
+    from ..Notes2MD import export_weixin_note
+    return export_weixin_note(resource_dir, md_name=md_name)
+
+
+def _favorite_temp(rt) -> str:
+    """收藏预览缓存目录（对应 Tools.where_favoriteTemp_folder）：
+    <账号>/business/favorite/temp。"""
+    import os
+    from . import paths as _paths
+    acct = _paths.resolve()
+    if acct is None:
+        raise CollectionsError('找不到微信数据目录')
+    base = getattr(acct, 'root', None) or getattr(acct, 'path', None)
+    fav = os.path.join(str(base), 'business', 'favorite', 'temp')
+    os.makedirs(fav, exist_ok=True)
+    return fav
+
+
+def _close_window(rt, win) -> None:
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() == '关闭' and e.is_visible():
+            r = e.rectangle()
+            wr = win.rectangle()
+            if wr.left <= r.left < wr.right and wr.top <= r.top < wr.bottom:
+                rt.x11.click(r.center.x, r.center.y)
+                time.sleep(0.5)
+                return

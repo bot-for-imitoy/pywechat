@@ -48,6 +48,12 @@ class FakeX11:
     def click(self, x, y, button=1, count=1):
         self.calls.append(('click', x, y))
 
+    def move(self, x, y):
+        self.calls.append(('move', x, y))
+
+    def key(self, spec):
+        self.calls.append(('key', spec))
+
     def clipboard_text_or_none(self):
         return self._text
 
@@ -183,3 +189,73 @@ class TestFacade(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestNotes(unittest.TestCase):
+    """take_notes / save_notes：Windows 流程组合 + 策略钉死。"""
+
+    def _win(self):
+        return FakeEl('frame', '新建笔记', Rect(400, 150, 600, 500))
+
+    def test_take_notes_share_moments_forbidden(self):
+        # 发朋友圈=破坏性 -> 显式报错，绝不静默
+        with self.assertRaises(NotImplementedError):
+            C.take_notes(FakeRt([]), text='x', share_moments=True)
+
+    def test_take_notes_fills_and_saves(self):
+        win = self._win()
+        editor = FakeEl('text', '', Rect(420, 220, 560, 380))
+        win._children.append(editor)
+        rt = FakeRt([win, editor])   # 扁平列表（app_elements 语义）
+        rt.pasted = []
+
+        def paste(t):
+            rt.pasted.append(t)
+
+        rt.paste_text = paste
+        with mock.patch.object(C, 'open_note', lambda rt_, **k: win):
+            out = C.take_notes(rt, text='你好', files=['/tmp/a.txt'])
+        self.assertTrue(out['ok'])
+        self.assertEqual(rt.pasted, ['你好'])          # CJK 走剪贴板
+        self.assertIn(('key', 'ctrl+v'), rt.x11.calls)  # 文件粘贴
+        self.assertIn(('key', 'ctrl+s'), rt.x11.calls)  # 保存
+
+    def test_save_notes_exports_via_notes2md(self):
+        import tempfile
+        win = self._win()
+        row = FakeEl('list item', '笔记标题 2026年12月3日',
+                     Rect(300, 100, 500, 50))
+        lst = FakeEl('list', '收藏', Rect(260, 140, 800, 700), children=[row])
+        rt = FakeRt([lst])
+        calls = []
+
+        def fake_open(rt_, **k):
+            return win
+
+
+        def fake_fav(rt_):
+            d = tempfile.mkdtemp()
+            with open(os.path.join(d, 'note.htm'), 'w') as f:
+                f.write('<html></html>')
+            return d
+
+        def fake_export(res_dir, md_name='Notes.md'):
+            calls.append((res_dir, md_name))
+            return 'md'
+
+
+        with tempfile.TemporaryDirectory() as tdir, \
+             mock.patch.object(C, 'open_note', fake_open), \
+             mock.patch.object(C, '_favorite_temp', fake_fav), \
+             mock.patch.object(C, '_export_note', fake_export), \
+             mock.patch.object(C, '_close_window', lambda rt_, w: None), \
+             mock.patch.object(C, '_note_window', lambda rt_: win):
+            out = C.save_notes(rt, 2, target_folder=tdir)
+        self.assertEqual(out, ['2026年12月3日'])
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0][1].endswith('.md'))
+
+    def test_facade_note_methods(self):
+        from pyweixin.linux.auto import Collections
+        self.assertTrue(callable(Collections.take_notes))
+        self.assertTrue(callable(Collections.save_notes))

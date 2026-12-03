@@ -175,14 +175,14 @@ class TestGetFriendsDetail(unittest.TestCase):
 
 class TestPlannedGuards(unittest.TestCase):
     def test_tags_and_recent_groups_still_planned(self):
-        # 依赖「通讯录管理」窗口（入口未开放，DEVIATIONS 6.15）——不冒充完成
+        # 依赖不可达入口（通讯录管理窗口/快捷操作 fail-closed）——不冒充完成；
+        # open_note 已真正实现（2026-12-03），从守卫名单移除
         from pyweixin.linux import compat
         for name in ('WeChatAuto.Contacts.get_tags',
                      'WeChatAuto.Contacts.get_recent_groups',
                      'WeChatAuto.Contacts.check_new_friends',
                      'Navigator.open_chatfiles',
-                     'Navigator.open_add_friend_panel',
-                     'Navigator.open_note'):
+                     'Navigator.open_add_friend_panel'):
             spec = compat.get(name)
             self.assertEqual(spec.status, 'planned', name)
 

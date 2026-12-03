@@ -777,6 +777,14 @@ class Navigator:
         return contacts.parse_my_profile(els)
 
     @staticmethod
+    def open_note(is_maximize=None, close_weixin=None):
+        """打开新建笔记界面（对应 Windows `Navigator.open_note`）。
+
+        收藏 -> 左列表首项 -> 笔记窗。live-deferred（当晚 UI 输入层故障）。
+        """
+        return collections.open_note(_rt())
+
+    @staticmethod
     def open_chatinfo(friend: str, is_maximize: Optional[bool] = None,
                       search_pages: Optional[int] = None):
         """打开某个会话的「聊天信息」面板并只读 dump。
@@ -873,6 +881,28 @@ class Collections:
         右键「复制」-> `save_pasted_file` 落盘；返回 ``[(时间戳, 文件名)]``。
         """
         return collections.save_files(_rt(), number, target_folder,
+                                      scroll_delay, load_delay)
+
+    @staticmethod
+    def take_notes(text: str = None, files: list = None,
+                   share_moments: bool = False, is_maximize=None,
+                   close_weixin=None):
+        """新建微信笔记（对应 Windows `Collections.take_notes`）。
+
+        `share_moments=True` = 发朋友圈（破坏性）：显式 NotImplementedError。
+        ⚠ 保存会在笔记列表留下新条目（状态改变），真机演练需人工授权。
+        """
+        return collections.take_notes(_rt(), text, files, share_moments)
+
+    @staticmethod
+    def save_notes(number: int, target_folder: str = None,
+                   scroll_delay: float = 0.1, load_delay: float = 1.5,
+                   is_maximize=None, close_weixin=None):
+        """收藏笔记导出为 Markdown（对应 Windows `Collections.save_notes`）。
+
+        返回 ``[时间戳, ...]``（Windows 同形）。
+        """
+        return collections.save_notes(_rt(), number, target_folder,
                                       scroll_delay, load_delay)
 
 

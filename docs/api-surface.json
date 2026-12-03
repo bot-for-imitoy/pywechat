@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "a4e86eb",
+  "git_head": "92ea092",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 94,
-      "planned": 39,
+      "implemented": 97,
+      "planned": 36,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 94,
-    "alignment_rate": 0.7068,
-    "alignment_rate_vs_total": 0.6667
+    "implemented": 97,
+    "alignment_rate": 0.7293,
+    "alignment_rate_vs_total": 0.6879
   },
   "entries": [
     {
@@ -397,10 +397,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": "planned（2026-12-03）：Windows 路径=收藏->左列表首项->笔记窗；当日 open_collections 在累积面板态下连挂（收藏面板打不开），笔记入口未能实测；收藏面板此前真机验证过（状态问题，下轮净态重测）。守卫测试防冒充"
+        "note": "已实现（2026-12-03，单测）：收藏->左列表首项->笔记窗（Windows 同链）；**live-deferred**（当晚 :99 UI 输入层故障，收藏面板打不开）；结构按 Windows 源映射"
       }
     },
     {
@@ -1296,10 +1296,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "Markdown 导出需转换"
+        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live-deferred**"
       }
     },
     {
@@ -1318,10 +1318,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "笔记编辑器控件需实测"
+        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；⚠ 保存会留新笔记（状态改变），真机演练需人工授权 -> live-deferred"
       }
     },
     {
