@@ -195,3 +195,61 @@ class TestFacadeSignatures(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestCommitGateHardening(unittest.TestCase):
+    """批 25 加固：草稿丢弃路径的完整坐标审计（绝不点 发起接龙）。"""
+
+    def _env(self):
+        edit = FakeEl('button', '编辑接龙表格', Rect(552, 867, 150, 29))
+        return FakeRt([edit])
+
+    def _run(self, rt, **kw):
+        with mock.patch.object(chain.contacts, '_ensure_chat_view', lambda rt: None), \
+             mock.patch.object(chain, 'raise_chain_window', lambda rt: True), \
+             mock.patch('pyweixin.linux.auto.Tools.is_group_chat', lambda *a, **k: True):
+            orig = rt.x11.click
+            def click(x, y, button=1, count=1):
+                orig(x, y)
+                if (x, y) == (627, 881) and len(rt._elements) == 1:
+                    rt._elements.extend([
+                        FakeEl('button', '发起接龙', Rect(670, 806, 112, 30)),
+                        FakeEl('button', '取消', Rect(806, 806, 112, 30)),
+                        FakeEl('button', '退出', Rect(679, 524, 112, 30)),
+                    ])
+            rt.x11.click = click
+            return chain.message_chain(rt, '群聊(8)', commit=False, **kw)
+
+    def test_draft_discard_full_coordinate_audit(self):
+        rt = self._env()
+        out = self._run(rt)
+        clicks = [c[1:3] for c in rt.x11.calls if c[0] == 'click']
+        self.assertNotIn((726, 821), clicks)     # 发起接龙 绝不
+        self.assertIn((862, 821), clicks)        # 取消
+        self.assertIn((735, 539), clicks)        # 退出（丢草稿确认）
+        self.assertFalse(out['committed'])
+
+    def test_input_cleared_before_paste(self):
+        # 顺序契约：清输入（ctrl+a+Delete）必须在粘贴 #接龙 之前
+        rt = self._env()
+        self._run(rt)
+        keys = [c for c in rt.x11.calls if c[0] == 'key']
+        self.assertEqual(keys[:2], [('key', 'ctrl+a'), ('key', 'Delete')])
+        self.assertEqual(rt.pasted[0], '#接龙')
+
+    def test_cancel_missing_still_never_starts(self):
+        # 取消按钮找不到时：只报错，绝不退而点发起
+        rt = self._env()
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y)
+            if (x, y) == (627, 881):
+                rt._elements.append(FakeEl('button', '发起接龙', Rect(670, 806, 112, 30)))
+        rt.x11.click = click
+        with mock.patch.object(chain.contacts, '_ensure_chat_view', lambda rt: None), \
+             mock.patch.object(chain, 'raise_chain_window', lambda rt: True), \
+             mock.patch('pyweixin.linux.auto.Tools.is_group_chat', lambda *a, **k: True):
+            out = chain.message_chain(rt, '群聊(8)', commit=False)
+        clicks = [c[1:3] for c in rt.x11.calls if c[0] == 'click']
+        self.assertNotIn((726, 821), clicks)
+        self.assertFalse(out['committed'])

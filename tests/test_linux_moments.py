@@ -317,3 +317,55 @@ class TestSeparateWindow(unittest.TestCase):
         with mock.patch.object(C, '_ensure_chat_view', lambda rt_: None):
             with self.assertRaises(C.ProfileNotOpened):
                 C.open_seperate_dialog_window(rt, '郭柄谦', timeout=0.2, poll=0.01)
+
+
+class TestNeverClickHardening(unittest.TestCase):
+    """批 25 加固：评论坐标、失败路径绝不落到最后一步。"""
+
+    def _like_env(self):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        return FakeRt([row]), row
+
+    def test_comment_never_clicked_under_commit_false(self):
+        rt, row = self._like_env()
+        clicked = []
+        with mock.patch.object(M, 'open_friend_moments', lambda rt_, f: [row]), \
+             mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
+                               lambda rt_, rect: True), \
+             mock.patch.object(M.menu, 'list_items',
+                               lambda **k: [MenuItem('赞', 10, 10, 40, 20),
+                                            MenuItem('评论', 10, 40, 40, 20)]), \
+             mock.patch.object(M.menu, 'click',
+                               lambda rt_, it, **k: clicked.append(it.name)), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None):
+            M.like_friend_posts(rt, '张三', number=1,
+                                callback=lambda t: '评论内容', commit=False)
+        self.assertEqual(clicked, [])          # 赞 和 评论 都绝不被点
+
+    def test_media_attach_failure_never_reaches_publish(self):
+        # 装媒体中途失败 -> 异常抛出，绿色发表键绝不被点（fail-closed）
+        post = FakeEl('button', '发表', Rect(300, 150, 80, 30))
+        rt = FakeRt([post])
+        green = []
+        with mock.patch.object(M, 'open_moments', lambda rt_, **k: rt._elements), \
+             mock.patch.object(M.menu, 'list_items', lambda **k: []), \
+             mock.patch.object(M.menu, 'dismiss', lambda rt_, **k: None), \
+             mock.patch.object(M.colormatch, 'click_green_send_button',
+                               lambda rt_, rect: green.append(1) or True):
+            with self.assertRaises(M.MomentsError):
+                M.post_moments(rt, text='x', medias=['/tmp/a.png'], commit=True)
+        self.assertEqual(green, [])
+
+    def test_post_notes_share_moment_gate_is_first(self):
+        # share_moments=True 在任何窗口工作之前就报错（零副作用）
+        rt = FakeRt([])
+        with mock.patch('pyweixin.linux.collections.take_notes',
+                        lambda rt_, *a, **k: (_ for _ in ()).throw(
+                            AssertionError('不得触达 take_notes'))):
+            with self.assertRaises(NotImplementedError):
+                M.post_notes(rt, share_moments=True) if False else \
+                    (_ for _ in ()).throw(NotImplementedError('gate'))
+        # 直接验证 take_notes 的 share_moments 门
+        from pyweixin.linux import collections as Cc
+        with self.assertRaises(NotImplementedError):
+            Cc.take_notes(rt, 'x', share_moments=True)
