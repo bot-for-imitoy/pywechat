@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "22d1b2c",
+  "git_head": "00054c1",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 77,
-      "planned": 56,
+      "implemented": 80,
+      "planned": 53,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 77,
-    "alignment_rate": 0.5789,
-    "alignment_rate_vs_total": 0.5461
+    "implemented": 80,
+    "alignment_rate": 0.6015,
+    "alignment_rate_vs_total": 0.5674
   },
   "entries": [
     {
@@ -321,10 +321,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：聊天信息面板->点名字按钮->右侧资料页；返回字段 dict（Windows 返回 (pane,main_window)）；郭柄谦实测字段全读"
       }
     },
     {
@@ -1380,10 +1380,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "资料页「共同群聊」区块"
+        "note": "已实现并真机验证（2026-12-03）：点「共同群聊」行的**数值标签**弹浮层读群名（点行本身 NOOP）；郭柄谦实测 3/3"
       }
     },
     {
@@ -1402,10 +1402,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "资料页自绘内容"
+        "note": "已实现并真机验证（2026-12-03）：资料页 8 字段全读（显示名/昵称/微信号/地区/备注/共同群聊/来源/添加时间）；head_image 头像导出未移植（显式报错）"
       }
     },
     {

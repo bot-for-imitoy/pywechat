@@ -19,6 +19,7 @@ import time
 from typing import Optional
 
 from .scrolling import (collect_by_scroll, scroll_by, scroll_to_top, ScrollStats)
+from . import panels
 
 #: 分区头：`群聊2` / `联系人275` / `公众号、服务号36` / `企业微信联系人13` / `标签5`
 SECTION_RE = re.compile(
@@ -147,3 +148,187 @@ def collect_all(rt, container, *, max_screens: int = 6, step: int = 3,
     '''收集整个通讯录（所有分区），保留分区头，便于上层自己切。'''
     return collect_by_scroll(rt, container, max_screens=max_screens, step=step,
                              settle=settle, direction='down')
+
+
+# --------------------------------------------------------------------------- #
+# 好友资料页（2026-12-03 真机实测，郭柄谦）
+# open_profile_pane / parse_profile / get_friend_profile / get_common_groups
+# --------------------------------------------------------------------------- #
+
+#: 资料页的可见语义标记（任一出现即视为打开）
+PROFILE_MARKERS = ('朋友资料', '昵称：', '共同群聊')
+
+
+class ProfileNotOpened(RuntimeError):
+    """资料页在超时内没有打开。"""
+
+
+def open_profile_pane(rt, friend: str, *, timeout: float = 10.0, poll: float = 0.4):
+    """打开好友资料页（对应 Windows `Navigator.open_friend_profile` 的面板路径）。
+
+    流程与 Windows 一致：开「聊天信息」面板 -> 点好友**名字按钮**（头像区）->
+    右侧替换为资料页。真机（2026-12-03，郭柄谦）：资料页是**右侧替换面板**
+    （非独立窗口），字段全部是可见 label，可读。
+
+    返回资料页内**可见命名元素**列表（供 parse_profile 解析）。
+    """
+    import re as _re
+    # 幂等：资料页已开就不再走聊天信息面板（再点会触发状态切换/误报模态框）
+    els0 = [e for e in rt.app_elements() if e.is_visible()]
+    if any((e.window_text() or '').strip() in PROFILE_MARKERS for e in els0):
+        return els0
+    time.sleep(0.3)
+    panels.open_chat_info(rt)   # hover+点击+语义判据（已真机验证的实现）
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        els = rt.app_elements()
+        # 名字按钮：panel 区（右半）role=button 且名字 == friend
+        btn = None
+        for e in els:
+            if (getattr(e, 'role', '') or '').lower() not in ('button', 'push button'):
+                continue
+            try:
+                if not e.is_visible():
+                    continue
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if (e.window_text() or '').strip() == friend and rr.left > 1050:
+                btn = e
+                break
+        if btn is not None:
+            rr = btn.rectangle()
+            rt.x11.move(rr.center.x, rr.center.y)
+            time.sleep(0.3)
+            rt.x11.click(rr.center.x, rr.center.y)
+            break
+        time.sleep(poll)
+    else:
+        raise ProfileNotOpened(f'聊天信息面板里没找到 {friend!r} 的名字按钮')
+    # 等资料页语义标记
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        els = [e for e in rt.app_elements()
+               if e.is_visible() and (e.window_text() or '').strip()]
+        if any((e.window_text() or '').strip() in PROFILE_MARKERS for e in els):
+            return els
+        time.sleep(poll)
+    raise ProfileNotOpened(f'{timeout:.0f}s 内资料页未打开（无 {PROFILE_MARKERS} 标记）')
+
+
+def parse_profile(elements) -> dict:
+    """把资料页可见元素解析成字段 dict（纯函数，可单测）。
+
+    真机排布：``昵称：``/``微信号：``/``地区：`` 是"标签：+右侧值"同行成对；
+    ``备注``/``共同群聊``/``来源``/``添加时间`` 是左键名 + 右值同行成对；
+    顶部大字是显示名。全部按 **同 y 行、右邻即值** 的规则配对。
+    """
+    named = []
+    for e in elements:
+        try:
+            if not e.is_visible():
+                continue
+            rr = e.rectangle()
+        except Exception:
+            continue
+        n = (e.window_text() or '').strip()
+        if n:
+            named.append((n, rr))
+    named.sort(key=lambda t: (t[1].top, t[1].left))
+    out: dict = {}
+    for i, (n, rr) in enumerate(named):
+        key = n.rstrip('：:')
+        if not key or key == n and not n.endswith(('：', ':')):
+            # 非"标签："形态：若是同行左列的键名（备注/共同群聊/来源/添加时间）
+            if key in ('备注', '共同群聊', '来源', '添加时间', '朋友圈'):
+                val = ''
+                for n2, rr2 in named[i + 1:]:
+                    if rr2.top > rr.top + 25:
+                        break
+                    if rr2.left > rr.left and (n2, rr2) != (n, rr):
+                        val = n2
+                        break
+                out[key] = val
+            continue
+        # "标签：" 形态：取右侧最近的非标签值
+        val = ''
+        for n2, rr2 in named[i + 1:]:
+            if rr2.top > rr.top + 25:
+                break
+            if rr2.left > rr.left and not n2.endswith(('：', ':')):
+                val = n2
+                break
+        out[key] = val
+    # 显示名：资料页区域（右半）最上方的大字 label（真机教训：不加区域约束会
+    # 命中左侧栏「微信」等按钮文案）
+    for n, rr in named:
+        if rr.height >= 24 and 140 < rr.top < 220 and rr.left >= 1050 \
+                and not n.endswith(('：', ':')) and n not in ('更多',):
+            out.setdefault('显示名', n)
+            break
+    return out
+
+
+def get_friend_profile(rt, friend: str, head_image: str = None, *,
+                       timeout: float = 10.0) -> dict:
+    """获取好友资料（对应 Windows `Contacts.get_friend_profile`）。
+
+    返回资料页全部可读字段（键去掉结尾冒号；含 显示名/昵称/微信号/地区/
+    备注/共同群聊/来源/添加时间）。`head_image` 暂不支持导出头像（会抛
+    NotImplementedError）——需要图片预览窗另存链路，尚未移植。
+    """
+    if head_image:
+        raise NotImplementedError(
+            '[pyweixin.linux] get_friend_profile(head_image=...) 头像导出尚未'
+            '移植（需要图片预览窗另存链路）；先读文字字段')
+    els = open_profile_pane(rt, friend, timeout=timeout)
+    return parse_profile(els)
+
+
+def get_common_groups(rt, friend: str, *, timeout: float = 10.0) -> list:
+    """获取我与某好友的共同群聊名称（对应 Windows `Contacts.get_common_groups`）。
+
+    真机（2026-12-03，郭柄谦）：资料页「共同群聊」行**点右侧数值标签**（如
+    `3个`）弹出 `list '共同群聊'` 浮层，成员即群名。点行本身是 NOOP（实测）。
+    """
+    els = open_profile_pane(rt, friend, timeout=timeout)
+    # 找「共同群聊」行 + 右侧数值标签
+    row_y = None
+    value = None
+    for e in els:
+        if not e.is_visible():
+            continue
+        n = (e.window_text() or '').strip()
+        rr = e.rectangle()
+        if n == '共同群聊':
+            row_y = rr.top
+    if row_y is None:
+        raise ProfileNotOpened('资料页里没有「共同群聊」区块')
+    import re as _re
+    for e in els:
+        n = (e.window_text() or '').strip()
+        if _re.fullmatch(r'\d+个?', n) and abs(e.rectangle().top - row_y) < 25:
+            value = e
+            break
+    if value is None:
+        raise ProfileNotOpened('「共同群聊」行没有可点的数值标签')
+    rr = value.rectangle()
+    rt.x11.click(rr.center.x, rr.center.y)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        names = []
+        for e in rt.app_elements():
+            if (getattr(e, 'role', '') or '').lower() == 'list' \
+                    and (e.window_text() or '').strip() == '共同群聊':
+                for it in e.children():
+                    try:
+                        if it.is_visible() and it.rectangle().width > 0:
+                            names.append((it.window_text() or '').strip())
+                    except Exception:
+                        continue
+        if names:
+            # 关掉浮层：点安全空白位（menu.MENU_DISMISS_POINT 同款）
+            rt.x11.click(1000, 100)
+            return names
+        time.sleep(0.3)
+    raise ProfileNotOpened('点数值后「共同群聊」浮层未出现')

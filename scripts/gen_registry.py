@@ -91,8 +91,8 @@ OVERRIDES = {
     'WeChatAuto.Contacts.get_serAcc_detail': ('B', 'S3', '同上'),
     'WeChatAuto.Contacts.get_offAcc_detail': ('B', 'S3', '同上'),
     'WeChatAuto.Contacts.get_groups_info': ('B', 'S3', '依赖搜索结果面板结构'),
-    'WeChatAuto.Contacts.get_common_groups': ('B', 'S3', '资料页「共同群聊」区块'),
-    'WeChatAuto.Contacts.get_friend_profile': ('B', 'S3', '资料页自绘内容'),
+    'WeChatAuto.Contacts.get_common_groups': ('B', 'S3', '已实现并真机验证（2026-12-03）：点「共同群聊」行的**数值标签**弹浮层读群名（点行本身 NOOP）；郭柄谦实测 3/3'),
+    'WeChatAuto.Contacts.get_friend_profile': ('B', 'S3', '已实现并真机验证（2026-12-03）：资料页 8 字段全读（显示名/昵称/微信号/地区/备注/共同群聊/来源/添加时间）；head_image 头像导出未移植（显式报错）'),
     'WeChatAuto.Contacts.get_tags': ('B', 'S3', '通讯录管理界面分区遍历'),
     'WeChatAuto.Contacts.check_new_friends': ('B', 'S3', '有账号风险，不建议自动化'),
     'WeChatAuto.FriendSettings.add_new_friend': ('B', 'S3', '可行但有封号风险'),
@@ -247,7 +247,10 @@ IMPLEMENTED = frozenset({
     'Navigator.open_chat_history',
     'Tools.activate_chatHistoryList',
     'Tools.select_chatHistoryList',
-    'utils.traverse_chatHistoryList',})
+    'utils.traverse_chatHistoryList',
+    'Navigator.open_friend_profile',
+    'WeChatAuto.Contacts.get_friend_profile',
+    'WeChatAuto.Contacts.get_common_groups',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

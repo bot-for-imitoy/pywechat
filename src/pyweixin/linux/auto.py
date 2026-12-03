@@ -733,6 +733,17 @@ class Navigator:
         return history.open_chat_history(_rt(), friend, TabItem)
 
     @staticmethod
+    def open_friend_profile(friend: str, is_maximize: Optional[bool] = None,
+                            search_pages: Optional[int] = None):
+        """打开好友资料页（对应 Windows `Navigator.open_friend_profile`）。
+
+        返回资料页字段 dict（Windows 返回 (pane, main_window) 元组；Linux 同
+        `open_chatinfo` 约定返回只读 dump）。
+        """
+        els = contacts.open_profile_pane(_rt(), friend)
+        return contacts.parse_profile(els)
+
+    @staticmethod
     def open_chatinfo(friend: str, is_maximize: Optional[bool] = None,
                       search_pages: Optional[int] = None):
         """打开某个会话的「聊天信息」面板并只读 dump。
@@ -843,6 +854,25 @@ class Contacts:
         names, stats = contacts.collect_section(rt, container, '群聊',
                                                 max_screens=8, step=3)
         return names
+
+    @staticmethod
+    def get_friend_profile(friend: str, head_image: str = None,
+                           search_pages: Optional[int] = None,
+                           is_maximize: Optional[bool] = None,
+                           close_weixin: Optional[bool] = None):
+        """获取好友资料（对应 Windows `Contacts.get_friend_profile`）。
+
+        返回资料页可读字段 dict（显示名/昵称/微信号/地区/备注/共同群聊/来源/
+        添加时间）。`head_image` 头像导出未移植（显式报错，不静默忽略）。
+        """
+        return contacts.get_friend_profile(_rt(), friend, head_image)
+
+    @staticmethod
+    def get_common_groups(friend: str, is_maximize: Optional[bool] = None,
+                          search_pages: Optional[int] = None,
+                          close_weixin: Optional[bool] = None):
+        """获取我与某好友的共同群聊名称（对应 Windows `Contacts.get_common_groups`）。"""
+        return contacts.get_common_groups(_rt(), friend)
 
     @staticmethod
     def get_wecom_friends_info(is_maximize: Optional[bool] = None,

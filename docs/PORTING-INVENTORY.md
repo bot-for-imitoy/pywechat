@@ -43,6 +43,18 @@
 > bare `descendants()` **requires selectors** on real elements (walk `children()`
 > recursively instead — `dialogs._dialog_scope` was silently falling back to the
 > buggy rect path). Registry 73 → **77 implemented**; tests 539 → **558**.
+>
+> **Round log 4 (2026-12-03 late, batch 3 — Contacts profile family):**
+> `Navigator.open_friend_profile`, `Contacts.get_friend_profile`,
+> `Contacts.get_common_groups` implemented and **live-verified** (郭柄谦: 8/8
+> profile fields read incl. 微信号/地区/添加时间; common groups 3/3 by clicking
+> the **value label** — clicking the row itself is a NOOP). Notable fix:
+> `panels.open_chat_info` still drove the **retired ink coordinate** (1396,113)
+> which is exactly the click that pops the 确定退出登录 confirm (MENU-MAP 9.8);
+> the modal interlock caught it live and now the semantic `button '聊天信息'`
+> path (9.13.8) is back-ported into it. `get_friend_profile(head_image=...)`
+> raises NotImplementedError (avatar export chain not ported). Registry 77 →
+> **80 implemented** (alignment **60.2%**); tests 558 → **568**.
 
 ## 0. Method and evidence discipline
 
@@ -83,11 +95,11 @@ recover a UIA-only property. This fact drives BL-1 below and the group-member an
 | Windows public functions (registry) | 141 | WeChatAuto 70, Tools 31, utils 13, Navigator 27 |
 | `WinSettings.SystemSettings` (not in registry) | 15 | system/audio/clipboard file layer |
 | **Total Windows-side functions** | **156** | |
-| already on Linux (implemented + verified) | 77 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
-| missing but feasible ("planned") | 56 | BL-1 substitutes + BL-9 mechanical ports (§4) |
+| already on Linux (implemented + verified) | 80 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
+| missing but feasible ("planned") | 53 | BL-1 substitutes + BL-9 mechanical ports (§4) |
 | infeasible in this environment | 8 | §6, device/container limits |
 
-Per-registry alignment rate: 77/133 feasible = 57.9% (`docs/api-surface.json`).
+Per-registry alignment rate: 80/133 feasible = 60.2% (`docs/api-surface.json`).
 
 ## 2. What "the bottom layer" is here
 

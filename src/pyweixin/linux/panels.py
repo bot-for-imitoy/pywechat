@@ -244,30 +244,30 @@ def open_chat_info(rt, *, max_tries: int = 2, settle: float = 1.2,
     from .panels import abort_if_modal, modal_open
 
     before = _panel_signature(rt)
-    # 实测「聊天信息」入口是群聊头部最右侧的无标签按钮，经验坐标 (1396,113)。
-    # 规则：**必须先在 AT-SPI 里确认该位置附近确实有一个无标签按钮**，才按这个
-    # 经验坐标点击；找不到就报错，绝不盲点。
-    HINT = (1396, 113)
-    TOL = 40
-    unnamed = [e for e in header_buttons(rt) if not (e.window_text() or '').strip()]
-    near = [e for e in unnamed
-            if abs(e.rectangle().left + e.rectangle().width // 2 - HINT[0]) <= TOL
-            and abs(e.rectangle().top + e.rectangle().height // 2 - HINT[1]) <= TOL]
-    if not near:
+    # 语义定位（MENU-MAP 9.13.8 更正；2026-12-03 真机复验两次）：点**有名字的
+    # button「聊天信息」**，必须 hover 0.3s 再点（不 hover 单击无效）。**绝不点
+    # 墨迹坐标**：(1389~1396,113) 一带是「…」无名图标，点它有概率叠出
+    # 「确定退出登录」确认框（9.8 两次复现；2026-12-03 又触发，靠模态熔断救回）。
+    btn = next((e for e in header_buttons(rt)
+                if (e.window_text() or '').strip() in ('聊天信息', 'Chat Info',
+                                                       'Chat info')
+                and e.is_visible()), None)
+    if btn is None:
         raise PanelUnavailable(
-            f'聊天头部 ({HINT[0]},{HINT[1]}) 附近没有无标签按钮（候选 '
-            f'{[(e.rectangle().left, e.rectangle().top) for e in unnamed]}），不盲点')
+            '找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标')
+    r = btn.rectangle()
+    cx, cy = r.left + r.width // 2, r.top + r.height // 2
     tried = []
     for _ in range(max_tries):
-        tried.append(HINT)
-        rt.x11.move(*HINT); time.sleep(0.35)
-        rt.x11.click(HINT[0], HINT[1], move=False)
+        tried.append((cx, cy))
+        rt.x11.move(cx, cy); time.sleep(0.35)
+        rt.x11.click(cx, cy, move=False)
         deadline = time.time() + timeout
         while time.time() < deadline:
             time.sleep(0.2)
             if modal_open(rt):
                 abort_if_modal(rt)
-                raise PanelUnsafe(f'点头部按钮 ({r.left},{r.top}) 后出现模态框，已退出')
+                raise PanelUnsafe(f'点「聊天信息」({cx},{cy}) 后出现模态框，已退出')
             labels = _labels(rt)
             if any(t in CHAT_INFO_MARKERS for t, *_ in labels) and _panel_signature(rt) != before:
                 return _read_chat_info(rt, labels, tried)

@@ -270,7 +270,8 @@ class _PanelEl:
 class TestChatInfoPanel(unittest.TestCase):
     def _rt(self, labels, unnamed=True):
         rt = FakeRT()
-        btns = [_PanelEl('button', '', (1396, 106, 10, 10))] if unnamed else []
+        # 语义定位（9.13.8 更正）：有名字的「聊天信息」按钮；墨迹坐标已废弃
+        btns = [_PanelEl('button', '聊天信息', (1364, 102, 28, 28))] if unnamed else []
         lbl_els = [_PanelEl('label', t[0], t[1:]) for t in labels]
         rt.app_elements = lambda: btns + lbl_els
         rt.config = type('C', (), {'policy': type('P', (), {
@@ -293,7 +294,7 @@ class TestChatInfoPanel(unittest.TestCase):
         self.assertIn('王朝', names)
         self.assertNotIn('搜索群成员', names)     # UI 文案要排除
 
-    def test_no_unnamed_button_refuses(self):
+    def test_no_semantic_button_refuses(self):
         from pyweixin.linux import panels
         rt = self._rt([], unnamed=False)
         with self.assertRaises(panels.PanelUnavailable):
