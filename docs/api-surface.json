@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "2fa5cea",
+  "git_head": "6f67cd5",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 80,
-      "planned": 53,
+      "implemented": 81,
+      "planned": 52,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 80,
-    "alignment_rate": 0.6015,
-    "alignment_rate_vs_total": 0.5674
+    "implemented": 81,
+    "alignment_rate": 0.609,
+    "alignment_rate_vs_total": 0.5745
   },
   "entries": [
     {
@@ -1363,7 +1363,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "有账号风险，不建议自动化"
+        "note": "保持 planned：依赖「新的朋友」验证流程且有账号风险（注册表原注：不建议自动化）；守卫测试同上"
       }
     },
     {
@@ -1423,10 +1423,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "资料页多为自绘标签，字段完整性需实测"
+        "note": "已实现并真机验证（2026-12-03）：通讯录逐行点开资料页采集（残影判据+连续两次一致的稳定性判据）；真机连续两人正确区分；字段完整性随人而异（通讯录路由下显示名偶缺）；limit 为 Linux 扩展"
       }
     },
     {
@@ -1544,7 +1544,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S3",
-        "note": ""
+        "note": "保持 planned：依赖「通讯录管理」窗口的最近群聊分区（入口未开放，DEVIATIONS 6.15）；守卫测试同上"
       }
     },
     {
@@ -1603,7 +1603,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "通讯录管理界面分区遍历"
+        "note": "保持 planned：依赖「通讯录管理」窗口的标签分区（入口未开放，DEVIATIONS 6.15）；守卫测试 TestPlannedGuards 防冒充完成"
       }
     },
     {

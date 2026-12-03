@@ -332,3 +332,83 @@ def get_common_groups(rt, friend: str, *, timeout: float = 10.0) -> list:
             return names
         time.sleep(0.3)
     raise ProfileNotOpened('点数值后「共同群聊」浮层未出现')
+
+
+def read_contact_profile(rt, name: str, *, previous: Optional[dict] = None,
+                          timeout: float = 8.0, poll: float = 0.3):
+    """通讯录里点某个联系人行 -> 资料页 -> 字段 dict（2026-12-03 真机：行点击
+    直接开资料页，标记 朋友资料/共同群聊 可见）。"""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        row = None
+        for e in rt.app_elements():
+            if (getattr(e, 'role', '') or '').lower() != 'list item':
+                continue
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if (e.window_text() or '').strip() == name and e.is_visible() \
+                    and rr.left < 400 and rr.width > 0:
+                row = e
+                break
+        if row is not None:
+            rr = row.rectangle()
+            rt.x11.click(rr.center.x, rr.center.y)
+            break
+        time.sleep(poll)
+    else:
+        raise ProfileNotOpened(f'通讯录里找不到联系人行 {name!r}')
+    t0 = time.monotonic()
+    last = None
+    while time.monotonic() - t0 < timeout:
+        els = [e for e in rt.app_elements()
+               if e.is_visible() and (e.window_text() or '').strip()]
+        if any((e.window_text() or '').strip() in PROFILE_MARKERS for e in els):
+            prof = parse_profile(els)
+            # 新鲜度判据（真机教训：点下一行后面板先是**上一人的残影**）：
+            # 给了 previous 必须等到内容变化；且字段渐进渲染，要**连续两次
+            # 一致**才算稳定
+            if previous is not None and prof == previous:
+                last = None
+            elif prof == last:
+                return prof
+            else:
+                last = prof
+        time.sleep(poll)
+    raise ProfileNotOpened(f'点 {name!r} 后资料页未刷新（仍是上一人的内容？）')
+
+
+def get_friends_detail(rt, interval: float = 0.1, is_maximize=None,
+                       close_weixin=None, is_json: bool = False,
+                       *, limit: Optional[int] = None):
+    """获取通讯录内好友信息（对应 Windows `Contacts.get_friends_detail`）。
+
+    逐个点通讯录联系人行 -> 资料页 -> 字段 dict。与 Windows 同为"全量遍历"；
+    `limit` 是 Linux 扩展（限前 N 个，便于验证/节流），默认不限。
+    `is_json=True` 返回 json 字符串（与 Windows 同）。
+    """
+    import json as _json
+    names, _stats = collect_section(rt, _contacts_list(rt), '联系人',
+                                    max_screens=20, step=3)
+    out = []
+    prev = None
+    for name in (names[:limit] if limit else names):
+        try:
+            prof = read_contact_profile(rt, name, previous=prev, timeout=5.0)
+            out.append(prof)
+            prev = prof
+        except Exception as exc:      # 单个失败不断全量（Windows 同为尽力收集）
+            out.append({'显示名': name, 'error': f'{type(exc).__name__}: {exc}'})
+        time.sleep(max(0.0, float(interval or 0)))
+    return _json.dumps(out, ensure_ascii=False) if is_json else out
+
+
+def _contacts_list(rt):
+    """通讯录列表容器（role=list、名字含『联系人』或通讯录主列表）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() == 'list' and e.is_visible():
+            rr = e.rectangle()
+            if rr.left < 400 and rr.width > 0:
+                return e
+    raise ProfileNotOpened('找不到通讯录列表容器')

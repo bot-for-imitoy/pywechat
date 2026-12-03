@@ -66,6 +66,17 @@
 > documented defect (2nd dropdown open leaves a node-less popup, may not switch
 > back) makes it unsafe mid-session. Counts unchanged (both were already
 > `implemented`); notes corrected. Suite 568 → **574**.
+>
+> **Round log 6 (2026-12-03 night 3, batch 4b — Contacts loop + guards):**
+> `Contacts.get_friends_detail` implemented and **live-verified** (contacts-row
+> click opens the same profile pane; loop reads distinct people correctly after
+> adding two freshness guards: stale-pane rejection (`previous` must change) and
+> a stability check (two identical consecutive parses) — the single stale-state
+> bug made two iterations read the *same* person before the fix). `get_tags` /
+> `get_recent_groups` / `check_new_friends` **stay `planned` by guard test**
+> (`TestPlannedGuards`): they depend on the 通讯录管理 window whose entry is
+> unreachable (DEVIATIONS 6.15), and check_new_friends additionally carries an
+> account-ban risk. Registry 80 → **81 implemented**; tests 574 → **581**.
 
 ## 0. Method and evidence discipline
 

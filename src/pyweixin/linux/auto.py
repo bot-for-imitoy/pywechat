@@ -868,6 +868,18 @@ class Contacts:
         return contacts.get_friend_profile(_rt(), friend, head_image)
 
     @staticmethod
+    def get_friends_detail(interval: float = 0.1, is_maximize: Optional[bool] = None,
+                           close_weixin: Optional[bool] = None,
+                           is_json: bool = False):
+        """获取通讯录内好友信息（对应 Windows `Contacts.get_friends_detail`）。
+
+        逐行点通讯录联系人 -> 资料页 -> 字段 dict；`is_json=True` 返回 json
+        串。Linux 扩展：可传 `limit` 限前 N 个（经 contacts.get_friends_detail）。
+        """
+        return contacts.get_friends_detail(_rt(), interval, is_maximize,
+                                           close_weixin, is_json)
+
+    @staticmethod
     def get_common_groups(friend: str, is_maximize: Optional[bool] = None,
                           search_pages: Optional[int] = None,
                           close_weixin: Optional[bool] = None):
