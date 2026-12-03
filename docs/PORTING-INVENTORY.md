@@ -30,6 +30,19 @@
 > `auto_download_size`) while `Tools.collapse_contact_manage` **deliberately stays
 > `planned`** (its guard test `test_manage_still_planned`: no entry point →
 > don't claim done). Registry 67 → **73 implemented**, 60 planned; tests **516 → 539**.
+>
+> **Round log 3 (2026-12-03 night, batch 2 — chat-history chain):**
+> `Navigator.open_chat_history` + `Tools.activate_chatHistoryList` /
+> `select_chatHistoryList` + `utils.traverse_chatHistoryList` implemented and
+> **live-verified** (private chat: 5 history rows; media tabs are thumbnail grids —
+> 4 thumbs on 图片与视频, 5 filenames on 文件). Real-client bugs found & fixed:
+> history-window title leaked into `current_chat()` (broke re-entry), stale-snapshot
+> reads across tab switches (`children()` binds old snapshots — same family as
+> Tools._fresh_rows), media tabs have no `list '聊天记录'` container (grid
+> fallback), `is_selected` never fires (select returns End-last item). Also fixed:
+> bare `descendants()` **requires selectors** on real elements (walk `children()`
+> recursively instead — `dialogs._dialog_scope` was silently falling back to the
+> buggy rect path). Registry 73 → **77 implemented**; tests 539 → **558**.
 
 ## 0. Method and evidence discipline
 
