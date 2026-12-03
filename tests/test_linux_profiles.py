@@ -224,3 +224,85 @@ class TestGetFriendProfile(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestMyProfile(unittest.TestCase):
+    def setUp(self):
+        self._saved = contacts.panels.open_chat_info
+
+    def tearDown(self):
+        contacts.panels.open_chat_info = self._saved
+
+    def _env(self):
+        toolbar = FakeEl('tool bar', '导航', Rect(181, 61, 60, 877))
+        btn = FakeEl('button', '微信', Rect(181, 157, 60, 36))
+        return FakeRt([toolbar, btn]), (211, 109)
+
+    def _popover(self):
+        return [
+            FakeEl('text', '搜索', Rect(279, 106, 200, 26)),
+            FakeEl('button', '天枰座', Rect(261, 129, 60, 36)),
+            FakeEl('label', '天枰座', Rect(337, 129, 60, 26)),
+            FakeEl('label', '微信号：', Rect(337, 159, 48, 19)),
+            FakeEl('label', 'Xiao_874216562', Rect(385, 159, 108, 19)),
+            FakeEl('label', '地区：', Rect(337, 178, 36, 19)),
+            FakeEl('label', '河北 沧州', Rect(373, 178, 51, 19)),
+            FakeEl('button', '发消息', Rect(348, 303, 59, 59)),
+        ]
+
+    def test_clicks_avatar_slot_above_weixin_button(self):
+        rt, pt = self._env()
+        pop = self._popover()
+
+        def click(x, y, button=1, count=1):
+            rt.x11.calls.append(('click', x, y))
+            if (x, y) == pt:
+                rt._elements.extend(pop)
+        rt.x11.click = click
+        els = contacts.open_my_profile(rt, timeout=1.0, poll=0.01)
+        self.assertIn(('click', pt[0], pt[1]), rt.x11.calls)
+        self.assertTrue(contacts._own_profile_open(els))
+
+    def test_idempotent_when_popover_open(self):
+        rt, pt = self._env()
+        rt._elements.extend(self._popover())
+        els = contacts.open_my_profile(rt, timeout=0.5, poll=0.01)
+        self.assertTrue(contacts._own_profile_open(els))
+        self.assertNotIn(('click', pt[0], pt[1]), rt.x11.calls)
+
+    def test_parse_my_profile_pairs(self):
+        out = contacts.parse_my_profile(self._popover())
+        self.assertEqual(out['昵称'], '天枰座')          # 不能命中「搜索」
+        self.assertEqual(out['微信号'], 'Xiao_874216562')
+        self.assertEqual(out['地区'], '河北 沧州')
+
+    def test_check_my_info_keys_and_head_image(self):
+        rt, pt = self._env()
+        pop = self._popover()
+        rt._elements.extend(pop)
+        with self.assertRaises(NotImplementedError):
+            contacts.check_my_info(rt, head_image='/tmp/a.png')
+        out = contacts.check_my_info(rt)   # 浮层已开 -> 幂等读
+        self.assertIn('wxid', out)
+        self.assertEqual(out['昵称'], '天枰座')
+
+    def test_friend_profile_not_mistaken_for_own(self):
+        # 真机教训：好友资料页（右半屏）也有「微信号：」，不能当「我」的浮层
+        friend_side = [FakeEl('label', '微信号：', Rect(1320, 228, 48, 19)),
+                       FakeEl('label', 'ForKitten', Rect(1368, 228, 108, 19))]
+        self.assertFalse(contacts._own_profile_open(friend_side))
+        own_side = [FakeEl('label', '微信号：', Rect(337, 159, 48, 19))]
+        self.assertTrue(contacts._own_profile_open(own_side))
+
+    def test_titlebar_button_not_nickname(self):
+        els = [FakeEl('button', '置顶', Rect(1232, 61, 44, 32))] + self._popover()
+        out = contacts.parse_my_profile(els)
+        self.assertEqual(out['昵称'], '天枰座')
+
+    def test_facade_signatures(self):
+        import inspect
+        from pyweixin.linux.auto import Contacts, Navigator
+        self.assertIn('head_image',
+                      inspect.signature(Contacts.check_my_info).parameters)
+        self.assertIn('is_maximize',
+                      inspect.signature(Navigator.open_my_profile).parameters)

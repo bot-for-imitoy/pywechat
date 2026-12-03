@@ -744,6 +744,16 @@ class Navigator:
         return contacts.parse_profile(els)
 
     @staticmethod
+    def open_my_profile(is_maximize: Optional[bool] = None):
+        """打开「我」的资料浮层（对应 Windows `Navigator.open_my_profile`）。
+
+        返回浮层字段 dict（Windows 返回 (pane, main_window)；同 open_chatinfo
+        约定）。真机：侧边栏「微信」按钮上方头像位 (211,110) 命中。
+        """
+        els = contacts.open_my_profile(_rt())
+        return contacts.parse_my_profile(els)
+
+    @staticmethod
     def open_chatinfo(friend: str, is_maximize: Optional[bool] = None,
                       search_pages: Optional[int] = None):
         """打开某个会话的「聊天信息」面板并只读 dump。
@@ -878,6 +888,16 @@ class Contacts:
         """
         return contacts.get_friends_detail(_rt(), interval, is_maximize,
                                            close_weixin, is_json)
+
+    @staticmethod
+    def check_my_info(head_image: str = None, is_maximize: Optional[bool] = None,
+                      close_weixin: Optional[bool] = None):
+        """查看个人信息（对应 Windows `Contacts.check_my_info`）。
+
+        返回 ``{'昵称','微信号','wxid','地区'}``（Windows 同键集）；
+        `head_image` 头像导出未移植（显式报错）。
+        """
+        return contacts.check_my_info(_rt(), head_image)
 
     @staticmethod
     def get_common_groups(friend: str, is_maximize: Optional[bool] = None,

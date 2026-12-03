@@ -412,3 +412,113 @@ def _contacts_list(rt):
             if rr.left < 400 and rr.width > 0:
                 return e
     raise ProfileNotOpened('找不到通讯录列表容器')
+
+
+def open_my_profile(rt, *, timeout: float = 8.0, poll: float = 0.3) -> list:
+    """打开「我」的资料浮层（对应 Windows `Navigator.open_my_profile`）。
+
+    Windows：点侧边栏「微信」按钮上方的**头像位**（MousePos.AvatarPos）->
+    find_Popover。Linux 同一坐标族：`导航`工具栏顶与「微信」按钮顶的中点
+    （2026-12-03 真机 (211,110) 命中，弹出 own-profile 浮层：显示名/微信号/
+    地区/发消息）。幂等：浮层已开则直接返回。
+    """
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    if _own_profile_open(els):
+        return els
+    btn = None
+    toolbar = None
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() not in ('button', 'push button',
+                                                          'tool bar'):
+            continue
+        n = (e.window_text() or '').strip()
+        rr = e.rectangle()
+        if n in ('微信', 'Weixin', 'WeChat') and rr.left < 250:
+            btn = e
+        if n == '导航' and rr.left < 250:
+            toolbar = e
+    if btn is None or toolbar is None:
+        raise ProfileNotOpened('找不到侧边栏「微信」按钮/导航工具栏（版本差异？）')
+    brr, trr = btn.rectangle(), toolbar.rectangle()
+    cx = brr.left + brr.width // 2
+    cy = (trr.top + brr.top) // 2          # 头像位 = 工具栏顶与按钮顶的中点
+    rt.x11.click(cx, cy)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        els = [e for e in rt.app_elements() if e.is_visible()]
+        if _own_profile_open(els):
+            return els
+        time.sleep(poll)
+    raise ProfileNotOpened('点头像位后「我」的资料浮层未出现')
+
+
+def _own_profile_open(els) -> bool:
+    """own-profile 浮层判据：**左半屏**的 `微信号：` 标签。
+
+    真机教训：好友资料页也有 `微信号：`（右半屏），判据不带区域会把旧的
+    联系人资料页误认成「我」的浮层（2026-12-03 实测中招）。
+    """
+    return any((e.window_text() or '').strip() == '微信号：'
+               and e.rectangle().left < 600 for e in els)
+
+
+def parse_my_profile(els) -> dict:
+    """解析「我」的资料浮层字段（纯函数）：标签：+值 配对 + 顶部大字=昵称。
+
+    浮层在**左半屏**（好友资料页在右半），故不套右半区域约束；排除搜索框等
+    UI 文案。
+    """
+    named = []
+    for e in els:
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        n = (e.window_text() or '').strip()
+        # 只取**左半屏浮层**：真机教训——同屏可能还有右半的好友资料页，
+        # 不设区域会把好友的「微信号」配进「我」的资料（2026-12-03 实测中招）
+        if n and 250 < rr.left < 600:
+            named.append((n, rr))
+    named.sort(key=lambda t: (t[1].top, t[1].left))
+    out = {}
+    for i, (n, rr) in enumerate(named):
+        if not n.endswith(('：', ':')):
+            continue
+        key = n.rstrip('：:')
+        val = ''
+        for n2, rr2 in named[i + 1:]:
+            if rr2.top > rr.top + 25:
+                break
+            if rr2.left > rr.left and not n2.endswith(('：', ':')):
+                val = n2
+                break
+        out.setdefault(key, val)
+    for n, rr in named:
+        # 昵称 = 浮层顶部大字：排除搜索框与标题栏窗口按钮（真机教训：不排
+        # 「置顶」这类标题栏文案会命中 y=61 的窗口按钮）
+        if 110 < rr.top < 160 and n not in ('搜索', '置顶', '最小化', '最大化',
+                                            '关闭', '更多') \
+                and not n.endswith(('：', ':')):
+            out.setdefault('昵称', n)
+            break
+    return out
+
+
+def check_my_info(rt, head_image: str = None, *, timeout: float = 8.0) -> dict:
+    """查看个人信息（对应 Windows `Contacts.check_my_info`）。
+
+    返回 ``{'昵称','微信号','wxid','地区'}``（Windows 同键集）；`wxid` 与
+    Windows 一样取 `Tools.get_current_wxid()`。`head_image` 头像导出未移植
+    （与 get_friend_profile 同，显式报错）。真机交叉校验：昵称/微信号与
+    设置页「账号」区一致（天枰座 / Xiao_874216562）。
+    """
+    if head_image:
+        raise NotImplementedError(
+            '[pyweixin.linux] check_my_info(head_image=...) 头像导出尚未移植')
+    els = open_my_profile(rt, timeout=timeout)
+    out = parse_my_profile(els)
+    # wxid 与 Windows 同源：账号目录推导（Tools.get_current_wxid 同一机制）
+    from . import paths as _paths
+    p = _paths.resolve()
+    out['wxid'] = p.wxid if p is not None else ''
+    return out

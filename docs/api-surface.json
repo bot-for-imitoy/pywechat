@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "6f67cd5",
+  "git_head": "9f67063",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 81,
-      "planned": 52,
+      "implemented": 83,
+      "planned": 50,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 81,
-    "alignment_rate": 0.609,
-    "alignment_rate_vs_total": 0.5745
+    "implemented": 83,
+    "alignment_rate": 0.6241,
+    "alignment_rate_vs_total": 0.5887
   },
   "entries": [
     {
@@ -378,10 +378,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：侧边栏「微信」按钮上方头像位（导航工具栏顶与按钮顶中点，真机 (211,110)）弹「我」资料浮层；幂等；返回字段 dict"
       }
     },
     {
@@ -1338,10 +1338,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：返回 {昵称,微信号,wxid,地区}（Windows 同键集）；昵称/微信号与设置页交叉校验一致（天枰座/Xiao_874216562）；wxid 账号目录推导；head_image 未移植（显式报错）"
       }
     },
     {

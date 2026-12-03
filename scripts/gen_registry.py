@@ -251,7 +251,9 @@ IMPLEMENTED = frozenset({
     'Navigator.open_friend_profile',
     'WeChatAuto.Contacts.get_friend_profile',
     'WeChatAuto.Contacts.get_common_groups',
-    'WeChatAuto.Contacts.get_friends_detail',})
+    'WeChatAuto.Contacts.get_friends_detail',
+    'Navigator.open_my_profile',
+    'WeChatAuto.Contacts.check_my_info',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

@@ -77,6 +77,35 @@
 > (`TestPlannedGuards`): they depend on the 通讯录管理 window whose entry is
 > unreachable (DEVIATIONS 6.15), and check_new_friends additionally carries an
 > account-ban risk. Registry 80 → **81 implemented**; tests 574 → **581**.
+>
+> **Decision (2026-12-03, provisional, pending boss): `change_language` stays
+> structural-only (option b).** No live language switch on the boss's client —
+> the documented defect (2nd dropdown open leaves a node-less 282×177 popup, may
+> not switch back) makes it unsafe without her explicit opt-in. **Option (a) is
+> recorded here as an available verification she may authorize later**: attempt
+> 跟随系统 → 简体中文 → back with careful rollback and screenshot evidence at
+> each step. `Log_out` remains untouchable (verification = logging her out).
+>
+> **Evidence-discipline consolidated note (2026-12-03):** this session hit *four*
+> instances of "an earlier conclusion was probed in the wrong state/spot" —
+> (1) `children()` reads bind-time snapshots (stale rows across scroll/tab
+> switches), (2) panel state-dependence (chat-info/profile panes toggle with
+> clicks), (3) the settings auto-download note probed the wrong category page,
+> (4) progressive pane rendering (half-loaded profile fields read as final).
+> The counters that caught them: readback verification, change/stability
+> detectors (`previous` + double-parse), fail-closed on unreadable controls, and
+> re-probing before trusting any note. See `docs/VERIFIED-ASSUMPTIONS.md` #27.
+>
+> **Round log 7 (2026-12-03 night 4, batch 4 — my-profile openers):**
+> `Navigator.open_my_profile` + `Contacts.check_my_info` implemented and
+> **live-verified** (avatar slot above sidebar 微信 button, (211,110); fields
+> cross-checked against the settings-page account block — 天枰座 /
+> Xiao_874216562 / wxid_lc4t3h1tr15h12). Two more wrong-spot bugs caught live
+> and pinned with decoy tests: the own-profile marker `微信号：` exists in
+> *friend* profiles too (region-scoped now), and the nickname heuristic picked
+> the title-bar `置顶` (y-band tightened). Remaining batch-4 openers
+> (`open_chatfiles`, `open_add_friend_panel`, `open_note`) queued next.
+> Registry 81 → **83 implemented**; tests 581 → **588**.
 
 ## 0. Method and evidence discipline
 
