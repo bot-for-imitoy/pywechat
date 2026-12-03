@@ -21,9 +21,9 @@ import time
 import warnings
 from typing import Optional
 
-from . import (actions, compat, contacts, dismiss, empirical, history, media,
-               mention, monitor, panels, parsing, pixels, search, sessions,
-               settings, single_instance)
+from . import (actions, compat, contacts, dismiss, empirical, friend_settings,
+               history, media, mention, monitor, panels, parsing, pixels, search,
+               sessions, settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
 from .safety import DryRunResult
 
@@ -1112,6 +1112,60 @@ class FriendSettings:
                 '[pyweixin.linux] fold_chat 尚未实现（需先免打扰再点"收进折叠的聊天"）')
         return FriendSettings._toggle(_rt(), friend, '消息免打扰',
                                       '允许消息通知', bool(mute))
+
+    @staticmethod
+    def star_friend(friend: str, state: int = 1, search_pages=None,
+                    is_maximize=None, close_weixin=None):
+        """设为/取消星标朋友（对应 Windows `FriendSettings.star_friend`）。"""
+        return friend_settings.star_friend(_rt(), friend, state)
+
+    @staticmethod
+    def change_remark(friend: str, remark: str, description: str = None,
+                      phoneNum: str = None, clear_phoneNum: bool = False,
+                      search_pages=None, is_maximize=None, close_weixin=None):
+        """修改备注/描述（对应 Windows `FriendSettings.change_remark`）。
+
+        电话字段需「添加电话」二级流程，未移植（显式报错）。
+        """
+        return friend_settings.change_remark(_rt(), friend, remark, description,
+                                             phoneNum, clear_phoneNum)
+
+    @staticmethod
+    def clear_chat_history(friend: str, search_pages=None,
+                           is_maximize=None, close_weixin=None, *,
+                           confirm: bool = False):
+        """清空聊天记录（对应 Windows `FriendSettings.clear_chat_history`）。
+
+        **默认只走到确认框然后点「取消」**（老板批示的 reach-confirm-then-cancel）；
+        真删需显式 `confirm=True`。
+        """
+        return friend_settings.clear_chat_history(_rt(), friend, confirm=confirm)
+
+    @staticmethod
+    def delete_friend(friend: str, clear_chat_history: bool = False,
+                      search_pages=None, is_maximize=None, close_weixin=None):
+        """删除联系人（**不可逆**；只实现未真机演练，调用即授权）。"""
+        return friend_settings.delete_friend(_rt(), friend,
+                                             clear_chat_history=clear_chat_history)
+
+    @staticmethod
+    def block_friend(friend: str, state: int = 1, search_pages=None,
+                     is_maximize=None, close_weixin=None):
+        """加入/移出黑名单（**只实现未真机演练**，调用即授权）。"""
+        return friend_settings.block_friend(_rt(), friend, state)
+
+    @staticmethod
+    def change_privacy(friend: str, chat_privacy=None, sns_privacy=None,
+                      search_pages=None, is_maximize=None, close_weixin=None):
+        """设置朋友权限（入口可点；逐项开关未取证，返回面板现状）。"""
+        return friend_settings.change_privacy(_rt(), friend, chat_privacy,
+                                              sns_privacy)
+
+    @staticmethod
+    def get_common_groups(friend: str, search_pages=None,
+                          is_maximize=None, close_weixin=None):
+        """共同群聊（与 `Contacts.get_common_groups` 同一实现）。"""
+        return contacts.get_common_groups(_rt(), friend)
 
 
 @compat.finalize

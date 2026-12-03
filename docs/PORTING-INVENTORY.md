@@ -106,6 +106,23 @@
 > the title-bar `置顶` (y-band tightened). Remaining batch-4 openers
 > (`open_chatfiles`, `open_add_friend_panel`, `open_note`) queued next.
 > Registry 81 → **83 implemented**; tests 581 → **588**.
+>
+> **Round log 8 (2026-12-03 night 5, batch 5 — FriendSettings):**
+> `star_friend` (star/unstar round-trip verified live; real label is
+> **不再设为星标朋友**, not 取消星标朋友), `change_remark` (set → verify →
+> restore round-trip; **remark replaces the display name everywhere** — session
+> rows/search retarget — and the original remark 郭柄谦 had to be restored by
+> its transient name; final state byte-checked back to original), and
+> `clear_chat_history` (cancel-only policy **pinned by unit test** — the 确定
+> coordinate can never be clicked with confirm=False; live reach-and-cancel did
+> not reach the confirm this session — click NOOP, history verified intact —
+> reported plainly and deferred). `delete_friend` / `block_friend` /
+> `change_privacy` implemented with unit coverage only, **live deliberately not
+> exercised** (destructive, per boss policy). Live debugging caught two more:
+> a **detached 922×892 WeChat window covered the panel** (clicks silently
+> missed; xdotool window list found it) and ghost `dialog` nodes tripping the
+> modal interlock (real-geometry requirement added). Registry 83 → **90
+> implemented** (alignment **67.7%**); tests 588 → **604**.
 
 ## 0. Method and evidence discipline
 

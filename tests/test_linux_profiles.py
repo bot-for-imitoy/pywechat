@@ -152,6 +152,18 @@ class TestOpenProfilePane(unittest.TestCase):
         self.assertTrue(any((e.window_text() or '') == '朋友资料' for e in got))
         self.assertNotIn(('click', 1194, 184), rt.x11.calls)   # 不再点名字按钮
 
+    def test_ensure_chat_view_clicks_sidebar_when_no_session_list(self):
+        # 真机教训：客户端停在通讯录页时 open_chat 找不到「会话」列表
+        rt = FakeRt([FakeEl('button', '微信', Rect(181, 157, 60, 36))])
+        contacts._ensure_chat_view(rt)
+        self.assertIn(('click', 211, 175), rt.x11.calls)
+
+    def test_ensure_chat_view_noop_when_chat_visible(self):
+        rt = FakeRt([FakeEl('button', '微信', Rect(181, 157, 60, 36)),
+                     FakeEl('list', '会话', Rect(241, 141, 240, 797))])
+        contacts._ensure_chat_view(rt)
+        self.assertNotIn(('click', 211, 175), rt.x11.calls)
+
     def test_missing_name_button_raises(self):
         contacts.panels.open_chat_info = lambda rt: None
         rt = FakeRt([FakeEl('label', '查找聊天内容', Rect(1172, 247, 72, 19))])

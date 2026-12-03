@@ -159,6 +159,31 @@ def collect_all(rt, container, *, max_screens: int = 6, step: int = 3,
 PROFILE_MARKERS = ('朋友资料', '昵称：', '共同群聊')
 
 
+def _ensure_chat_view(rt) -> None:
+    """回到聊天视图（真机教训：客户端可能停在通讯录/收藏页，此时
+    `open_chat` 找不到「会话」列表）。无「会话」列表就点侧边栏「微信」。"""
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    if any((getattr(e, 'role', '') or '').lower() == 'list'
+           and (e.window_text() or '').strip() == '会话' for e in els):
+        return
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in ('微信', 'Weixin', 'WeChat') \
+                and e.rectangle().left < 250:
+            r = e.rectangle()
+            rt.x11.click(r.center.x, r.center.y)
+            time.sleep(0.8)
+            return
+
+
+def _profile_matches(els, friend) -> bool:
+    """资料页属于目标好友：语义标记 + 同屏出现目标名字（备注名/显示名）。"""
+    has_marker = any((e.window_text() or '').strip() in PROFILE_MARKERS
+                     for e in els)
+    has_name = any((e.window_text() or '').strip() == friend for e in els)
+    return has_marker and has_name
+
+
 class ProfileNotOpened(RuntimeError):
     """资料页在超时内没有打开。"""
 
@@ -173,11 +198,14 @@ def open_profile_pane(rt, friend: str, *, timeout: float = 10.0, poll: float = 0
     返回资料页内**可见命名元素**列表（供 parse_profile 解析）。
     """
     import re as _re
-    # 幂等：资料页已开就不再走聊天信息面板（再点会触发状态切换/误报模态框）
+    # 幂等（带身份判据，真机教训：只看标记会把**别人**的资料页当目标页）：
+    # 标记存在且同屏有目标名字才复用；否则开会话 + 走聊天信息面板
     els0 = [e for e in rt.app_elements() if e.is_visible()]
-    if any((e.window_text() or '').strip() in PROFILE_MARKERS for e in els0):
+    if _profile_matches(els0, friend):
         return els0
-    time.sleep(0.3)
+    _ensure_chat_view(rt)       # 可能在通讯录/收藏等页 -> 先回聊天视图
+    rt.open_chat(friend)        # 与 Windows open_friend_profile 同：先开会话
+    time.sleep(0.5)
     panels.open_chat_info(rt)   # hover+点击+语义判据（已真机验证的实现）
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:

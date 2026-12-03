@@ -253,7 +253,14 @@ IMPLEMENTED = frozenset({
     'WeChatAuto.Contacts.get_common_groups',
     'WeChatAuto.Contacts.get_friends_detail',
     'Navigator.open_my_profile',
-    'WeChatAuto.Contacts.check_my_info',})
+    'WeChatAuto.Contacts.check_my_info',
+    'WeChatAuto.FriendSettings.star_friend',
+    'WeChatAuto.FriendSettings.change_remark',
+    'WeChatAuto.FriendSettings.clear_chat_history',
+    'WeChatAuto.FriendSettings.delete_friend',
+    'WeChatAuto.FriendSettings.block_friend',
+    'WeChatAuto.FriendSettings.change_privacy',
+    'WeChatAuto.FriendSettings.get_common_groups',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

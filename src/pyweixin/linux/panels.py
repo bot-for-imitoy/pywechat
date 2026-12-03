@@ -87,7 +87,14 @@ def modal_open(rt) -> bool:
              if e.is_visible() and e.role in ('push button', 'button')}
     if '确定' in names and '取消' in names:
         return True
-    return any(e.is_visible() and e.role in ('dialog',) for e in rt.app_elements())
+    # dialog 角色必须有**真实几何**才算（2026-12-03 真机教训：面板切换瞬间会
+    # 冒出 0x0 的 dialog 状态残影，误报模态框把安全流程打断）
+    for e in rt.app_elements():
+        if e.is_visible() and e.role in ('dialog',):
+            r = e.rectangle()
+            if r.width > 0 and r.height > 0:
+                return True
+    return False
 
 
 def abort_if_modal(rt) -> None:

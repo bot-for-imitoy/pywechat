@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "9f67063",
+  "git_head": "1f112e9",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 83,
-      "planned": 50,
+      "implemented": 90,
+      "planned": 43,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 83,
-    "alignment_rate": 0.6241,
-    "alignment_rate_vs_total": 0.5887
+    "implemented": 90,
+    "alignment_rate": 0.6767,
+    "alignment_rate_vs_total": 0.6383
   },
   "entries": [
     {
@@ -1817,10 +1817,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "同上"
+        "note": "已实现（2026-12-03，单测覆盖）：菜单 加入黑名单/移出黑名单；**不真机演练**；调用即授权"
       }
     },
     {
@@ -1840,10 +1840,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "权限面板需逐项适配"
+        "note": "已实现（2026-12-03，单测覆盖）：菜单「设置朋友权限」入口可点；逐项开关控件语义未取证，返回面板现状；**不真机演练**"
       }
     },
     {
@@ -1865,10 +1865,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：菜单「设置备注和标签」-> 备注名/描述输入 -> 完成；设->验->还原往返（zz-test-remark -> 清空还原）；注意备注会替换显示名（会话行/搜索均变），还原需按新显示名定位；电话字段未移植（显式报错）"
       }
     },
     {
@@ -1886,10 +1886,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "已实现（2026-12-03）：聊天信息「清空聊天记录」-> 确认框；**默认 confirm=False 只点「取消」**（老板批示 reach-confirm-then-cancel，单测钉死确定键绝不被点）；真机到达确认框未走通（点击 NOOP，历史验证无损），真删需显式 confirm=True"
       }
     },
     {
@@ -1908,10 +1908,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "不可逆操作，需 dry_run 保护"
+        "note": "已实现（2026-12-03，单测覆盖）：菜单「删除联系人」；**不可逆，按政策不真机演练**；调用即授权"
       }
     },
     {
@@ -1929,10 +1929,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "同 Contacts.get_common_groups"
+        "note": "已实现并真机验证（2026-12-03）：与 Contacts.get_common_groups 同一实现（3/3 实测）"
       }
     },
     {
@@ -1996,10 +1996,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：资料页「更多」菜单设为/不再设为星标朋友（真机文案是「不再设为星标朋友」非「取消星标朋友」）；星标->取消星标往返验证并还原"
       }
     },
     {
