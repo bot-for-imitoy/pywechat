@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "e9e5789",
+  "git_head": "22d1b2c",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 73,
-      "planned": 60,
+      "implemented": 77,
+      "planned": 56,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 73,
-    "alignment_rate": 0.5489,
-    "alignment_rate_vs_total": 0.5177
+    "implemented": 77,
+    "alignment_rate": 0.5789,
+    "alignment_rate_vs_total": 0.5461
   },
   "entries": [
     {
@@ -164,10 +164,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "聊天记录窗口 + 虚拟列表"
+        "note": "已实现并真机验证（2026-12-03）：语义按钮「聊天记录」hover+点击开窗；分区=page tab 语义点击；差异：无「群成员」分区（Linux 7 个 tab）、音乐与音频->音乐；幂等（已开不重开）"
       }
     },
     {
@@ -595,10 +595,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：点列表置焦 + Home×2（Windows 同为置焦+Home×2）"
       }
     },
     {
@@ -951,10 +951,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": ""
+        "note": "已实现并真机验证（2026-12-03）：End 后返回列表末项（最新）；真机 is_selected 恒 False、无 has_keyboard_focus 对应物；系统消息不做跳过（无 class_name）"
       }
     },
     {
@@ -2866,10 +2866,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "同上"
+        "note": "已实现并真机验证（2026-12-03）：滚动采集（与 pull_messages 同内核）；返回 (文本, None, 类型)（历史项 kids=0 无发送者子控件）；媒体分区走缩略图网格（文件/图片分区实测 5 文件名/4 缩略图）"
       }
     },
     {

@@ -184,7 +184,9 @@ def _dialog_scope(rt, dialog, dialog_rect) -> list:
     (0,0,608,418) 与主窗口左上区域重叠,只按 rect 过滤会误收主窗口侧边栏按钮);
     子树不可用时退回 rect 过滤。'''
     try:
-        els = list(dialog.descendants())
+        # 裸 descendants() 必抛 UnsupportedSelector；用 children() 递归
+        from ..platform.base import iter_depth_first
+        els = [el for _d, el in iter_depth_first([dialog])][1:]
         if els:
             return els
     except Exception:

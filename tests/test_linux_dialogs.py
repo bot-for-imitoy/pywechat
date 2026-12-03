@@ -25,12 +25,13 @@ from pyweixin.platform.base import Rect
 
 class FakeEl:
     def __init__(self, role, name, rect=None, visible=True, on_click=None,
-                 text_content=''):
+                 text_content='', children=None):
         self.role = role
         self._name = name
         self._rect = rect or Rect(0, 0, 0, 0)
         self._visible = visible
         self._text = text_content
+        self._children = list(children or [])
         self.clicks = 0
         self._on_click = on_click
 
@@ -39,6 +40,9 @@ class FakeEl:
 
     def text(self):
         return self._text
+
+    def children(self, **kw):
+        return list(self._children)
 
     def rectangle(self):
         return self._rect
@@ -127,14 +131,15 @@ class TestPureHelpers(unittest.TestCase):
 
     def test_dialog_scope_prefers_subtree_over_rect(self):
         # 真机(2026-12-03):保存对话框 rect 在 (0,0,608,418),与主窗口左上重叠;
-        # 子树过滤必须胜过 rect 过滤
+        # 子树过滤必须胜过 rect 过滤(且必须走 children() 递归:真机的
+        # descendants() 裸调用会抛 UnsupportedSelector)
         inner = FakeEl('combo box', '/tmp', Rect(77, 11, 328, 26))
 
         class DialogWithKids(FakeEl):
-            def descendants(self, **kw):
-                return [inner]
+            pass
 
-        dlg = DialogWithKids('dialog', '另存为...', Rect(0, 0, 608, 418))
+        dlg = DialogWithKids('dialog', '另存为...', Rect(0, 0, 608, 418),
+                             children=[inner])
         sidebar = FakeEl('button', '微信', Rect(181, 157, 60, 36))  # rect 也落在对话框里
         rt = FakeRT([[dlg, sidebar]])
         scope = dialogs._dialog_scope(rt, dlg, dlg.rectangle())

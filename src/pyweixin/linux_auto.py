@@ -354,9 +354,14 @@ class LinuxWeChat:
         snap = win.resolve()._snap
         # 微信 4.x 把每个已打开的会话渲染成一个独立的顶层 frame,名字就是会话标题;
         # 主窗口自己叫 微信/Weixin/WeChat,所以按名字把主窗口排除掉。
+        # 「聊天记录」窗口也是 frame,标题含"聊天记录/Chat History",不是会话 ——
+        # 2026-12-03 真机教训:不排掉它,current_chat() 会返回
+        # '与"X"的聊天记录',导致 open_chat 自我校验失败。
         return [n for n in snap.iter_nodes()
                 if n.role in ('frame', 'window') and n.visible
-                and (n.name or '') not in MAIN_WINDOW_TITLES]
+                and (n.name or '') not in MAIN_WINDOW_TITLES
+                and '聊天记录' not in (n.name or '')
+                and 'Chat History' not in (n.name or '')]
 
     def _message_list_node(self, snap=None):
         '''在当前快照里找可见的「消息」列表节点(多语言标题取自 Uielements)。'''

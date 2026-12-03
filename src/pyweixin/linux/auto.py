@@ -570,6 +570,16 @@ class Tools:
         return False
 
     @staticmethod
+    def activate_chatHistoryList(chat_history_list):
+        """激活聊天记录列表（对应 Windows `Tools.activate_chatHistoryList`）。"""
+        return history.activate_chatHistoryList(_rt(), chat_history_list)
+
+    @staticmethod
+    def select_chatHistoryList(chat_history_window):
+        """选中聊天记录窗口内最新一条（对应 Windows `Tools.select_chatHistoryList`）。"""
+        return history.select_chatHistoryList(_rt(), chat_history_window)
+
+    @staticmethod
     def _fresh_rows(rt, list_control):
         """重新取列表行文本。
 
@@ -709,6 +719,18 @@ class Navigator:
         rt = _rt()
         row = sessions.find_session_row(rt.session_rows(), friend)
         return (row is not None, row)
+
+    @staticmethod
+    def open_chat_history(friend: str, TabItem: str = None,
+                          search_pages=None, is_maximize=None,
+                          close_weixin=None):
+        """打开好友/群聊的聊天记录窗口（对应 Windows `Navigator.open_chat_history`）。
+
+        返回聊天记录 frame 元素（Windows 返回 WindowSpecification；语义等价，
+        可直接传给 `utils.traverse_chatHistoryList`）。分区名差异见
+        `linux.history.open_chat_history` docstring（无「群成员」分区）。
+        """
+        return history.open_chat_history(_rt(), friend, TabItem)
 
     @staticmethod
     def open_chatinfo(friend: str, is_maximize: Optional[bool] = None,
@@ -1406,3 +1428,14 @@ utils.parse_messages = _utils_parse_messages
 utils.parse_chat_history = _utils_parse_chat_history
 utils.traverse_chatList = _utils_traverse_chatList
 utils.NativeChooseFolder = _utils_NativeChooseFolder
+
+
+def _utils_traverse_chatHistoryList(chat_history_window, number: int = 20):
+    """遍历聊天记录列表（对应 Windows `utils.traverse_chatHistoryList`）。
+
+    返回 ``[(文本, 发送者, 类型)]``；发送者拿不到就是 None。
+    """
+    return history.traverse_chatHistoryList(_rt(), chat_history_window, number)
+
+
+utils.traverse_chatHistoryList = _utils_traverse_chatHistoryList

@@ -115,7 +115,7 @@ OVERRIDES = {
     'Navigator.open_friend_moments': ('B', 'S4', '同上'),
     'Navigator.open_search': ('B', 'S4', '搜一搜为独立 Web 窗口'),
     'Navigator.open_chatSearch_window': ('B', 'S3', '搜索窗口结构需适配'),
-    'Navigator.open_chat_history': ('B', 'S3', '聊天记录窗口 + 虚拟列表'),
+    'Navigator.open_chat_history': ('B', 'S3', '已实现并真机验证（2026-12-03）：语义按钮「聊天记录」hover+点击开窗；分区=page tab 语义点击；差异：无「群成员」分区（Linux 7 个 tab）、音乐与音频->音乐；幂等（已开不重开）'),
     'Navigator.search_official_account': ('B', 'S4', '文章内容在 Web 容器内'),
     'Tools.about_weixin': ('B', 'S4', '关于页信息需解析'),
     'Tools.where_userlib_folder': ('B', 'S4', '路径需从进程参数推导'),
@@ -142,7 +142,7 @@ OVERRIDES = {
     'utils.parse_messages': ('B', 'S1', '无 class_name，按文本前缀推断类型'),
     'utils.parse_chat_history': ('B', 'S3', '同上'),
     'utils.traverse_chatList': ('B', 'S3', '无焦点元素接口，改列表枚举 + 滚动'),
-    'utils.traverse_chatHistoryList': ('B', 'S3', '同上'),
+    'utils.traverse_chatHistoryList': ('B', 'S3', '已实现并真机验证（2026-12-03）：滚动采集（与 pull_messages 同内核）；返回 (文本, None, 类型)（历史项 kids=0 无发送者子控件）；媒体分区走缩略图网格（文件/图片分区实测 5 文件名/4 缩略图）'),
     'utils.get_focused_element': ('A', 'S3', 'AT-SPI 的 FOCUSED 状态，已实现'),
     'WeChatAuto.Contacts.get_offAcc_info': ('B', 'S3', 'Linux 客户端把公众号与服务号合并为一个分区，两个方法返回同一份列表'),
     'WeChatAuto.Contacts.get_serAcc_info': ('B', 'S3', '同上：与 get_offAcc_info 共用「公众号、服务号」分区'),
@@ -243,7 +243,11 @@ IMPLEMENTED = frozenset({
     # ---- 会话菜单（真机验证） ----
     'WeChatAuto.FriendSettings.pin_chat',
     'WeChatAuto.FriendSettings.mute_notification',
-})
+
+    'Navigator.open_chat_history',
+    'Tools.activate_chatHistoryList',
+    'Tools.select_chatHistoryList',
+    'utils.traverse_chatHistoryList',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

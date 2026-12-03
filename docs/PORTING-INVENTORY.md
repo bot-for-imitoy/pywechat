@@ -70,11 +70,11 @@ recover a UIA-only property. This fact drives BL-1 below and the group-member an
 | Windows public functions (registry) | 141 | WeChatAuto 70, Tools 31, utils 13, Navigator 27 |
 | `WinSettings.SystemSettings` (not in registry) | 15 | system/audio/clipboard file layer |
 | **Total Windows-side functions** | **156** | |
-| already on Linux (implemented + verified) | 73 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
-| missing but feasible ("planned") | 60 | BL-1 substitutes + BL-9 mechanical ports (§4) |
+| already on Linux (implemented + verified) | 77 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
+| missing but feasible ("planned") | 56 | BL-1 substitutes + BL-9 mechanical ports (§4) |
 | infeasible in this environment | 8 | §6, device/container limits |
 
-Per-registry alignment rate: 73/133 feasible = 54.9% (`docs/api-surface.json`).
+Per-registry alignment rate: 77/133 feasible = 57.9% (`docs/api-surface.json`).
 
 ## 2. What "the bottom layer" is here
 
