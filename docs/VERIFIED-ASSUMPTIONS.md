@@ -122,3 +122,22 @@ webview 助手（重启，无变化）；窗口堆叠（raise/lower 均无效）
 (a) 装 xtrace 类工具做 X 协议级抓取者定位；(b) remedy #2 重启 Xvfb :99
 （代价：微信需重登扫码，需协调人/老板决定）。**起始时刻 2026-12-03 21:47**
 （恰在并行线 Firefox 落到 :99 之后），机制层根因已明，持有者待定。
+
+### #28 补完（2026-12-04 04:1x）——持有者结论：**不是客户持抓，是 X 服务端设备状态损坏**
+
+xtrace 已在机（/usr/bin/xtrace，无需安装）。追加实验结论：
+
+1. **XI1 面损坏实证**：`xinput get-button-map`/`set-button-map`（XI1 XOpenDevice
+   路径）对任一设备均报 **XI_BadDevice，且请求里出现从未指定的 device id 0x17**
+   —— XInput 扩展的设备注册表状态不一致；
+2. XI2 面完好（`xinput list --id-only` = 2 4 6 3 5 7；`test-xi2` 收 Raw 事件）；
+3. 全部客户侧嫌疑清空：门户三件套（xdg-desktop-portal/-gnome/-gtk +
+   document/permission）、WeChatAppEx/RadiumWMPF 助手、Firefox 残窗——逐一
+   重启/关闭无效；`DISPLAY=:99` 进程清单全员为基线，**没有任何客户持有可清的
+   抓取**；xmessage（纯 X 层探针）复测依旧无响应；
+4. **定性**：raw->core 分发损坏 + XI1 设备表损坏 = **Xvfb 内部 XInput 状态损坏**
+   （起点 2026-12-03 21:47，并行线输入工具活动期）。客户侧无可清对象——
+   这不是"抓取"模型，是服务端状态；**唯一修复 = 重启 Xvfb :99（remedy #2）**，
+   代价：微信需重登扫码（老板授权中）。
+5. 若重启后复现，下一嫌疑是并行线的输入注入工具触发 Xvfb XInput 扩展竞态
+   （xtrace 代理注入客户端可抓现行，留作复发时的取证路径）。
