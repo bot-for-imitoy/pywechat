@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "b81104b",
+  "git_head": "183916a",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -2738,7 +2738,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": "已实现：linux/dialogs.py 驱动系统选择文件夹对话框（多语言标题语义定位、路径栏 Ctrl+A 替换、确认后判对话框消失）；纯函数与流程分测，未真机复验见 VERIFIED-ASSUMPTIONS 二"
+        "note": "已实现：linux/dialogs.py 驱动系统选择文件夹/另存为对话框（多语言标题语义定位、名称框前缀插入保留默认文件名、确认后判对话框消失）；2026-12-03 真机验证（文件消息右键另存为 -> 存入指定目录且不改名）"
       }
     },
     {

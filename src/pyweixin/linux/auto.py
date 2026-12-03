@@ -1326,13 +1326,15 @@ def _utils_parse_messages(details):
     return parsing.parse_messages(details)
 
 
-def _utils_NativeChooseFolder(folder: str, *, timeout: float = 8.0):
-    """系统"选择文件夹"对话框：写入路径并确认（对应 Windows `utils.NativeChooseFolder`）。
+def _utils_NativeChooseFolder(folder: str, *, filename: str = None,
+                              timeout: float = 8.0):
+    """系统"选择文件夹/另存为"对话框：写入路径并确认（对应 Windows `utils.NativeChooseFolder`）。
 
-    Windows 返回 None，这里保持一致（诊断信息在异常里）。
+    Windows 返回 None，这里保持一致（诊断信息在异常里）。`filename` 是 Linux
+    扩展（可选）：已知要保存的文件名时显式给定，比前缀插入更确定。
     """
     from . import dialogs
-    dialogs.choose_folder(_rt(), folder, timeout=timeout)
+    dialogs.choose_folder(_rt(), folder, filename=filename, timeout=timeout)
 
 
 def _friend_from(window) -> Optional[str]:
