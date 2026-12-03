@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "62c6999",
+  "git_head": "bf7d9f4",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 112,
-      "planned": 21,
+      "implemented": 115,
+      "planned": 18,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 112,
-    "alignment_rate": 0.8421,
-    "alignment_rate_vs_total": 0.7943
+    "implemented": 115,
+    "alignment_rate": 0.8647,
+    "alignment_rate_vs_total": 0.8156
   },
   "entries": [
     {
@@ -1503,10 +1503,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：同 get_serAcc_detail（同分区同切片，差异已记录）；live-deferred"
       }
     },
     {
@@ -1562,10 +1562,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：「公众号、服务号」分区逐行采集；⚠ 已记录差异：Linux 公众号/服务号同一分区（与 get_serAcc_info 同分区事实一致），与 get_offAcc_detail 返回同一切片；live-deferred"
       }
     },
     {
@@ -1621,10 +1621,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "同上"
+        "note": "已实现（2026-12-04，单测）：「企业微信联系人」分区逐行采集（get_friends_detail 同内核：残影+稳定性双判据）；live-deferred"
       }
     },
     {

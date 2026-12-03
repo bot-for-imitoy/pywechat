@@ -282,7 +282,10 @@ IMPLEMENTED = frozenset({
     'Navigator.open_friend_moments',
     'Navigator.open_seperate_dialog_window',
     'Tools.activate_momentsList',
-    'Tools.is_sns_at_bottom',})
+    'Tools.is_sns_at_bottom',
+    'WeChatAuto.Contacts.get_wecom_friends_detail',
+    'WeChatAuto.Contacts.get_serAcc_detail',
+    'WeChatAuto.Contacts.get_offAcc_detail',})
 
 #: 别名：Windows 名 -> 额外暴露的名字（Linux 侧习惯叫法）
 ALIASES = {

@@ -1043,6 +1043,36 @@ class Contacts:
                                            close_weixin, is_json)
 
     @staticmethod
+    def get_wecom_friends_detail(interval: float = 0.1,
+                                 is_maximize: Optional[bool] = None,
+                                 close_weixin: Optional[bool] = None,
+                                 is_json: bool = False):
+        """企业微信联系人详情（对应 Windows 同名）。「企业微信联系人」分区
+        逐行采集（get_friends_detail 同内核）。"""
+        return contacts.get_wecom_friends_detail(_rt(), interval, is_maximize,
+                                                 close_weixin, is_json)
+
+    @staticmethod
+    def get_serAcc_detail(interval: float = 0.1,
+                          is_maximize: Optional[bool] = None,
+                          close_weixin: Optional[bool] = None,
+                          is_json: bool = False):
+        """服务号详情（对应 Windows 同名）。⚠ Linux 公众号/服务号同一分区
+        （已记录差异），与 get_offAcc_detail 返回同一切片。"""
+        return contacts.get_serAcc_detail(_rt(), interval, is_maximize,
+                                          close_weixin, is_json)
+
+    @staticmethod
+    def get_offAcc_detail(interval: float = 0.1,
+                          is_maximize: Optional[bool] = None,
+                          close_weixin: Optional[bool] = None,
+                          is_json: bool = False):
+        """公众号详情（对应 Windows 同名）。与 get_serAcc_detail 同分区
+        同切片（已记录差异）。"""
+        return contacts.get_offAcc_detail(_rt(), interval, is_maximize,
+                                          close_weixin, is_json)
+
+    @staticmethod
     def check_my_info(head_image: str = None, is_maximize: Optional[bool] = None,
                       close_weixin: Optional[bool] = None):
         """查看个人信息（对应 Windows `Contacts.check_my_info`）。

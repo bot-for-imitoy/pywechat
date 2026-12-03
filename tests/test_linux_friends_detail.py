@@ -189,3 +189,65 @@ class TestPlannedGuards(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSectionDetails(unittest.TestCase):
+    """get_wecom/ser/offAcc_detail：同内核、分区参数、同切片差异。"""
+
+    def _env(self, rows):
+        lst = FakeEl('list', '联系人', Rect(241, 141, 240, 700), children=rows)
+        return FakeRt([lst])
+
+    def _run(self, fn, names, expect_prefix, **kw):
+        rt = self._env([FakeEl('list item', n, Rect(241, 200, 240, 65))
+                        for n in names])
+        captured = {}
+
+        def fake_collect(rt_, container, prefix, **k):
+            captured['prefix'] = prefix
+            return (list(names), None)
+
+        counter = {'n': 0}
+
+        def fake_click(x, y, button=1, count=1):
+            counter['n'] += 1
+            els = [FakeEl('label', '朋友资料', Rect(1244, 316, 232, 21)),
+                   FakeEl('label', '昵称：', Rect(1320, 209, 36, 19)),
+                   FakeEl('label', f'人{counter["n"]}', Rect(1356, 209, 48, 19))]
+            rt._elements = [rt._elements[0]] + els
+
+        rt.x11.click = fake_click
+        with mock.patch.object(contacts, 'collect_section', fake_collect), \
+             mock.patch.object(contacts, 'open_profile_pane',
+                               lambda rt_, name, **k: [
+                                   FakeEl('label', '朋友资料', Rect(1244, 316, 232, 21))]):
+            pass
+        # read_contact_profile 走点击行 -> 资料页；用 open_profile_pane 不适用，
+        # 这里 patch read_contact_profile 为内容变化的假
+        state = {'n': 0}
+
+        def fake_read(rt_, name, previous=None, **k):
+            state['n'] += 1
+            return {'昵称': f'人{state["n"]}', '_name': name}
+
+        with mock.patch.object(contacts, 'collect_section', fake_collect), \
+             mock.patch.object(contacts, 'read_contact_profile', fake_read):
+            out = fn(rt, interval=0, **kw)
+        self.assertEqual(captured['prefix'], expect_prefix)
+        return out
+
+    def test_wecom_uses_wecom_section(self):
+        out = self._run(contacts.get_wecom_friends_detail, ['甲', '乙'],
+                        '企业微信联系人')
+        self.assertEqual(len(out), 2)
+
+    def test_seracc_and_offacc_share_section(self):
+        out1 = self._run(contacts.get_serAcc_detail, ['号1'], '公众号、服务号')
+        out2 = self._run(contacts.get_offAcc_detail, ['号1'], '公众号、服务号')
+        self.assertEqual(len(out1), 1)
+        self.assertEqual(len(out2), 1)
+
+    def test_json_mode(self):
+        out = self._run(contacts.get_serAcc_detail, ['号1'], '公众号、服务号',
+                        is_json=True)
+        self.assertIsInstance(out, str)

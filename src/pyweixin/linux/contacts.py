@@ -407,6 +407,57 @@ def read_contact_profile(rt, name: str, *, previous: Optional[dict] = None,
     raise ProfileNotOpened(f'点 {name!r} 后资料页未刷新（仍是上一人的内容？）')
 
 
+def _section_details(rt, prefix: str, interval: float,
+                     is_json: bool, limit: Optional[int] = None):
+    """按分区逐行点开资料页采集（get_*_detail 族共用内核）。
+
+    残影判据 + 稳定性判据（2026-12-03 真机各抓一例）沿用
+    `read_contact_profile`；单个失败不断全量（Windows 同为尽力收集）。"""
+    import json as _json
+    names, _stats = collect_section(rt, _contacts_list(rt), prefix,
+                                    max_screens=20, step=3)
+    out = []
+    prev = None
+    for name in (names[:limit] if limit else names):
+        try:
+            prof = read_contact_profile(rt, name, previous=prev, timeout=5.0)
+            out.append(prof)
+            prev = prof
+        except Exception as exc:
+            out.append({'显示名': name, 'error': f'{type(exc).__name__}: {exc}'})
+        time.sleep(max(0.0, float(interval or 0)))
+    return _json.dumps(out, ensure_ascii=False) if is_json else out
+
+
+def get_wecom_friends_detail(rt, interval: float = 0.1, is_maximize=None,
+                             close_weixin=None, is_json: bool = False, *,
+                             limit: Optional[int] = None):
+    """企业微信联系人详情（对应 Windows `Contacts.get_wecom_friends_detail`）。
+
+    「企业微信联系人」分区逐行采集（get_friends_detail 同内核）。"""
+    return _section_details(rt, '企业微信联系人', interval, is_json, limit)
+
+
+def get_serAcc_detail(rt, interval: float = 0.1, is_maximize=None,
+                      close_weixin=None, is_json: bool = False, *,
+                      limit: Optional[int] = None):
+    """服务号详情（对应 Windows `Contacts.get_serAcc_detail`）。
+
+    ⚠ 已记录差异：Linux 客户端**公众号与服务号同一分区**（与
+    `get_serAcc_info`/`get_offAcc_info` 同分区的事实一致），无法仅凭列表区分
+    两者；本函数与 `get_offAcc_detail` 返回同一切片。"""
+    return _section_details(rt, '公众号、服务号', interval, is_json, limit)
+
+
+def get_offAcc_detail(rt, interval: float = 0.1, is_maximize=None,
+                      close_weixin=None, is_json: bool = False, *,
+                      limit: Optional[int] = None):
+    """公众号详情（对应 Windows `Contacts.get_offAcc_detail`）。
+
+    与 `get_serAcc_detail` 同分区同切片（见上，已记录差异）。"""
+    return _section_details(rt, '公众号、服务号', interval, is_json, limit)
+
+
 def get_friends_detail(rt, interval: float = 0.1, is_maximize=None,
                        close_weixin=None, is_json: bool = False,
                        *, limit: Optional[int] = None):
@@ -416,20 +467,7 @@ def get_friends_detail(rt, interval: float = 0.1, is_maximize=None,
     `limit` 是 Linux 扩展（限前 N 个，便于验证/节流），默认不限。
     `is_json=True` 返回 json 字符串（与 Windows 同）。
     """
-    import json as _json
-    names, _stats = collect_section(rt, _contacts_list(rt), '联系人',
-                                    max_screens=20, step=3)
-    out = []
-    prev = None
-    for name in (names[:limit] if limit else names):
-        try:
-            prof = read_contact_profile(rt, name, previous=prev, timeout=5.0)
-            out.append(prof)
-            prev = prof
-        except Exception as exc:      # 单个失败不断全量（Windows 同为尽力收集）
-            out.append({'显示名': name, 'error': f'{type(exc).__name__}: {exc}'})
-        time.sleep(max(0.0, float(interval or 0)))
-    return _json.dumps(out, ensure_ascii=False) if is_json else out
+    return _section_details(rt, '联系人', interval, is_json, limit)
 
 
 def _contacts_list(rt):

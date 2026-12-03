@@ -225,6 +225,16 @@
 > judgment — the is_scrollable semantics, since class_name doesn't exist).
 > 5 unit tests added. Registry 107 → **112 implemented** (alignment **84.2%**);
 > tests 658 → **663**.
+>
+> **Round log 18 (2026-12-04 02:0x, batch 14 — contacts detail variants):**
+> `get_wecom_friends_detail` / `get_serAcc_detail` / `get_offAcc_detail`
+> **implemented (3 unit tests)** — one shared `_section_details` kernel over
+> the verified `read_contact_profile` (stale-pane + stability guards inherited);
+> `get_friends_detail` refactored onto the same kernel. Documented divergence:
+> Linux merges 公众号/服务号 into one contacts section (same fact as
+> `get_serAcc_info`/`get_offAcc_info`), so ser/offAcc detail return the same
+> slice — noted, not hidden. Registry 112 → **115 implemented** (alignment
+> **86.5%**); tests 663 → **666**.
 
 ## 0. Method and evidence discipline
 
