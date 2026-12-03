@@ -129,6 +129,21 @@ class TestGrading(unittest.TestCase):
         self.assertIn(spec.note, msg)
         self.assertIn('docs/LINUX-PARITY.md', msg)
 
+    def test_registry_regenerable(self):
+        # 2026-12-04 全量回填后钉死：_registry.py 必须可由 gen_registry 无损生成
+        # （改注册表 -> 走 scripts/gen_registry.py，不再手改 _registry.py）
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            '_genreg', str(ROOT / 'scripts' / 'gen_registry.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        gen = {e['name']: e for e in mod.build()}
+        for s in compat.all_specs():
+            g = gen.get(s.name)
+            self.assertIsNotNone(g, s.name)
+            for f in ('grade', 'phase', 'note', 'status'):
+                self.assertEqual(getattr(s, f), g[f], f'{s.name}.{f}')
+
     def test_planned_stub_reason(self):
         # 用一个仍然是 planned 的名字（历史样本 pull_messages/save_media/message_chain/
         #     post_moments 全都被实现掉了——这就是推进的证明；现用守卫钉死的 open_chatfiles）

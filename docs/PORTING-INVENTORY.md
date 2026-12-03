@@ -427,6 +427,11 @@ reads `--user-lib-dir` from the process cmdline; the Linux process has no such a
 grows the flag.
 
 ## 7. Full table — 141 registry functions
+>
+> ⚠ **Snapshot at 2026-12-03**（下表状态已过时）；**实时状态以
+> [`docs/api-surface.json`](api-surface.json) 与 `src/pyweixin/linux/_registry.py`
+> 为准**（2026-12-04 起注册表可由 `scripts/gen_registry.py` 无损再生，
+> `test_registry_regenerable` 钉死一致性）。
 
 | Function | Grade | Linux status | Note |
 |---|---|---|---|
