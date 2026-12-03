@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "2e38e81",
+  "git_head": "6aeb3ec",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -104,7 +104,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S1",
-        "note": ""
+        "note": "planned（2026-12-03 取证）：Linux 等价入口=搜索框旁 button '快捷操作' (441,103)，但 hover/单击/双击均 NOOP——与「更多」同族的内部无名图标吞点击（fail-closed）。守卫测试防冒充"
       }
     },
     {
@@ -187,7 +187,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S1",
-        "note": ""
+        "note": "planned（2026-12-03 取证）：群聊(8) 头部只有 聊天记录/语音通话/聊天信息/从手机导入聊天记录，聊天信息面板亦无「聊天文件」按钮（4.13.13.29 状态）；MENU-MAP 9.13.8 曾见 button '聊天文件'（状态相关）。守卫测试防冒充"
       }
     },
     {
@@ -400,7 +400,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S1",
-        "note": ""
+        "note": "planned（2026-12-03）：Windows 路径=收藏->左列表首项->笔记窗；当日 open_collections 在累积面板态下连挂（收藏面板打不开），笔记入口未能实测；收藏面板此前真机验证过（状态问题，下轮净态重测）。守卫测试防冒充"
       }
     },
     {

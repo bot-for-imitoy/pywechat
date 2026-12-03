@@ -179,7 +179,10 @@ class TestPlannedGuards(unittest.TestCase):
         from pyweixin.linux import compat
         for name in ('WeChatAuto.Contacts.get_tags',
                      'WeChatAuto.Contacts.get_recent_groups',
-                     'WeChatAuto.Contacts.check_new_friends'):
+                     'WeChatAuto.Contacts.check_new_friends',
+                     'Navigator.open_chatfiles',
+                     'Navigator.open_add_friend_panel',
+                     'Navigator.open_note'):
             spec = compat.get(name)
             self.assertEqual(spec.status, 'planned', name)
 

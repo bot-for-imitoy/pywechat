@@ -123,6 +123,18 @@
 > missed; xdotool window list found it) and ghost `dialog` nodes tripping the
 > modal interlock (real-geometry requirement added). Registry 83 → **90
 > implemented** (alignment **67.7%**); tests 588 → **604**.
+>
+> **Round log 9 (2026-12-03 night 6, batch-4 tail probes):** the three remaining
+> openers were probed against the live client with honest outcomes —
+> `open_chatfiles`: 「聊天文件」button **not present** in the probed states
+> (group header shows only 聊天记录/语音通话/聊天信息/从手机导入; MENU-MAP 9.13.8
+> saw it once → state-dependent); `open_add_friend_panel`: the Linux equivalent
+> entry `快捷操作` (441,103, next to the search box = Windows's QuickActionsButton)
+> exists but is the same **fail-closed inner-icon trap** as「更多」(hover/click/
+> dblclick all NOOP); `open_note`: blocked tonight by `open_collections` flaking
+> on accumulated panel state (previously verified — clean-state retest next).
+> All three stay `planned`, pinned in `TestPlannedGuards` — **no fake
+> completion**. Suite 604 ✅ unchanged.
 
 ## 0. Method and evidence discipline
 
