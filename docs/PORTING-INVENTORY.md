@@ -55,6 +55,17 @@
 > path (9.13.8) is back-ported into it. `get_friend_profile(head_image=...)`
 > raises NotImplementedError (avatar export chain not ported). Registry 77 →
 > **80 implemented** (alignment **60.2%**); tests 558 → **568**.
+>
+> **Round log 5 (2026-12-03 night 2 — Settings partials re-verification, ordered):**
+> `auto_download_size` **refuted the old "size 不生效" note** — the setting is on
+> the **账号与存储** page (the earlier probe looked in 通用) and *does* have a
+> numeric input (`text ''` beside 自动下载小于/MB的文件): live round-trip 30→30,
+> restored 20→20 with readback. The nameless toggle is deliberately not clicked
+> (unreadable semantics). `change_language` verified **structurally only**
+> (language combo exists, value 跟随系统) — no switch performed, because the
+> documented defect (2nd dropdown open leaves a node-less popup, may not switch
+> back) makes it unsafe mid-session. Counts unchanged (both were already
+> `implemented`); notes corrected. Suite 568 → **574**.
 
 ## 0. Method and evidence discipline
 

@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "00054c1",
+  "git_head": "2fa5cea",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -2563,7 +2563,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "partial（实现就绪）：Linux 设置页无「自动下载大小」输入框，size 参数不生效，仅切开关"
+        "note": "已实现并真机验证（2026-12-03 复验更正）：设置在「账号与存储」页，**有**数字输入框（旧结论找错页）；size 经输入框设置并回读（30->30，还原 20->20）；state 无名开关不盲点"
       }
     },
     {
@@ -2603,7 +2603,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "partial（实现就绪）：跟随系统->简体中文真机验证过一次（2026-12-01）；二次打开下拉会留 282x177 无节点弹层，可能无法切回（MENU-MAP 9.11.4c）"
+        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读"
       }
     },
     {

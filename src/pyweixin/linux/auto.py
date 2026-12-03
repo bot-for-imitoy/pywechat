@@ -1247,7 +1247,7 @@ class Settings:
         rt = _rt()
         rt.require_login()
         settings.open_settings(rt)
-        settings.open_category(rt, '通用')
+        settings.open_category(rt, '账号与存储')   # 2026-12-03 真机更正：不在「通用」
         return settings.set_auto_download(rt, int(size), bool(state))
 
     @staticmethod

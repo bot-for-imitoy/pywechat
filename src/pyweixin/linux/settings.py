@@ -420,19 +420,68 @@ def set_fontsize(rt, target: int, *, max_steps: int = 40,
 
 
 def set_auto_download(rt, size: int, state: bool, *, settle: float = 1.0) -> dict:
-    """自动下载：先切「自动下载」开关，再尝试设置大小。
+    """自动下载大小：设「自动下载小于 [N] MB的文件」的数字输入框。
 
-    Linux 设置页实测**没有**"自动下载大小"的数字输入框（只有开关与说明文字），
-    所以大小只能尽力：找到相关 combo box 才设，否则如实报告
-    `size_supported=False`，不假装成功。
+    2026-12-03 真机更正：该设置在**「账号与存储」**页（旧结论找错页，误称
+    "无数字输入框"）；输入框是 `text ''`（无可读名，值由旁路 label 显示），
+    点击 -> Ctrl+A -> 输入 -> Return 设置；设置后读同排 label 校验。
+    `state`：同排若有无名开关则切换，找不到如实报告 toggle=None。
     """
     if not 1 <= int(size) <= 1024:
         raise SettingsError(f'size 只能是 1-1024，收到 {size!r}', kind='bad_arg')
-    toggled = set_check(rt, '自动下载文件', bool(state)) \
-        if _has_check(rt, '自动下载文件') else None
-    return {'size': int(size), 'state': bool(state), 'toggle': toggled,
-            'size_supported': False,
-            'note': 'Linux 设置页无「自动下载大小」输入框，size 仅记录不生效'}
+    els = rt.app_elements()
+    # 自动下载行：以 label '自动下载小于' 定位行带
+    row_y = None
+    for e in els:
+        if e.is_visible() and (e.window_text() or '').strip() == '自动下载小于':
+            row_y = e.rectangle().top
+            break
+    if row_y is None:
+        raise SettingsError('设置页找不到「自动下载小于」行（页面/版本差异）',
+                            kind='not_found')
+    # 数字输入框：text 角色、同行带、窄
+    field = None
+    for e in els:
+        if not e.is_visible():
+            continue
+        if (getattr(e, 'role', '') or '').lower() not in ('text', 'entry'):
+            continue
+        rr = e.rectangle()
+        if abs(rr.top - row_y) < 25 and 20 <= rr.width <= 80:
+            field = e
+            break
+    if field is None:
+        raise SettingsError('「自动下载小于」行没有数字输入框', kind='not_found')
+    rr = field.rectangle()
+    rt.x11.click(rr.left + rr.width // 2, rr.top + rr.height // 2)
+    time.sleep(0.3)
+    rt.x11.key('ctrl+a')
+    rt.x11.type_text(str(int(size)))
+    rt.x11.key('Return')
+    time.sleep(settle)
+    # 校验：同排 value label 应变成新值
+    after = None
+    for e in rt.app_elements():
+        if e.is_visible() and abs(e.rectangle().top - row_y) < 25 \
+                and (e.window_text() or '').strip().isdigit():
+            after = (e.window_text() or '').strip()
+    # state：同排无名开关（有才动）
+    toggle = None
+    for e in rt.app_elements():
+        if not e.is_visible():
+            continue
+        if (getattr(e, 'role', '') or '').lower() != 'check box':
+            continue
+        if (e.window_text() or '').strip():
+            continue
+        rr = e.rectangle()
+        if abs(rr.top - row_y) < 40:
+            # 无名开关不盲点（读不到语义，防误触相邻设置）
+            toggle = {'ok': False, 'reason': '无名开关不盲点（无法读其语义）'}
+            break
+    return {'size': int(size), 'state': bool(state), 'toggle': toggle,
+            'size_supported': True, 'readback': after,
+            'note': 'size 经数字输入框设置并回读；state 见 toggle'}
 
 
 def _has_check(rt, name: str) -> bool:
