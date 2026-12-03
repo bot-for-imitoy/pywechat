@@ -98,3 +98,27 @@
 
 方法论：**凡"没有 X"的结论，必须写明探测时的状态/位置**；**凡写入操作，必须读回校验**；
 **读不到语义的控件一律 fail-closed**；对旧结论复用前先复测。
+
+## 二十八、:99 输入层故障——机制已定位，持有者未定（2026-12-04 03:5x）
+
+**行为签名（已用独立客户双重确认）**：XWarpPointer 运动事件正常分发（悬停高亮
+可见），但 **ButtonPress/Release 与 KeyPress/Release 从不被分发给任何 X 客户**
+（WeChat 与 xmessage 均无响应，xmessage OK 键是纯 X 层探针）。
+
+**X 层证据链**：
+* `xinput test-xi2` 根级监听：**Raw**ButtonPress/RawButtonRelease/RawKeyPress/
+  RawKeyRelease **全部到达**（XTEST 注入本身完好），但**常规（非 Raw）Button/Key
+  事件缺席** —— 在"原始->常规"分发转换处被消费；
+* 这正是**根作用域被动抓取（XI2 XIGrabButton/XIGrabKey on root）或等价的服务端
+  消费**的签名：截走 press/key、放过 motion；
+* 卡键排除（强制 mouseup 1/2/3 无效）；设备树正常（XTEST+Xvfb slaves 均挂在
+  master 上）；进程清单干净（DISPLAY=:99 全员为基线：WeChat 家族/门户/a11y 总线）。
+
+**排除清单（逐一实测无效）**：Firefox 残窗（已关，无变化）；
+xdg-desktop-portal-gnome/-gtk（重启，无变化）；WeChatAppEx/RadiumWMPF
+webview 助手（重启，无变化）；窗口堆叠（raise/lower 均无效）；卡键（无）。
+
+**未定**：持有者进程不可见（xlclients/xtrace 均不可用）。剩余两条路：
+(a) 装 xtrace 类工具做 X 协议级抓取者定位；(b) remedy #2 重启 Xvfb :99
+（代价：微信需重登扫码，需协调人/老板决定）。**起始时刻 2026-12-03 21:47**
+（恰在并行线 Firefox 落到 :99 之后），机制层根因已明，持有者待定。

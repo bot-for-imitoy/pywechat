@@ -101,3 +101,14 @@
 - Input layer dies mid-pass (hover-only) → stop at the current step boundary.
 - Any unexpected modal claiming destructive action (`确定`-type on logout/clear/delete) → only 取消, then stop and report.
 - Anything that could leave the boss's client modified beyond the pre-approved `livepass`-titled note → skip that step and report it.
+
+---
+
+## Appendix A — input anomaly status (2026-12-04 03:5x)
+Step-0 abort fired twice. Mechanism established (see VERIFIED-ASSUMPTIONS #28):
+raw button/key events reach the X server but regular dispatch is consumed —
+grab-signature at root level; holder unidentified among live processes.
+Remedies #1 (close residue Firefox) and #3 (restart portals / webview helpers)
+attempted — all ineffective. **Remedy #2 (Xvfb restart → WeChat re-login QR)
+pending coordinator authorization.** The pass re-runs unchanged the moment
+input dispatch recovers; nothing in this pass ever touched state.
