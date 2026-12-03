@@ -134,7 +134,7 @@ OVERRIDES = {
     'WeChatAuto.Messages.reply_with_quote': ('B', 'S2', '已真机验证：右键气泡→AT-SPI 找“引用”→点击→粘贴→回车（原先判定为不可用是坐标打偏所致）'),
     'utils.At_all': ('B', 'S2', '同上'),
     'utils.get_new_message_num': ('B', 'S1', '无 FullDescription(30159)，只能逐项累加'),
-    'utils.NativeChooseFolder': ('B', 'S2', '换成 GTK portal 文件对话框'),
+    'utils.NativeChooseFolder': ('B', 'S2', '已实现：linux/dialogs.py 驱动系统选择文件夹对话框（多语言标题语义定位、路径栏 Ctrl+A 替换、确认后判对话框消失）；纯函数与流程分测，未真机复验见 VERIFIED-ASSUMPTIONS 二'),
     'utils.scan_for_new_messages': ('B', 'S1', '无 automation_id，靠名称正则'),
     'utils.parse_messages': ('B', 'S1', '无 class_name，按文本前缀推断类型'),
     'utils.parse_chat_history': ('B', 'S3', '同上'),
@@ -186,6 +186,7 @@ IMPLEMENTED = frozenset({
     'utils.get_new_message_num',
     'utils.scan_for_new_messages',
     'utils.parse_messages',
+    'utils.NativeChooseFolder',
     # ---- S2 ----
     'WeChatAuto.Files.send_files_to_friend',
     'WeChatAuto.Files.send_files_to_friends',

@@ -1326,6 +1326,15 @@ def _utils_parse_messages(details):
     return parsing.parse_messages(details)
 
 
+def _utils_NativeChooseFolder(folder: str, *, timeout: float = 8.0):
+    """系统"选择文件夹"对话框：写入路径并确认（对应 Windows `utils.NativeChooseFolder`）。
+
+    Windows 返回 None，这里保持一致（诊断信息在异常里）。
+    """
+    from . import dialogs
+    dialogs.choose_folder(_rt(), folder, timeout=timeout)
+
+
 def _friend_from(window) -> Optional[str]:
     """从 Windows 风格的 main_window 参数推导会话名（Linux 侧可能不传）。"""
     if window is None:
@@ -1358,3 +1367,4 @@ utils.scan_for_new_messages = _utils_scan_for_new_messages
 utils.parse_messages = _utils_parse_messages
 utils.parse_chat_history = _utils_parse_chat_history
 utils.traverse_chatList = _utils_traverse_chatList
+utils.NativeChooseFolder = _utils_NativeChooseFolder

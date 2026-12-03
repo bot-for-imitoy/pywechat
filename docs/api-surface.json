@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "79d8f6c",
+  "git_head": "b81104b",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 66,
-      "planned": 67,
+      "implemented": 67,
+      "planned": 66,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 66,
-    "alignment_rate": 0.4962,
-    "alignment_rate_vs_total": 0.4681
+    "implemented": 67,
+    "alignment_rate": 0.5038,
+    "alignment_rate_vs_total": 0.4752
   },
   "entries": [
     {
@@ -1026,7 +1026,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": "2026-12-01 实测 exists=True"
+        "note": "2026-12-01 修正：对齐 Windows 指向 <wxid>/business/favorite/temp（此前误指向 db_storage/favorite，那是收藏数据库）"
       }
     },
     {
@@ -1062,7 +1062,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S4",
-        "note": "路径需从进程参数推导"
+        "note": "取证(2026-12-01)：Windows 读进程 cmdline 的 --user-lib-dir；Linux 主进程 /proc/<pid>/cmdline 只有 /opt/wechat/wechat、无任何参数，且全机无 --user-lib-dir -> 无等价物"
       }
     },
     {
@@ -1116,7 +1116,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": "2026-12-01 实测 exists=True"
+        "note": "2026-12-01 改用进程信号（/proc/<pid>/maps，等价 Windows memory_maps/MMKV），mtime 仅作回退"
       }
     },
     {
@@ -2479,7 +2479,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "无 class_name，退化为文本前缀匹配"
+        "note": "取证(2026-12-01)：Windows 靠 class_name==mmui::ChatItemView 区分系统消息；Linux 实测消息项 role 全是 list item、class_name()/automation_id() 皆为 ''、可见区无系统消息样本 -> 无可靠信号，不编关键词表。捡起条件：拿到 1 条真实入群/退群系统消息，且能证明它与普通消息在 AT-SPI 有可区分属性"
       }
     },
     {
@@ -2523,7 +2523,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": "轮询实现（无 SetWindowsHookEx 等价）；漏检窗口未量化，见 VERIFIED-ASSUMPTIONS 二"
+        "note": "轮询实现；漏检窗口已量化=interval+10.5ms（Windows 是 UIA 属性 30159 忙循环）；无 NeverReply 过滤，见 WIN32-PARITY 6.3"
       }
     },
     {
@@ -2735,10 +2735,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "换成 GTK portal 文件对话框"
+        "note": "已实现：linux/dialogs.py 驱动系统选择文件夹对话框（多语言标题语义定位、路径栏 Ctrl+A 替换、确认后判对话框消失）；纯函数与流程分测，未真机复验见 VERIFIED-ASSUMPTIONS 二"
       }
     },
     {
