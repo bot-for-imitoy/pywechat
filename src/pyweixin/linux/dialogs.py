@@ -204,7 +204,8 @@ def _dialog_scope(rt, dialog, dialog_rect) -> list:
 
 
 def choose_folder(rt, folder: str, *, filename: Optional[str] = None,
-                  timeout: float = 8.0, poll: float = 0.3) -> dict:
+                  timeout: float = 8.0, close_timeout: Optional[float] = None,
+                  poll: float = 0.3) -> dict:
     '''系统"选择文件夹"对话框:把 `folder` 写进路径栏并点确认。
 
     流程与 Windows `utils.NativeChooseFolder` 一一对应;成功返回报告 dict
@@ -296,8 +297,12 @@ def choose_folder(rt, folder: str, *, filename: Optional[str] = None,
         raise DialogNotConfirmed('对话框里找不到确认按钮(语义名不在 CONFIRM_TITLES)')
     confirm.click_input()
 
-    # 5) 判据:对话框消失(可见语义判据,不数节点)
-    while time.monotonic() - t0 < timeout:
+    # 5) 判据:对话框消失(可见语义判据,不数节点)。
+    #    **单独计时**(真机教训:app_elements 一次 2–3s,发现阶段会吃掉共享
+    #    超时预算,导致"其实关了但被判没关")。
+    t_close = time.monotonic()
+    close_timeout = close_timeout if close_timeout is not None else timeout
+    while time.monotonic() - t_close < close_timeout:
         still = any(
             (getattr(el, 'role', '') or '').lower() in ('frame', 'dialog', 'window')
             and match_title(el.window_text() or '', DIALOG_TITLES)

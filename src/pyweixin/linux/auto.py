@@ -185,6 +185,17 @@ class Messages:
         return actions.reply_with_quote(_rt(), friend, quote_text, reply_messages)
 
     @staticmethod
+    def save_media(friend: str, number: int, target_folder: str = None,
+                   is_maximize=None, close_weixin=None, search_pages=None):
+        """保存与某个好友或群聊的图片和视频到指定文件夹（对应 Windows `Messages.save_media`）。
+
+        返回实际保存条数（Windows 返回 None，返回值为向后兼容扩展）。
+        与 Windows 的实现差异见 `linux.media.save_media` docstring
+        （右键另存为 + 系统对话框；保留原始文件名；只处理可见区）。
+        """
+        return media.save_media(_rt(), friend, number, target_folder)
+
+    @staticmethod
     def forward_message(source: str, target: str, quote_text: str, **kwargs):
         """转发一条文本消息（Linux 扩展入口；Windows 4.x 没有转发 API）。"""
         return actions.forward_message(_rt(), source, target, quote_text,
@@ -532,6 +543,31 @@ class Tools:
     def match_duration(duration: str):
         """`'30s'` / `'2min'` / `'1h'` → 秒；非法返回 None。"""
         return empirical.parse_duration(duration)
+
+    @staticmethod
+    def is_group_chat(main_window=None) -> bool:
+        """判断当前聊天界面是否是群聊（对应 Windows `Tools.is_group_chat`）。
+
+        Windows 靠 `current_chat_count_label`（auto_id）控件**存在**判断；Linux
+        无 automation_id，语义等价物是标题栏里的成员数标签「(8)」——可见
+        label、文本形如 ``(N)``、位于顶部标题行。与 Windows 同为"存在性判据"。
+        """
+        import re as _re
+        for el in _rt().app_elements():
+            if (getattr(el, 'role', '') or '').lower() not in ('label', 'text'):
+                continue
+            try:
+                if not el.is_visible():
+                    continue
+                rect = el.rectangle()
+            except Exception:
+                continue
+            # 标题行区域(主窗口顶部) + 小标签,避免命中消息/列表里的 "(N)" 文本
+            if rect.top > 150 or rect.width > 80:
+                continue
+            if _re.fullmatch(r'\(\d+\)', (el.window_text() or '').strip()):
+                return True
+        return False
 
     @staticmethod
     def _fresh_rows(rt, list_control):

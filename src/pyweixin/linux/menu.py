@@ -28,6 +28,9 @@ from .panels import abort_if_modal, modal_open
 #: 允许点击的"无副作用/可逆"菜单项
 ALLOWED_SAFE_ITEMS = frozenset({
     '引用', '复制', '收藏', '多选', '提醒', '放大阅读',
+    # 另存为/保存：把聊天内容**复制到用户指定目录**，无破坏性；
+    # Messages.save_media 移植（2026-12-03）依赖此项
+    '另存为...', '另存为', '保存', '保存为...',
 })
 
 #: 明确禁止（需要单独授权 + 人工确认）
@@ -156,8 +159,14 @@ def find(items: list[MenuItem], name: str) -> MenuItem:
 
 
 def click(rt, item: MenuItem, *, allow_safe_only: bool = True,
+          allow_dialog: bool = False,
           settle: float = 0.6, evidence: Optional[str] = None) -> dict:
-    """单击一个菜单项（默认只允许无副作用项）。"""
+    """单击一个菜单项（默认只允许无副作用项）。
+
+    `allow_dialog=True`：点击后**预期弹出对话框**（如「另存为...」的保存框），
+    此时跳过"模态框即中止"的熔断——对话框由调用方显式驱动（fail-closed 的
+    语义在对话框驱动里，如 `dialogs.choose_folder`）。白名单检查照旧。
+    """
     name = item.name.strip()
     if allow_safe_only and name not in ALLOWED_SAFE_ITEMS:
         raise MenuItemBlocked(
@@ -168,7 +177,7 @@ def click(rt, item: MenuItem, *, allow_safe_only: bool = True,
     x, y = item.center
     rt.x11.click(x, y)
     time.sleep(settle)
-    if modal_open(rt):
+    if not allow_dialog and modal_open(rt):
         abort_if_modal(rt)
         raise MenuError(f'点击 {name!r} 后出现了模态框，已停止（未按 Esc、未点确定）',
                         kind='modal_after_click')

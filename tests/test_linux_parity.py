@@ -130,8 +130,8 @@ class TestGrading(unittest.TestCase):
         self.assertIn('docs/LINUX-PARITY.md', msg)
 
     def test_planned_stub_reason(self):
-        # 用一个仍然是 planned 的名字（pull_messages 已在 S3 实现）
-        spec = compat.get('WeChatAuto.Messages.save_media')
+        # 用一个仍然是 planned 的名字（pull_messages、save_media 已实现）
+        spec = compat.get('WeChatAuto.Messages.message_chain')
         self.assertEqual(spec.status, 'planned')
         with self.assertRaises(NotImplementedError) as ctx:
             resolve(spec.name)('张三', 10)

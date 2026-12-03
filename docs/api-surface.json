@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "183916a",
+  "git_head": "e9e5789",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -24,15 +24,15 @@
       "C": 8
     },
     "statuses": {
-      "implemented": 67,
-      "planned": 66,
+      "implemented": 73,
+      "planned": 60,
       "infeasible": 8
     },
     "reachable": 133,
     "infeasible": 8,
-    "implemented": 67,
-    "alignment_rate": 0.5038,
-    "alignment_rate_vs_total": 0.4752
+    "implemented": 73,
+    "alignment_rate": 0.5489,
+    "alignment_rate_vs_total": 0.5177
   },
   "entries": [
     {
@@ -204,10 +204,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": "可打开面板(实测 1396,113)，但面板文本未暴露在 AT-SPI，字段需 OCR；且偶发叠出退出登录确认框"
+        "note": "已实现并真机验证（2026-12-03）：语义按钮 hover+点击开面板；群聊(8) 成员列表 8/8 可读（evidence/group-members-20261203.json）；返回只读 dump；面板顶部字段仍无文本节点（GROUP-MEMBER-LIST.md）"
       }
     },
     {
@@ -806,10 +806,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": "群聊标题栏是否有可读成员数 label 待实测"
+        "note": "已实现并真机验证（2026-12-03）：标题成员数标签「(8)」存在性判据（等价 Windows current_chat_count_label）；群聊(8)=True / 文件传输助手=False"
       }
     },
     {
@@ -2202,10 +2202,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "右键另存为 + GTK 文件对话框"
+        "note": "已实现并真机验证（2026-12-03）：右键另存为 + dialogs.choose_folder（复用 BL-2 真机验证过的驱动）；保留原始文件名（Windows 重命名 与{friend}的聊天图片N）；只处理可见区媒体行（虚拟化）；真机保存微信图片成功"
       }
     },
     {
@@ -2539,10 +2539,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": ""
+        "note": "实现就绪；**未真机验证**——验证即退出登录，与无人值守策略冲突，需人工授权后验证"
       }
     },
     {
@@ -2560,10 +2560,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "partial：Linux 设置页无「自动下载大小」输入框，只能切开关，size 不生效"
+        "note": "partial（实现就绪）：Linux 设置页无「自动下载大小」输入框，size 参数不生效，仅切开关"
       }
     },
     {
@@ -2600,10 +2600,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "partial：能切一次（跟随系统->简体中文已验证），但第二次打开下拉会留下 282x177 无节点弹层，可能无法切回（MENU-MAP 9.11.4c）"
+        "note": "partial（实现就绪）：跟随系统->简体中文真机验证过一次（2026-12-01）；二次打开下拉会留 282x177 无节点弹层，可能无法切回（MENU-MAP 9.11.4c）"
       }
     },
     {

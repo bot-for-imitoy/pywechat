@@ -18,6 +18,18 @@
 > tested** (commits `b81104b` `feat(system)`, `d5638f6` `feat(dialogs)`): full
 > `WinSettings.SystemSettings` (15/15) + `utils.NativeChooseFolder`; tests 462 → **516**.
 > BL-1 stays substituted (no bus data, §0.1) and BL-9 stays mechanical UI-flow work.
+>
+> **Round log 2 (2026-12-03 evening, after boss login):** real-client verification of
+> BL-2/BL-4/成员列表 passed twice (commit `e9e5789` + fresh re-run). Porting batch 1:
+> `Tools.is_group_chat` and `Messages.save_media` implemented + live-verified
+> (`save_media` reuses the BL-2 dialog driver;3 real-driver bugs found & fixed en
+> route: menu modal interlock cancelling the save dialog, shared timeout budget,
+> stale ghost-rect rows); registry drift fixed — 5 functions were **already
+> implemented but registered planned**; 4 moved to `implemented` with honest
+> caveats (`open_chatinfo`, `Settings.Log_out`, `change_language`,
+> `auto_download_size`) while `Tools.collapse_contact_manage` **deliberately stays
+> `planned`** (its guard test `test_manage_still_planned`: no entry point →
+> don't claim done). Registry 67 → **73 implemented**, 60 planned; tests **516 → 539**.
 
 ## 0. Method and evidence discipline
 
@@ -58,11 +70,11 @@ recover a UIA-only property. This fact drives BL-1 below and the group-member an
 | Windows public functions (registry) | 141 | WeChatAuto 70, Tools 31, utils 13, Navigator 27 |
 | `WinSettings.SystemSettings` (not in registry) | 15 | system/audio/clipboard file layer |
 | **Total Windows-side functions** | **156** | |
-| already on Linux (implemented + verified) | 67 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
-| missing but feasible ("planned") | 66 | BL-1 substitutes + BL-9 mechanical ports (§4) |
+| already on Linux (implemented + verified) | 73 (registry) + 15 (SystemSettings, ported 2026-12-03) | |
+| missing but feasible ("planned") | 60 | BL-1 substitutes + BL-9 mechanical ports (§4) |
 | infeasible in this environment | 8 | §6, device/container limits |
 
-Per-registry alignment rate: 66/133 feasible = 49.6% (`docs/api-surface.json`).
+Per-registry alignment rate: 73/133 feasible = 54.9% (`docs/api-surface.json`).
 
 ## 2. What "the bottom layer" is here
 

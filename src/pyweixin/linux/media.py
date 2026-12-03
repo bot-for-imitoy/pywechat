@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Optional, Sequence
 
 from .clipboard import ClipboardGuard
+from . import dialogs, menu
 
 #: 微信单文件上限（官方 1 GiB）
 MAX_FILE_BYTES = 1024 ** 3
@@ -288,3 +289,102 @@ def _paste_via_dialog(rt, items) -> None:
 def sha8(path: str) -> str:
     '''文件路径的短哈希（审计用，避免记录完整路径）。'''
     return hashlib.sha256(os.path.abspath(path).encode()).hexdigest()[:8]
+
+
+# --------------------------------------------------------------------------- #
+# Messages.save_media 移植（2026-12-03）
+# --------------------------------------------------------------------------- #
+
+#: 会话消息列表里的媒体行名（可见区；与 read_messages 的可见性限制一致）
+MEDIA_ROW_NAMES = ('图片', '视频')
+
+#: 右键菜单里的「另存为」类条目（跨语言/版本形态）
+SAVE_MENU_ITEMS = ('另存为...', '另存为', '保存', '保存为...')
+
+
+def _rows_in_viewport(rt, rows):
+    '''过滤"点击点(行中心)落在消息列表容器内"的行。
+
+    真机教训(2026-12-03,#20 家族):滚动过的行会留残影 rect(如 y=19,在窗口
+    外),右键点空 -> `no_menu`。行中心必须落在 `list '消息'` 容器矩形内。
+    找不到容器时不过滤(降级为旧行为)。
+    '''
+    container = None
+    try:
+        for el in rt.app_elements():
+            if ((getattr(el, 'role', '') or '').lower() == 'list'
+                    and (el.window_text() or '').strip() == '消息'):
+                container = el.rectangle()
+                break
+    except Exception:
+        return rows
+    if container is None:
+        return rows
+    out = []
+    for el in rows:
+        try:
+            r = el.rectangle()
+        except Exception:
+            continue
+        cx, cy = r.center
+        if (container.left <= cx < container.right
+                and container.top <= cy < container.bottom):
+            out.append(el)
+    return out
+
+
+def save_media(rt, friend: str, number: int,
+               target_folder: Optional[str] = None, *,
+               is_maximize=None, close_weixin=None, search_pages=None,
+               timeout: float = 25.0) -> int:
+    '''保存与某个好友或群聊的图片和视频到指定文件夹（对应 Windows
+    `Messages.save_media`），返回**实际保存条数**（Windows 返回 None；
+    返回值是向后兼容的 Linux 扩展）。
+
+    与 Windows 的实现差异（记录在案）：
+
+    * Windows 走「聊天记录窗口 -> 图片与视频 -> 预览窗逐张截图/右键存视频」；
+      Linux 走**右键气泡 -> 另存为 -> 系统对话框**（即注册表原定方案，
+      复用 2026-12-03 真机验证过的 `dialogs.choose_folder` 驱动），
+      文件保留微信给出的原始文件名（Windows 是
+      ``与{friend}的聊天图片{N}.png`` 重命名）。
+    * 只处理**可见区**内的媒体行（虚拟化列表，与 `read_messages` 同限制）；
+      顺序与 Windows 一致：从最新一条往回保存。
+    * `is_maximize` / `close_weixin` / `search_pages` 仅为签名对齐接受；
+      `close_weixin` 按策略忽略（无人值守不关窗）。
+    '''
+    from ..Errors import NotFolderError
+
+    if target_folder is not None and not os.path.isdir(target_folder):
+        raise NotFolderError(f'所选路径不是文件夹!无法保存聊天记录,请重新选择!')
+    if target_folder is None:
+        target_folder = os.path.join(os.getcwd(),
+                                     'Messages.save_media聊天图片保存', friend)
+        os.makedirs(target_folder, exist_ok=True)
+
+    number = int(number or 0)
+    if number <= 0:
+        return 0
+
+    rt.open_chat(friend)
+    time.sleep(0.6)
+    rows = [el for el in rt.message_elements()
+            if (el.window_text() or '').strip() in MEDIA_ROW_NAMES]
+    rows = _rows_in_viewport(rt, rows)
+    if not rows:
+        raise ValueError(f'你还未与{friend}聊天或可见区没有图片视频,无法保存聊天图片!')
+    rows = rows[-number:]          # 最新的 number 条
+    saved = 0
+    for row in reversed(rows):     # 与 Windows 同:从最新一条往回
+        items = menu.open_message_menu(rt, row)
+        item = next((i for i in items if i.name.strip() in SAVE_MENU_ITEMS), None)
+        if item is None:
+            menu.dismiss(rt)
+            raise MediaStrategyError(
+                f'右键菜单里没有「另存为」类条目，实际菜单：'
+                f'{[i.name for i in items]}')
+        menu.click(rt, item, allow_dialog=True)   # 预期弹「另存为」对话框
+        time.sleep(0.5)
+        dialogs.choose_folder(rt, target_folder, timeout=timeout)
+        saved += 1
+    return saved
