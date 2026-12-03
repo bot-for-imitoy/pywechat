@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "1f112e9",
+  "git_head": "2e38e81",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -1889,7 +1889,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S3",
-        "note": "已实现（2026-12-03）：聊天信息「清空聊天记录」-> 确认框；**默认 confirm=False 只点「取消」**（老板批示 reach-confirm-then-cancel，单测钉死确定键绝不被点）；真机到达确认框未走通（点击 NOOP，历史验证无损），真删需显式 confirm=True"
+        "note": "已实现并真机验证（2026-12-03）：聊天信息「清空聊天记录」-> 确认框（真机按钮文案=清空/取消）；**默认 confirm=False 只点「取消」**（老板批示 reach-confirm-then-cancel，单测钉死确认键绝不被点）；真机门面往返验证：到达确认框->取消->历史无损；真删需显式 confirm=True"
       }
     },
     {
@@ -2132,7 +2132,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S2",
-        "note": "接龙面板控件结构需实测"
+        "note": "probe 完成（2026-12-03）：入口=输入框粘贴 #接龙（xdotool 打字会丢 CJK 字，须走剪贴板）-> 内联「群接龙」卡 -> 编辑接龙表格 -> **独立 X 窗口**(562x723)：格式示例/序号项/填写补充内容 + 发起接龙/取消；取消会弹「退出接龙后此次编辑的内容不会保存」(退出/取消)；该窗口在主窗下层，屏幕坐标点击会被主窗吃掉（需先 activate/raise）；实现与真机验证（到取消为止）下一轮做"
       }
     },
     {
