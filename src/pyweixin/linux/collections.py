@@ -265,6 +265,49 @@ def _category_row(rt, name: str):
     return None
 
 
+def _new_note_window(rt, *, timeout: float = 10.0, poll: float = 0.3):
+    """收藏页顶部「写笔记」-> **新建**笔记窗（空编辑器）。
+
+    与 `open_note` 严格区分：open_note 打开**现存**笔记项（编辑器），而
+    `take_notes` 是新建语义——用 open_note 会把老板的现存笔记覆盖掉
+    （2026-12-04 gate #1 前安全修正，老板授权=create+delete 新笔记）。"""
+    from . import contacts
+    contacts._ensure_chat_view(rt)
+    els = [e for e in rt.app_elements() if e.is_visible()]
+    entry = None
+    for e in els:
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in ('收藏', 'Favorites',
+                                                        '收藏夹'):
+            entry = e
+    if entry is None:
+        raise CollectionsError('找不到侧边栏「收藏」入口')
+    r = entry.rectangle()
+    rt.x11.move(r.center.x, r.center.y)
+    time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)
+    time.sleep(0.8)
+    write_btn = None
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() == '写笔记' and e.is_visible():
+            write_btn = e
+    if write_btn is not None:
+        wb = write_btn.rectangle()
+        rt.x11.click(wb.center.x, wb.center.y)     # -> 新建笔记窗
+    else:
+        # 「写笔记」是 a11y 暗面（AT-SPI 无该节点，2026-12-04 实测）——
+        # 真机截图坐标：左栏搜索框下方按钮 ≈ (355,155)
+        rt.x11.click(355, 155)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        win = _note_window(rt)
+        if win is not None:
+            return win
+        time.sleep(poll)
+    raise CollectionsError('点「写笔记」后新笔记窗未出现')
+
+
 def open_note(rt, *, timeout: float = 8.0, poll: float = 0.3):
     """收藏 -> 「笔记」分类 -> 单击笔记项 -> 笔记窗（对应 Windows `Navigator.open_note`）。
 
@@ -341,15 +384,15 @@ def take_notes(rt, text: str = None, files: list = None,
     **Ctrl+S 保存**。`share_moments=True` = 发朋友圈（**破坏性**），按老板批示
     显式 NotImplementedError（不静默、不真机）。
 
-    ⚠ 真机验证注意事项：保存会在老板的笔记里**留下一条新笔记**（状态改变），
-    演练需人工授权；live-deferred。
+    ⚠ 保存会在老板的笔记里**留下一条新笔记**（状态改变）——2026-12-04
+    老板授权（"允许笔记"）：gate #1 = create + delete 新笔记全流程。
     """
     if share_moments:
         raise NotImplementedError(
             '[pyweixin.linux] take_notes(share_moments=True) = 发朋友圈（破坏性），'
             '按老板批示不做；需人工明确授权后再实现')
     from .system import SystemSettings as SS
-    win = open_note(rt, timeout=timeout)
+    win = _new_note_window(rt, timeout=timeout)   # 新建语义：不碰现存笔记
     els = [e for e in rt.app_elements() if e.is_visible()]
     # 编辑区：笔记窗里最大的 text/entry（Windows 用 auto_id xeditorInputId）
     field = None
@@ -365,9 +408,12 @@ def take_notes(rt, text: str = None, files: list = None,
         if inside and area > best:
             field, best = e, area
     if field is None:
-        raise CollectionsError('笔记窗口里找不到编辑区')
-    fr = field.rectangle()
-    rt.x11.click(fr.left + fr.width // 2, fr.top + fr.height // 2)
+        # 笔记编辑区是 a11y 暗面（AT-SPI 无 text 节点，2026-12-04 实测）——
+        # 几何兜底：点工具栏下方的编辑区（700x640 窗内 ≈ (宽/3, 顶+200)）
+        rt.x11.click(wr.left + wr.width // 3, wr.top + 200)
+    else:
+        fr = field.rectangle()
+        rt.x11.click(fr.left + fr.width // 2, fr.top + fr.height // 2)
     time.sleep(0.3)
     if text:
         rt.paste_text(text)                 # CJK 走剪贴板（真机教训）

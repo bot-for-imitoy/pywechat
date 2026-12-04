@@ -268,7 +268,11 @@ class TestNotes(unittest.TestCase):
             rt.pasted.append(t)
 
         rt.paste_text = paste
-        with mock.patch.object(C, 'open_note', lambda rt_, **k: win):
+        def _forbidden(*a, **k):
+            raise AssertionError('take_notes 绝不能走 open_note（会覆盖现存笔记）')
+
+        with mock.patch.object(C, 'open_note', _forbidden), \
+             mock.patch.object(C, '_new_note_window', lambda rt_, **k: win):
             out = C.take_notes(rt, text='你好', files=['/tmp/a.txt'])
         self.assertTrue(out['ok'])
         self.assertEqual(rt.pasted, ['你好'])          # CJK 走剪贴板

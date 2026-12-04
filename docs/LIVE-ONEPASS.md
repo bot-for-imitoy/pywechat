@@ -130,12 +130,12 @@ Executed in order. Evidence under `evidence/livepass-*`; registry flips land in
 | 1 clear `#接龙` draft | **PASS** | input visibly empty (`livepass-1-input-crop.png`) |
 | 2 `message_chain(commit=False)` | **PASS** | chain window filled (content=livepass, 主题=unmapped→honest), 发起接龙 never clicked, 取消→discard-confirm(退出) observed+captured, no 接龙 post in list; `livepass-2-*` |
 | 3 `open_collections` + `open_note` | **PART** | collections `opened:True` + readout PASS; `open_note` **defect**: `collection_rows` grabs left categories list (spy-pinned row[0]='全部收藏'); real chain found (收藏→笔记分类→单击笔记项→笔记窗) opened & closed without saving; `livepass-3-*` |
-| 4 notes flows | **GATED (#1)** | `take_notes` skipped per order; read-only `save_notes` ran → `[]` (same `collection_rows` root cause) |
+| 4 notes flows | **GATE #1 PASS（老板 2026-12-04「允许笔记」）** | create `livepass-测试-可删除` → 列表可见 → 删除→确认 → gone（笔记未留存）；save_notes 只读半段=结构受阻（4.13 无 .htm 缓存模型，诚实失败记录）；入口安全修正=「写笔记」新建语义 |
 | 5 collections read-only | **BLOCKED→verdict** | `cardLink_to_url`/`save_files` MenuError (same root cause); manual link-card menu probe PASS: 复制链接/转发/编辑标签/多选/删除 present → implementable after row-selection fix; `livepass-5-link-menu.png` |
 | 6 Moments smoke | **PART** | `dump_recent_posts`→[] (selector defect: flat `left>240` scan + els[0] container); `like_posts(commit=False)` on real row: 赞 never sent, rows byte-compare unchanged=True; 朋友圈=separate window, feed rows ARE AT-SPI list items (`livepass-6-*`); ⚠ one stale-rect misclick (pitfall #2) opened 群收集 mini-program — cleaned up, zero account-visible action (`livepass-6-incident-*`) |
 | 7 OA article probe | **VERDICT** | main search box unusable for automation (paste ok, no results view); 公众号「列表模式」 exposes OA list as real list items (河北经贸大学 first) → implementable via list navigation; article text Web-bound; `livepass-7-oa-listmode.png` |
 | 8 openers retry | **FAIL-CLOSED confirmed** | `聊天文件` absent in all observed states; `快捷操作` 3/3 hover+click NOOP |
-| 8b `change_language` | **GATED (#2)** | skipped per order |
+| 8b `change_language` | **GATE #2 PARTIAL（老板 2026-12-04；缺陷预先接受）** | 跟随系统→简体中文 ✓ ok:true；回程命中已知缺陷（下拉「跟随系统」0 命中 + 282×177 无节点弹层残留）；当前语言=**简体中文**；手动恢复=设置→通用 |
 | 9 housekeeping | see below | suite + registry + commit |
 
 Kill-criteria events: none. Unexpected-modals: none. Client end-state: single

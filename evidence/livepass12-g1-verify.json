@@ -1,0 +1,32 @@
+{
+ "title": "livepass-测试-可删除",
+ "authorization": "boss 2026-12-04 允许笔记",
+ "take_notes": {
+  "ok": true,
+  "text": true,
+  "files": 0,
+  "note": "已保存笔记（真机会在笔记列表留下新条目）"
+ },
+ "visible_after_create": [
+  "笔记livepass-测试-可删除天枰座今天"
+ ],
+ "delete_menu_items": [
+  "转发...",
+  "编辑标签",
+  "多选",
+  "删除"
+ ],
+ "confirm_clicked": "删除",
+ "gone_after_delete": true,
+ "rows_left": [],
+ "save_notes": [
+  "error: ModuleNotFoundError",
+  "error: ModuleNotFoundError",
+  "error: ModuleNotFoundError",
+  "error: ModuleNotFoundError",
+  "error: ModuleNotFoundError",
+  "error: ModuleNotFoundError",
+  "error: ModuleNotFoundError"
+ ],
+ "export_files": []
+}

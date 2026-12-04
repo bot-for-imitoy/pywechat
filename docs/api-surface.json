@@ -1299,7 +1299,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live 复测（2026-12-04 livepass 步骤4）=阻塞（collection_rows 根因）**：返回 []（双击的是分类行、等窗 12s 超时逐个跳过；副作用仅分类切换），/tmp/bl2-notes-test 为空；行选择已修复（2026-12-04 follow-up，见 open_note 注），本流程真机复验待排期——属 gate #1 侧，老板授权前不动"
+        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live 复测（2026-12-04 livepass 步骤4）=阻塞（collection_rows 根因）**：返回 []（双击的是分类行、等窗 12s 超时逐个跳过；副作用仅分类切换），/tmp/bl2-notes-test 为空；**gate #1 只读半段真机复测=结构受阻（2026-12-04，诚实失败记录）**：bs4/markdownify 依赖已装（--break-system-packages）；但 4.13 Linux **无 .htm 缓存模型**——favoriteTemp 开笔记后恒空，笔记内容存于 favorite.db(SQLite)+XEditorBackup(加密 blob)，Notes2MD 导出链在本构建不可行（每行 FileNotFoundError: 未找到 .htm）。待数据库读取路线另立批次"
       }
     },
     {
@@ -1321,7 +1321,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；⚠ 保存会留新笔记（状态改变），真机演练需人工授权 -> **live-pass 2026-12-04：gate #1 未获老板授权，按令跳过（gated）**；只跑了只读 save_notes 半段（见 save_notes 记录）"
+        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；**gate #1 真机全程验证（2026-12-04 老板授权「允许笔记」）**：take_notes('livepass-测试-可删除') 新建 -> 列表可见（笔记livepass-测试-可删除天枰座今天）-> 删除（右键菜单「删除」-> 确认「删除」）-> gone（rows_left=[]），笔记未留存 ✓（evidence/livepass12-g1-a..e + livepass12-g1-verify.json）。⚠ 入口安全修正：新建走「写笔记」按钮（a11y 暗 -> 几何兜底 (355,155)），**绝不走 open_note**（会覆盖现存笔记，单测钉死）；编辑区 a11y 暗 -> 几何兜底 (宽/3, 顶+200)"
       }
     },
     {
@@ -2603,7 +2603,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读；**live-pass 2026-12-04：gate #2 未获老板授权，按令跳过（gated）**"
+        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读。**gate #2 真机执行（2026-12-04 老板授权「允许切换语言」，缺陷预先接受）**：跟随系统->简体中文 ✓ 成功（before/after 实测 ok:true）；回程（->跟随系统）**命中已知缺陷**——二次下拉「跟随系统」0 命中（[ambiguous_option]），并留下 282x177 无节点弹层（缺陷原形态）。当前语言=**简体中文**；手动恢复=设置->通用->语言->跟随系统（设置窗已留开备老板操作）。截图 livepass13-g2-a/b/c + livepass13-g2-state.json"
       }
     },
     {
