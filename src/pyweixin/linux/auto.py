@@ -862,10 +862,11 @@ class Navigator:
                                 close_weixin=None):
         """按名称打开公众号正文流（对应 Windows `Navigator.search_official_account`）。
 
-        Linux 路由=公众号「列表模式」列表导航（Windows 走搜索窗；主搜索框对
-        合成输入不出结果，见 api-surface 注）。`subscribe=True`=关注（账号
-        状态改变）显式 NotImplementedError。返回读取 dict（Windows 返回窗
-        句柄）；查无抛 `NoResultsError('查无此公众号!')`（Windows 同形）。"""
+        Linux 路由=通讯录「公众号、服务号」名单（2026-12-04 follow-up v2；
+        **仅已关注 OA**，Windows 搜索窗可开未关注——差异见 api-surface 注）。
+        精确名匹配；同名歧义抛 CollectionsError；查无抛
+        NoResultsError('查无此公众号!')（Windows 同形）；`subscribe=True`=
+        关注（账号状态改变）显式 NotImplementedError。返回读取 dict。"""
         return collections.open_official_account(
             _rt(), name, load_delay=1.5 if load_delay is None else load_delay,
             subscribe=subscribe)

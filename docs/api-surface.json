@@ -564,7 +564,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-04 follow-up）：列表模式列表导航（`open_official_account`）——会话「公众号」聚合行->文件夹视图->「列表模式」->[list]'公众号' OA 行单击->右侧正文流；聚合行/OA 行点击-校验-重试（会话行随消息实时重排，坑#2）；模式按钮两种标签（列表模式/卡片模式）都认；subscribe=True 显式 NotImplementedError（关注=账号状态改变）；查无抛 NoResultsError('查无此公众号!')（Windows 同形）。真机复验 3 次路由全通：河北经贸大学 精确名命中（不误配「…数智学院」）、9 OA 行、5 文章行（evidence/livepass8-reverify.json）。返回读取 dict（Windows 返回窗句柄，B 级偏差）；主搜索框死路维持原判。文章内容在 Web 容器内；**live 探针（2026-12-04 livepass 步骤7）**：主搜索框粘贴出字但不出结果面（回车清空，合成输入不触发查询）；公众号「列表模式」下 OA 列表实为 AT-SPI list items（[list]'公众号' 481,140 200x798，9 个 OA、河北经贸大学为首项），文章卡行有几何但 name 空（正文 Web 渲染）——判：OA 定位可经列表导航实现（不走搜索），文章正文仍 Web 容器受限（evidence/livepass-7-oa-listmode.png）"
+        "note": "已实现（2026-12-04 follow-up v2，老板指定路由）：**通讯录->「公众号、服务号」分组->OA 名单精确名单击->OA 资料页**。语义：精确名匹配（同名歧义抛 CollectionsError 列候选）；查无抛 NoResultsError('查无此公众号!')（Windows 同形）；**只覆盖已关注 OA**——Windows 走搜索窗可开未关注（subscribe=True 顺手关注），Linux subscribe 仍显式 NotImplementedError（关注=账号状态改变）；返回读取 dict（Windows 返回窗句柄，B 级偏差）。实测加固：组界限定（分组行 36px 为界；联系人组同名行不歧义——联系人里也有「河北经贸大学」）；渲染残影去重（同名同矩形=1 行）；组已展开不再点分组行（再点折叠）；虚拟列表向下滚 6 屏找名。真机复验 3/3 路由全通（9 OA 行、精确命中、查无语义 OK，evidence/livepass10-oa-route.json）；主搜索框死路维持原判。文章内容在 Web 容器内；**live 探针（2026-12-04 livepass 步骤7）**：主搜索框粘贴出字但不出结果面（回车清空，合成输入不触发查询）；公众号「列表模式」下 OA 列表实为 AT-SPI list items（[list]'公众号' 481,140 200x798，9 个 OA、河北经贸大学为首项），文章卡行有几何但 name 空（正文 Web 渲染）——判：OA 定位可经列表导航实现（不走搜索），文章正文仍 Web 容器受限（evidence/livepass-7-oa-listmode.png）"
       }
     },
     {
@@ -1231,7 +1231,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因，见 open_note 记录）**：右键落在左侧分类行->MenuError[no_menu]。手工取证：真链接卡右键菜单实存「复制链接/转发…/编辑标签/多选/删除」（evidence/livepass-5-link-menu.png，只读、Esc 关闭、删除未碰）-> 判可实现；行选择已修复（2026-12-04 follow-up）。**OA 打开步已补全+真机验证（2026-12-04 follow-up）**：`collect_offAcc_articles` = `open_official_account` 路由 + 复制链接抽取；真机 3 路由全通（9 OA 行/5 文章行）。⚠ 文章链接抽取在 OA 正文流上得 0 条——精确失败面：Web 渲染文章卡**右键不出任何菜单**（MenuError[no_menu]，evidence/livepass8-reverify.json 的 article_menu_error），与收藏卡/聊天气泡（复制链接原语已验）不同；等 Web 卡菜单面出现后复验"
+        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因，见 open_note 记录）**：右键落在左侧分类行->MenuError[no_menu]。手工取证：真链接卡右键菜单实存「复制链接/转发…/编辑标签/多选/删除」（evidence/livepass-5-link-menu.png，只读、Esc 关闭、删除未碰）-> 判可实现；行选择已修复（2026-12-04 follow-up）。**链路已补全+真机跑通（2026-12-04 follow-up）**：`collect_offAcc_articles` = `open_official_account`（通讯录名单）->「查看历史消息」主页窗->「私信」->OA 聊天窗消息行（文章卡=消息行）-> 复制链接原语，全程只读（真机端到端跑通，evidence/livepass10-oa-route.json）。⚠ 抽取结果 0 条——**精确失败面（终审）**：OA 文章卡（正文流/主页卡/私信聊天气泡）均为 Web 渲染，右键**不出任何 AT-SPI 菜单**（聊天窗置顶复测仍 0 菜单节点）；复制链接原语本身健康（同日收藏卡菜单实测 复制链接/转发/编辑标签/多选/删除）。与 Windows 差异：Windows 靠解析 WebView DOM（get_article_cards(doc)）取卡，Linux AT-SPI 摸不到 Web DOM——等 Web 内容可读面出现后改走 DOM/OCR 或保留只读空转。「私信」入口在 a11y 暗的主页窗里，按真机模板几何兜底点击（922x892 窗内 ≈(395,253)，比例缩放，已注释）"
       }
     },
     {

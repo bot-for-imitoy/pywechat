@@ -458,7 +458,8 @@ class TestOpenNoteChain(unittest.TestCase):
 
 
 class TestOpenOfficialAccount(unittest.TestCase):
-    """search_official_account 的列表模式路由（2026-12-04 livepass 步骤7）。"""
+    """search_official_account 的通讯录「公众号、服务号」名单路由
+    （2026-12-04 follow-up v2）：精确名匹配、歧义报错、仅已关注 OA。"""
 
     def setUp(self):
         p = mock.patch('pyweixin.linux.contacts._ensure_chat_view',
@@ -466,87 +467,229 @@ class TestOpenOfficialAccount(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def _env(self, oa_rows=None, with_mode_click=False):
-        folder = FakeEl('list item', '公众号 [3条] 河北经贸大学: 直播预告 08:50 ',
-                        Rect(241, 661, 240, 65))
-        mode = FakeEl('button', '列表模式', Rect(1348, 102, 28, 28))
-        msg = FakeEl('list', '消息', Rect(681, 141, 727, 736),
-                     children=[FakeEl('list item', '', Rect(681, 200, 727, 230)),
-                               FakeEl('list item', '昨天 15:04', Rect(681, 430, 727, 41))])
-        els = [folder, mode, msg]
+    def _env(self, oa_names=('超视', '河北经贸大学',
+                             '河北经贸大学数智学院'), with_profile=False,
+             collapsed=False):
+        sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        sec = FakeEl('list item', '公众号、服务号36', Rect(241, 265, 240, 36))
+        hdr = FakeEl('list item', '', Rect(241, 301, 240, 36))
+        oa_rows = [FakeEl('list item', n, Rect(241, 337 + i * 54, 240, 54))
+                   for i, n in enumerate(oa_names)]
+        contact_decoy = FakeEl('list item', '张三', Rect(241, 900, 240, 54))
+        next_sec = FakeEl('list item', '联系人276', Rect(241, 850, 240, 36))
+        lst = FakeEl('list', '通讯录', Rect(241, 141, 240, 797),
+                     children=[sec, hdr] + ([] if collapsed else oa_rows)
+                     + [next_sec, contact_decoy])
+        els = [sidebar, lst]
         rt = FakeRt(els)
         rt.x11 = CountingX11()
-        if oa_rows is not None and not with_mode_click:
-            els.append(self._oa_list(oa_rows))
-        elif oa_rows is not None:
+        if collapsed:
+            orig_click0 = rt.x11.click
+
+            def click0(x, y, button=1, count=1):
+                orig_click0(x, y, button, count)
+                sr = sec.rectangle()
+                if (x, y) == (sr.center.x, sr.top + 12):
+                    lst._children.extend(oa_rows)
+
+            rt.x11.click = click0
+        if with_profile:
+            els.append(FakeEl('button', '查看历史消息', Rect(891, 329, 108, 30)))
+        else:
             orig_click = rt.x11.click
+
             def click(x, y, button=1, count=1):
                 orig_click(x, y, button, count)
-                if (x, y) == (mode.rectangle().center.x, mode.rectangle().center.y):
-                    els.append(self._oa_list(oa_rows))
+                # OA 行（标题区）点击后资料页才出现
+                for row in oa_rows:
+                    rr = row.rectangle()
+                    if (x, y) == (rr.center.x, rr.top + 12):
+                        els.append(FakeEl('button', '查看历史消息',
+                                          Rect(891, 329, 108, 30)))
             rt.x11.click = click
-        return rt, folder, mode
+        return rt, sec, oa_rows
 
-    def _oa_list(self, names):
-        return FakeEl('list', '公众号', Rect(481, 140, 200, 798),
-                      children=[FakeEl('list item', n, Rect(481, 140 + i * 68, 200, 68))
-                                for i, n in enumerate(names)])
-
-    def test_route_folder_listmode_exact_name_hit(self):
-        rt, folder, mode = self._env(
-            oa_rows=['河北经贸大学 “职” 达未来 08:50 ',
-                     '河北经贸大学数智学院 [1条] 培训 ',
-                     '创青春 [2条] 讲话 '], with_mode_click=True)
+    def test_route_exact_name_hit(self):
+        rt, sec, oa_rows = self._env(collapsed=True)
         out = C.open_official_account(rt, '河北经贸大学', load_delay=0)
         self.assertTrue(out['opened'])
-        self.assertTrue(out['name'].startswith('河北经贸大学 “职'))  # 精确名，非数智学院
+        self.assertTrue(out['followed_only'])
+        self.assertEqual(out['oa_rows'], 3)     # 组界内 OA 行（联系人诱饵被排除）
         clicks = [c for c in rt.x11.calls if c[0] == 'click']
-        self.assertEqual(len(clicks), 3)   # 聚合行(标题区) -> 列表模式 -> OA 行(标题区)
-        self.assertEqual(clicks[0][2], folder.rectangle().top + 12)
-        self.assertEqual(clicks[1][1:3], (mode.rectangle().center.x,
-                                          mode.rectangle().center.y))
-        self.assertEqual(clicks[2][2], 140 + 12)   # 命中行=第一行标题区
+        self.assertEqual(len(clicks), 3)        # 通讯录 -> 分组行 -> OA 行
+        sr = sec.rectangle()
+        self.assertEqual(clicks[1][2], sr.top + 12)
+        hr = oa_rows[1].rectangle()
+        self.assertEqual(clicks[2][1:3], (hr.center.x, hr.top + 12))
         self.assertTrue(all(c[3] == 1 for c in clicks), clicks)
-        self.assertEqual(out['article_rows'], 2)
-
-    def test_no_mode_click_when_list_already_open(self):
-        rt, _folder, mode = self._env(oa_rows=['创青春 [2条] 讲话 '])
-        C.open_official_account(rt, '创青春', load_delay=0)
-        clicks = [c for c in rt.x11.calls if c[0] == 'click']
-        self.assertEqual(len(clicks), 2)   # 无「列表模式」点击
-        self.assertNotIn((mode.rectangle().center.x, mode.rectangle().center.y),
-                         [c[1:3] for c in clicks])
-
-    def test_not_found_raises_no_results(self):
-        from pyweixin.Errors import NoResultsError
-        rt, _f, _m = self._env(oa_rows=['创青春 [2条] 讲话 '])
-        with self.assertRaises(NoResultsError):
-            C.open_official_account(rt, '河北经贸大学', load_delay=0)
 
     def test_prefix_rows_do_not_false_match(self):
         from pyweixin.Errors import NoResultsError
-        rt, _f, _m = self._env(oa_rows=['河北经贸大学数智学院 [1条] 培训 '])
-        with self.assertRaises(NoResultsError):   # '河北经贸大学' 不吃 '…数智学院'
+        rt, _s, _r = self._env(oa_names=('河北经贸大学数智学院',))
+        with self.assertRaises(NoResultsError):
             C.open_official_account(rt, '河北经贸大学', load_delay=0)
 
-    def test_cards_label_without_oa_list_raises_but_never_clicks(self):
-        # 列表态下按钮标签是「卡片模式」：无 OA 列表时如实报错、且绝不点它
-        # （点了会退回卡片态）
-        folder = FakeEl('list item', '公众号 更新 ', Rect(241, 661, 240, 65))
-        cards_btn = FakeEl('button', '卡片模式', Rect(645, 102, 28, 28))
-        msg = FakeEl('list', '消息', Rect(681, 141, 727, 736),
-                     children=[FakeEl('list item', '', Rect(681, 200, 727, 230))])
-        rt = FakeRt([folder, cards_btn, msg])
+    def test_render_duplicate_rows_dedupe(self):
+        # 虚拟列表渲染残影：同名同矩形只算一行（不触发歧义）
+        sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        sec = FakeEl('list item', '公众号、服务号36', Rect(241, 265, 240, 36))
+        r1 = FakeEl('list item', '河北经贸大学', Rect(241, 337, 240, 54))
+        r1b = FakeEl('list item', '河北经贸大学', Rect(241, 337, 240, 54))
+        lst = FakeEl('list', '通讯录', Rect(241, 141, 240, 797),
+                     children=[sec, r1, r1b])
+        els = [sidebar, lst]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            els.append(FakeEl('button', '查看历史消息', Rect(891, 329, 108, 30)))
+
+        rt.x11.click = click
+        out = C.open_official_account(rt, '河北经贸大学', load_delay=0)
+        self.assertTrue(out['opened'])
+        self.assertEqual(out['oa_rows'], 1)      # 残影已去重
+
+    def test_expanded_group_not_reclicked(self):
+        # 组已展开 -> 不再点分组行（再点会折叠 -> 名单消失）
+        sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        sec = FakeEl('list item', '公众号、服务号36', Rect(241, 265, 240, 36))
+        row = FakeEl('list item', '河北经贸大学', Rect(241, 337, 240, 54))
+        lst = FakeEl('list', '通讯录', Rect(241, 141, 240, 797),
+                     children=[sec, row])
+        els = [sidebar, lst]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            els.append(FakeEl('button', '查看历史消息', Rect(891, 329, 108, 30)))
+
+        rt.x11.click = click
+        C.open_official_account(rt, '河北经贸大学', load_delay=0)
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertEqual(len(clicks), 2)   # 通讯录 + OA 行；分组行未被再点
+        sr = sec.rectangle()
+        self.assertNotIn((sr.center.x, sr.top + 12), [c[1:3] for c in clicks])
+
+    def test_scrolled_name_found(self):
+        # 虚拟列表：目标 OA 不在首屏 -> 向下滚动后命中
+        seen = {'n': 0}
+
+        class Scroller(CountingX11):
+            def scroll(self, x, y, clicks):
+                self.calls.append(('scroll', x, y, clicks))
+
+        sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        sec = FakeEl('list item', '公众号、服务号36', Rect(241, 265, 240, 36))
+
+        def make_rows(names):
+            return [FakeEl('list item', n, Rect(241, 337 + i * 54, 240, 54))
+                    for i, n in enumerate(names)]
+
+        first = FakeEl('list', '通讯录', Rect(241, 141, 240, 797),
+                       children=[sec] + make_rows(['超视', '创青春']))
+        els = [sidebar, first]
+        rt = FakeRt(els)
+        rt.x11 = Scroller()
+
+        def on_scroll(x, y, clicks):
+            if seen['n'] == 0:
+                seen['n'] = 1
+                els[1] = FakeEl('list', '通讯录', Rect(241, 141, 240, 797),
+                                children=[sec] + make_rows(['河北经贸大学']))
+
+        rt.x11.scroll = lambda x, y, c: (rt.x11.calls.append(('scroll', x, y, c)),
+                                         on_scroll(x, y, c))
+        orig_click = rt.x11.click
+
+        def click(x, y, button=1, count=1):
+            orig_click(x, y, button, count)
+            els.append(FakeEl('button', '查看历史消息', Rect(891, 329, 108, 30)))
+
+        rt.x11.click = click
+        out = C.open_official_account(rt, '河北经贸大学', load_delay=0)
+        self.assertTrue(out['opened'])
+        self.assertTrue(any(c[0] == 'scroll' and c[3] < 0
+                            for c in rt.x11.calls))
+
+    def test_contact_group_namesake_not_ambiguous(self):
+        # 实测回归（2026-12-04）：联系人组里也有「河北经贸大学」——组界外同名
+        # 不构成歧义
+        rt, _s, _r = self._env(oa_names=('河北经贸大学',))
+        # 把联系人诱饵改成同名
+        for e in rt._elements:
+            for k in e.children():
+                if (k.window_text() or '') == '张三':
+                    k._name = '河北经贸大学'
+        out = C.open_official_account(rt, '河北经贸大学', load_delay=0)
+        self.assertTrue(out['opened'])
+        self.assertEqual(out['oa_rows'], 1)
+
+    def test_ambiguity_raises(self):
+        rt, _s, _r = self._env(oa_names=('同名号', '同名号', '别的号'))
+        with self.assertRaises(C.CollectionsError):
+            C.open_official_account(rt, '同名号', load_delay=0)
+
+    def test_not_found_raises_no_results(self):
+        from pyweixin.Errors import NoResultsError
+        rt, _s, _r = self._env(oa_names=('超视',))
+        with self.assertRaises(NoResultsError):
+            C.open_official_account(rt, '不存在的号', load_delay=0)
+
+    def test_section_missing_raises(self):
+        sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        rt = FakeRt([sidebar])
         rt.x11 = CountingX11()
         with self.assertRaises(C.CollectionsError):
-            C.open_official_account(rt, '创青春', load_delay=0)
-        self.assertNotIn((cards_btn.rectangle().center.x,
-                          cards_btn.rectangle().center.y),
-                         [c[1:3] for c in rt.x11.calls])
+            C.open_official_account(rt, '某号', load_delay=0)
 
     def test_subscribe_forbidden(self):
         with self.assertRaises(NotImplementedError):
             C.open_official_account(FakeRt([]), '某号', subscribe=True)
+
+    def test_open_official_chat_clicks_sini_and_reads_rows(self):
+        sini = FakeEl('button', '私信', Rect(734, 307, 60, 25))
+        art = FakeEl('list item', '', Rect(501, 256, 596, 230))
+        msg = FakeEl('list', '消息', Rect(501, 260, 596, 497), children=[art])
+        rt = FakeRt([sini, msg])
+        rt.x11 = CountingX11()
+        rows = C._open_official_chat(rt, '河北经贸大学', load_delay=0, timeout=1)
+        self.assertEqual(rows, [art])
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertEqual(clicks[0][1:3], (sini.rectangle().center.x,
+                                          sini.rectangle().center.y))
+
+    def test_open_official_chat_via_history_window(self):
+        # 实测链：私信在「查看历史消息」开出的主页窗里——先开主页窗再点私信
+        hist = FakeEl('button', '查看历史消息', Rect(891, 329, 108, 30))
+        sini = FakeEl('button', '私信', Rect(734, 307, 60, 25))
+        art = FakeEl('list item', '', Rect(501, 256, 596, 230))
+        msg = FakeEl('list', '消息', Rect(501, 260, 596, 497), children=[art])
+        els = [hist]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            if (x, y) == (hist.rectangle().center.x, hist.rectangle().center.y):
+                els.extend([sini, msg])     # 主页窗出现后才有私信/消息流
+
+        rt.x11.click = click
+        rows = C._open_official_chat(rt, '某号', load_delay=0, timeout=2)
+        self.assertEqual(rows, [art])
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertEqual(len(clicks), 2)    # 查看历史消息 -> 私信
+        self.assertEqual(clicks[1][1:3], (sini.rectangle().center.x,
+                                          sini.rectangle().center.y))
+
+    def test_open_official_chat_missing_sini_raises(self):
+        with self.assertRaises(C.CollectionsError):
+            C._open_official_chat(FakeRt([]), '某号', timeout=0.3)
+
 
 
 class TestArticleLinks(unittest.TestCase):
@@ -597,8 +740,8 @@ class TestArticleLinks(unittest.TestCase):
             return {'https://u/1': '标题'}
 
         with mock.patch.object(C, 'open_official_account', fake_open), \
-             mock.patch.object(C, 'official_account_article_rows',
-                               lambda rt_: art_rows), \
+             mock.patch.object(C, '_open_official_chat',
+                               lambda rt_, n, **k: art_rows), \
              mock.patch.object(C, 'collect_article_links', fake_links):
             out = C.collect_offAcc_articles(FakeRt([]), '某号', 1)
         self.assertEqual(out, {'https://u/1': '标题'})

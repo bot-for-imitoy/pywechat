@@ -522,71 +522,25 @@ def collect_offAcc_articles(rt, name: str, number: int = 5, delay: float = 1.5,
                             is_maximize=None, close_weixin=None) -> dict:
     """获取公众号文章链接（对应 Windows `Collections.collect_offAcc_articles`）。
 
-    2026-12-04 follow-up 批补全 OA 打开步（`open_official_account` 列表模式
-    列表导航——livepass 步骤7 取证路由）；链接抽取=右键「复制链接」+剪贴板
-    （真机验证过的原语）。**只读**：不点文章正文、不关注、不收藏。"""
+    2026-12-04 follow-up：OA 打开=通讯录「公众号、服务号」名单（仅已关注，
+    见 `open_official_account`）；文章面=OA「私信」聊天窗的消息流（文章卡=聊
+    天消息行）；链接抽取=右键「复制链接」+剪贴板（真机验证过的原语）。
+    **只读**：不发消息、不点文章正文、不关注、不收藏。"""
     open_official_account(rt, name, load_delay=delay)
-    return collect_article_links(rt, number, delay,
-                                 rows=official_account_article_rows(rt))
+    rows = _open_official_chat(rt, name, load_delay=delay)
+    return collect_article_links(rt, number, delay, rows=rows)
 
 
 # -- 公众号打开（列表模式路由，Windows `Navigator.search_official_account`）-- #
 
-def _session_folder_row(rt, title: str):
-    """会话列表里的聚合行（如「公众号」文件夹行）。
 
-    行文本形如 `公众号 [3条] …` / `公众号\n…`；精确前缀+分隔符匹配，
-    「公众号交流群」这类会话不误配。"""
-    pat = re.compile(r'^' + re.escape(title) + r'(\s|\[|$)')
-    for e in rt.app_elements():
-        if (getattr(e, 'role', '') or '').lower() != 'list item':
-            continue
-        text = (e.window_text() or '').strip()
-        if not pat.match(text):
-            continue
-        try:
-            rr = e.rectangle()
-        except Exception:
-            continue
-        if e.is_visible() and rr.width > 0 and rr.left < 481:
-            return e
-    return None
-
-
-def _mode_button(rt):
-    """公众号文件夹视图的列表/卡片切换按钮 -> (元素, 标签) 或 None。
-
-    真机（2026-12-04 复验）：卡片态下标签是「列表模式」（点了进列表态）；
-    列表态下标签变成「卡片模式」——**不能**再点（点了会退回卡片态）。"""
-    for e in rt.app_elements():
-        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button'):
-            t = (e.window_text() or '').strip()
-            if t in ('列表模式', '卡片模式') and e.is_visible():
-                return e, t
-    return None
-
-
-def _oa_list(rt):
-    """公众号文件夹视图里的 OA 列表（`[list] '公众号'`，「列表模式」下出现）。"""
-    for e in rt.app_elements():
-        if (getattr(e, 'role', '') or '').lower() != 'list':
-            continue
-        if (e.window_text() or '').strip() != '公众号':
-            continue
-        try:
-            rr = e.rectangle()
-        except Exception:
-            continue
-        if e.is_visible() and rr.width > 0:
-            return e
-    return None
 
 
 def official_account_article_rows(rt) -> list:
-    """公众号正文流（`[list] '消息'`）里的文章卡行（带真实几何）。
+    """OA 文章消息行（`[list] '消息'`，OA「私信」聊天窗或正文流）。
 
-    卡片正文是 Web 渲染（name 常为空/仅时间）；无「复制链接」的行由
-    `collect_article_links` 的菜单自证跳过。"""
+    文章卡=消息行（Web 渲染，name 常为空/仅时间）；无「复制链接」菜单的行
+    由 `collect_article_links` 自证跳过。"""
     for e in rt.app_elements():
         if (getattr(e, 'role', '') or '').lower() != 'list':
             continue
@@ -608,98 +562,260 @@ def official_account_article_rows(rt) -> list:
     return []
 
 
+def _sidebar_button(rt, names):
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in names and e.is_visible():
+            return e
+    return None
+
+
+def _flat_items(rt):
+    """list item 平铺（真机 app_elements 已平铺；假件行挂在 list.children()）。"""
+    out = []
+    for e in rt.app_elements():
+        out.append(e)
+        try:
+            out.extend(e.children())
+        except Exception:
+            pass
+    return out
+
+
+def _contacts_section_row(rt, prefix: str):
+    """通讯录列表里的分组行（如「公众号、服务号36」，行文本=名称+数量）。"""
+    pat = re.compile(r'^' + re.escape(prefix) + r'\d*\s*$')
+    for e in _flat_items(rt):
+        if (getattr(e, 'role', '') or '').lower() != 'list item':
+            continue
+        text = (e.window_text() or '').strip()
+        if not pat.match(text):
+            continue
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if e.is_visible() and rr.width > 0 and rr.left < 481:
+            return e
+    return None
+
+
+def official_account_rows(rt) -> list:
+    """通讯录「公众号、服务号」分组展开后的 OA 行（行名=OA 名，无后缀）。
+
+    只取该分组行**下方**的有名 54px 行（字母分组头是 36px 空名，排除；
+    联系人等其它分组行不在其下方）。"""
+    sec = _contacts_section_row(rt, '公众号、服务号')
+    if sec is None:
+        return []
+    stop = sec.rectangle().top
+    items = []
+    for e in _flat_items(rt):
+        if (getattr(e, 'role', '') or '').lower() != 'list item':
+            continue
+        text = (e.window_text() or '').strip()
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if e.is_visible() and rr.width > 0 and rr.left < 481:
+            items.append((e, text, rr))
+    # 组的下界 = 下一个分组行（36px 高、有名）的位置：分组行之间才是本组
+    # 的 OA 行。折叠态下联系人组的 54px 行紧随其后，必须排除（2026-12-04
+    # 实测：联系人里也有「河北经贸大学」，曾被误当第二个同名 OA）。
+    limit = float('inf')
+    for _e, text, rr in items:
+        if rr.top > stop and rr.height <= 40 and text:
+            limit = min(limit, rr.top)
+    out = []
+    seen = set()
+    for e, text, rr in items:
+        if rr.top > stop and rr.top < limit and rr.height >= 50 and text:
+            key = (text, rr.left, rr.top)   # 同名同矩形=虚拟列表渲染残影
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(e)
+    return out
+
+
 def open_official_account(rt, name: str, *, load_delay: float = 1.5,
                           subscribe: bool = False,
                           timeout: float = 10.0) -> dict:
-    """按名称打开公众号正文流（对应 Windows `Navigator.search_official_account`）。
+    """按名称打开公众号资料页（对应 Windows `Navigator.search_official_account`）。
 
-    真机路由（2026-12-04 livepass 步骤7 取证）：会话列表「公众号」聚合行 ->
-    公众号文件夹视图 -> 「列表模式」-> `[list] '公众号'` 的 OA 行**单击** ->
-    右侧 `[list] '消息'` 文章流。Windows 走搜索窗；Linux 主搜索框对合成输入
-    不出结果（livepass-7 取证），故走列表导航（B 级偏差，见注册表注）。
+    Linux 路由（2026-12-04 follow-up v2，老板指定）：侧边栏「通讯录」->
+    「公众号、服务号」分组行 -> OA 名单**精确名**单击 -> OA 资料页（含
+    「查看历史消息」/「私信」入口）。
 
-    :param subscribe: True=关注（账号状态改变）——按老板批示显式
-        `NotImplementedError`，不静默执行。
-    :return: ``{'opened': True, 'name': 命中行文本, 'oa_rows': n,
-        'article_rows': m}``；找不到抛 `NoResultsError('查无此公众号!')`（Windows 同形）。
-    """
+    与 Windows 的差异（如实入档）：
+    * Windows 走搜索窗，可打开**未关注**公众号（subscribe=True 可顺手关注）；
+      Linux 此路由**只覆盖已关注 OA**（通讯录分组名单=已关注），未关注的
+      打不开——subscribe 仍显式 NotImplementedError（关注=账号状态改变）。
+    * 匹配语义：**精确名**（行名无后缀）；同名多行 = 歧义 -> `CollectionsError`
+      （列出候选）；查无 -> `NoResultsError('查无此公众号!')`（Windows 同形）。
+    * 返回读取 dict（Windows 返回窗句柄）。
+
+    行点击-校验-重试：名单行可能因分组折叠/展开换位（坑#2）。"""
     if subscribe:
         raise NotImplementedError(
             '[pyweixin.linux] search_official_account(subscribe=True) = 关注公众号'
             '（账号状态改变），按老板批示不做；需人工明确授权后再实现')
     from ..Errors import NoResultsError
     from . import contacts
-    contacts._ensure_chat_view(rt)      # 聚合行只在「微信」会话视图里
-    # 1) 「公众号」聚合行——会话行随新消息实时重排（坑#2）：点击-校验-重试
-    folder = None
+    contacts._ensure_chat_view(rt)
+    entry = _sidebar_button(rt, ('通讯录', 'Contacts', '通訊錄'))
+    if entry is None:
+        raise CollectionsError('找不到侧边栏「通讯录」入口')
+    r = entry.rectangle()
+    rt.x11.move(r.center.x, r.center.y)
+    time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)
+    time.sleep(max(0.5, load_delay))
     entered = False
     for _attempt in range(3):
-        folder = _session_folder_row(rt, '公众号')
-        if folder is None:
-            time.sleep(0.6)             # 行可能正在重排
+        if official_account_rows(rt):
+            entered = True        # 组已展开：不再点分组行（再点会折叠）
+            break
+        sec = _contacts_section_row(rt, '公众号、服务号')
+        if sec is None:
+            time.sleep(0.6)
             continue
-        fr = folder.rectangle()
-        rt.x11.click(fr.center.x, fr.top + 12)      # 标题区（行中心落预览区不切换）
+        sr = sec.rectangle()
+        rt.x11.click(sr.center.x, sr.top + 12)      # 标题区单击展开
         time.sleep(max(0.5, load_delay))
-        if _mode_button(rt) is not None or _oa_list(rt) is not None:
-            entered = True
-            break
     if not entered:
-        if folder is None:
-            raise CollectionsError('会话列表里找不到「公众号」聚合行')
-        raise CollectionsError('点「公众号」聚合行后未进入文件夹视图（3 次点击-校验重试）')
-    # 2) 列表模式（按钮两种标签：「列表模式」=待切入；「卡片模式」=已在列表态）
-    oa_list = _oa_list(rt)
-    if oa_list is None:
-        mb = _mode_button(rt)
-        if mb is None:
-            raise CollectionsError('公众号文件夹视图里找不到列表模式入口')
-        btn, label = mb
-        if label != '列表模式':
-            raise CollectionsError('标签已是「卡片模式」（列表态）但没识别到 OA 列表')
-        b = btn.rectangle()
-        rt.x11.click(b.center.x, b.center.y)
-        time.sleep(max(0.5, load_delay))
-        oa_list = _oa_list(rt)
-        if oa_list is None:
-            raise CollectionsError('「列表模式」下没有出现 OA 列表')
-    # 3) 命中 OA 行（精确名前缀+分隔符）——点击-校验-重试
-    target = re.compile(r'^' + re.escape(name) + r'(\s|\[|$)')
-    hit = None
-    rows = []
-    articles = []
-    for _attempt in range(2):
-        hit = None
-        rows = []
+        raise CollectionsError('「公众号、服务号」分组展开后没有 OA 行（3 次重试）')
+    from . import scrolling
+    rows = official_account_rows(rt)
+    matches = [k for k in rows
+               if (k.window_text() or '').strip() == name]
+    # 名单是虚拟列表（36 个 OA 只渲染首屏约 9 行）：没命中就向下滚几屏找
+    scrolls = 0
+    while not matches and scrolls < 6 and rows:
         try:
-            kids = oa_list.children()
+            scrolling.scroll_by(rt, rows[-1], -3)   # 向下翻
         except Exception:
-            kids = []
-        for k in kids:
-            text = (k.window_text() or '').strip()
-            try:
-                rr = k.rectangle()
-            except Exception:
-                continue
-            if (getattr(k, 'role', '') or '').lower() != 'list item' \
-                    or not text or rr.width <= 0:
-                continue
-            rows.append(k)
-            if hit is None and target.match(text):
-                hit = k
-        if hit is None:
             break
-        hr = hit.rectangle()
-        rt.x11.click(hr.center.x, hr.top + 12)      # 标题区单击 -> 正文流
-        deadline = time.monotonic() + min(timeout, 5.0)
-        while time.monotonic() < deadline:
-            articles = official_account_article_rows(rt)
-            if articles:
-                break
-            time.sleep(0.4)
-        if articles:
-            break
-    if hit is None:
+        time.sleep(0.5)
+        scrolls += 1
+        rows = official_account_rows(rt)
+        matches = [k for k in rows
+                   if (k.window_text() or '').strip() == name]
+    if len(matches) > 1:
+        cands = ', '.join(sorted({(k.window_text() or '').strip()
+                                  for k in matches}))
+        raise CollectionsError(f'公众号名不唯一（{len(matches)} 个同名行）: {cands}')
+    if not matches:
         raise NoResultsError('查无此公众号!')
-    return {'opened': True, 'name': (hit.window_text() or '')[:80],
-            'oa_rows': len(rows), 'article_rows': len(articles)}
+    hit = matches[0]
+    hr = hit.rectangle()
+    rt.x11.click(hr.center.x, hr.top + 12)          # 标题区单击 -> 资料页
+    deadline = time.monotonic() + timeout
+    opened = False
+    while time.monotonic() < deadline:
+        if _sidebar_button(rt, ('查看历史消息',)) is not None \
+                or _official_chat_entry(rt) is not None:
+            opened = True
+            break
+        time.sleep(0.4)
+    return {'opened': opened, 'name': name,
+            'oa_rows': len(rows), 'followed_only': True}
+
+
+def _official_chat_entry(rt):
+    """OA 资料页里的「私信」按钮（点击 -> OA 聊天窗，只读导航）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() == '私信' and e.is_visible():
+            return e
+    return None
+
+
+def _history_entry(rt):
+    """OA 资料页里的「查看历史消息」按钮（点击 -> OA 主页窗，其内有「私信」）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() == '查看历史消息' \
+                and e.is_visible():
+            return e
+    return None
+
+
+def _open_official_chat(rt, name: str, *, load_delay: float = 1.5,
+                        timeout: float = 10.0) -> list:
+    """OA 资料页 -> 「查看历史消息」（OA 主页窗）->「私信」-> OA 聊天窗
+    （文章消息流）。只读（不发消息）。2026-12-04 实测：「私信」在主页窗里，
+    不在内联资料页——先开主页窗再找。
+
+    返回文章行（`official_account_article_rows`）。"""
+    entry = None
+    deadline = time.monotonic() + timeout
+    hist_clicked = False
+    while time.monotonic() < deadline:
+        entry = _official_chat_entry(rt)
+        if entry is not None:
+            break
+        hist = _history_entry(rt)
+        if hist is not None and not hist_clicked:
+            hr = hist.rectangle()
+            rt.x11.click(hr.center.x, hr.center.y)   # -> OA 主页窗
+            hist_clicked = True
+            time.sleep(max(0.8, load_delay))
+        elif hist_clicked and _click_sini_by_geometry(rt):
+            time.sleep(max(0.8, load_delay))
+        else:
+            time.sleep(0.5)
+    if entry is None and not _official_chat_rows_ready(rt):
+        raise CollectionsError('找不到「私信」入口（资料页/主页窗均未出现）')
+    if entry is not None:
+        er = entry.rectangle()
+        rt.x11.click(er.center.x, er.center.y)
+    deadline = time.monotonic() + timeout
+    rows = []
+    while time.monotonic() < deadline:
+        rows = official_account_article_rows(rt)
+        if rows:
+            break
+        time.sleep(0.5)
+    return rows
+
+
+def _official_chat_rows_ready(rt) -> bool:
+    return bool(official_account_article_rows(rt))
+
+
+def _click_sini_by_geometry(rt) -> bool:
+    """「私信」几何兜底点击（只读导航）。
+
+    「私信」按钮在 OA 主页窗（WeChatAppEx webview）里，AT-SPI 完全不暴露
+    （2026-12-04 实测：窗无 a11y frame 内容）。真机取证的模板坐标：主页窗
+    922x892 时「私信」中心 ≈ 窗内 (395,253)；窗尺寸不同时按比例缩放。
+    找不到目标窗返回 False。"""
+    try:
+        import subprocess
+        env = {'DISPLAY': ':99', 'PATH': '/usr/bin:/bin'}
+        out = subprocess.run(['xdotool', 'search', '--name', ''],
+                             capture_output=True, text=True, timeout=5,
+                             env=env)
+        for wid in out.stdout.split():
+            geo = subprocess.run(['xdotool', 'getwindowgeometry', wid],
+                                 capture_output=True, text=True, timeout=5,
+                                 env=env).stdout
+            name = subprocess.run(['xdotool', 'getwindowname', wid],
+                                  capture_output=True, text=True, timeout=5,
+                                  env=env).stdout.strip()
+            m = re.search(r'Position:\s*(-?\d+),(-?\d+).*?Geometry:\s*(\d+)x(\d+)',
+                          geo, re.S)
+            if not m:
+                continue
+            x, y, w, h = map(int, m.groups())
+            # OA 主页窗模板：922x892（主窗 1230x880、聊天窗 598x641 均不匹配）
+            if abs(w - 922) < 40 and abs(h - 892) < 40 and name == '微信':
+                sx = x + int(395 * w / 922)
+                sy = y + int(253 * h / 892)
+                rt.x11.click(sx, sy)
+                return True
+    except Exception:
+        pass
+    return False

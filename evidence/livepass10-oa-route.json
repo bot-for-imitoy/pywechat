@@ -1,0 +1,20 @@
+{
+ "route": "通讯录→公众号、服务号",
+ "oa_open": {
+  "opened": true,
+  "name": "河北经贸大学",
+  "oa_rows": 9,
+  "followed_only": true
+ },
+ "links_count": 0,
+ "links": {},
+ "menus_seen": [
+  [],
+  [],
+  [],
+  [],
+  [],
+  []
+ ],
+ "notfound_behavior": "NoResultsError: 查无此公众号!"
+}
