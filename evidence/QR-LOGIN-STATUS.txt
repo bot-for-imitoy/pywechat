@@ -1,0 +1,15 @@
+QR-LOGIN-STATUS (2026-12-04 10:07 +0800)
+=========================================
+NO QR SCAN NEEDED. WeChat is ALREADY LOGGED IN on :99.
+
+Timeline:
+- 2026-12-03 15:49  last real login-QR capture (qr-login-20261203-1549-expired.png) — EXPIRED, do not scan.
+- 2026-12-04 09:26  Xvfb :99 restarted (remedy #2, cures XInput state corruption); WeChat relaunched.
+- 2026-12-04 09:26+ WeChat restored its saved session automatically — NO QR login screen appeared.
+- 2026-12-04 10:0x  Dual login signals verified:
+    (1) WeChat main window 1229x880 (>= 800 px wide);
+    (2) AT-SPI list '会话' present and SHOWING with 13 live rows (fresh message timestamps).
+  The 'Linux 微信已被锁定' overlay exists in the tree but is NOT showing (session unlocked).
+
+=> The stable path evidence/qr-login-latest.png is INTENTIONALLY ABSENT.
+   Do not scan any older QR file; none is valid. Login is complete.

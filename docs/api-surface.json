@@ -104,7 +104,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S1",
-        "note": "planned（2026-12-03 取证）：Linux 等价入口=搜索框旁 button '快捷操作' (441,103)，但 hover/单击/双击均 NOOP——与「更多」同族的内部无名图标吞点击（fail-closed）。守卫测试防冒充"
+        "note": "planned（2026-12-03 取证）：Linux 等价入口=搜索框旁 button '快捷操作' (441,103)，但 hover/单击/双击均 NOOP——与「更多」同族的内部无名图标吞点击（fail-closed）。守卫测试防冒充；**live 复测（2026-12-04 livepass 步骤8）= fail-closed 确认**：hover 0.4s+单击 ×3 全部 NOOP、无弹层节点（3-attempt 证据）"
       }
     },
     {
@@ -187,7 +187,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S1",
-        "note": "planned（2026-12-03 取证）：群聊(8) 头部只有 聊天记录/语音通话/聊天信息/从手机导入聊天记录，聊天信息面板亦无「聊天文件」按钮（4.13.13.29 状态）；MENU-MAP 9.13.8 曾见 button '聊天文件'（状态相关）。守卫测试防冒充"
+        "note": "planned（2026-12-03 取证）：群聊(8) 头部只有 聊天记录/语音通话/聊天信息/从手机导入聊天记录，聊天信息面板亦无「聊天文件」按钮（4.13.13.29 状态）；MENU-MAP 9.13.8 曾见 button '聊天文件'（状态相关）。守卫测试防冒充；**live 复测（2026-12-04 livepass 步骤8）=「聊天文件」absent in these states 确认**：群聊(8) 头部（聊天记录/从手机导入聊天记录/语音通话/聊天信息）与聊天信息面板（成员网格+添加/移出）均无该按钮"
       }
     },
     {
@@ -225,7 +225,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": "能打开收藏面板；条目读取受限"
+        "note": "能打开收藏面板；条目读取受限；**live 复验（2026-12-04 livepass 步骤3）**：`opened:True`，双列表（分类 241,141 + 内容 481,142）条目读出（evidence/livepass-3-a-collections.png）；本调用本身只读，后续为钉死 open_note 失败面另单击过一条笔记项（见 open_note 记录）"
       }
     },
     {
@@ -400,7 +400,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": "已实现（2026-12-03，单测）：收藏->左列表首项->笔记窗（Windows 同链）；**live-deferred**（当晚 :99 UI 输入层故障，收藏面板打不开）；结构按 Windows 源映射"
+        "note": "已实现（2026-12-03，单测）：结构按 Windows 源映射；**live 复测=缺陷记录（2026-12-04 livepass 步骤3）**：`collection_rows` 的 `left>240` 过滤拿不到「收藏内容区」——左侧分类列表（x=241）排元素序前列被误取，双击「全部收藏」在 4.13.13.29 无效果，笔记窗不出现（失败面已钉死：spy 记录 row[0]='全部收藏'）。真机实际链路：收藏->「笔记」分类->单击笔记项->独立『笔记』编辑窗（700x640，evidence/livepass-3-b-note-window.png）；无保存关窗已验（livepass-3-c-note-closed.png）。待修：collection_rows 取 x>481 内容区列表，或按新链路重写 open_note"
       }
     },
     {
@@ -564,7 +564,7 @@
         "status": "planned",
         "status_label": "计划中",
         "phase": "S4",
-        "note": "文章内容在 Web 容器内"
+        "note": "文章内容在 Web 容器内；**live 探针（2026-12-04 livepass 步骤7）**：主搜索框粘贴出字但不出结果面（回车清空，合成输入不触发查询）；公众号「列表模式」下 OA 列表实为 AT-SPI list items（[list]'公众号' 481,140 200x798，9 个 OA、河北经贸大学为首项），文章卡行有几何但 name 空（正文 Web 渲染）——判：OA 定位可经列表导航实现（不走搜索），文章正文仍 Web 容器受限（evidence/livepass-7-oa-listmode.png）"
       }
     },
     {
@@ -1231,7 +1231,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live-deferred**（收藏面板当晚打不开，UI 输入层故障）"
+        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因，见 open_note 记录）**：右键落在左侧分类行->MenuError[no_menu]。手工取证：真链接卡右键菜单实存「复制链接/转发…/编辑标签/多选/删除」（evidence/livepass-5-link-menu.png，只读、Esc 关闭、删除未碰）-> 修好行选择即可复验，判可实现"
       }
     },
     {
@@ -1276,7 +1276,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：右键「复制」-> save_pasted_file（BL-3 真机验证过的剪贴板文件读取）落盘；返回 (时间戳, 文件名)（时间戳正则已对齐无年形态 6月2日）；**live-deferred**（同上）"
+        "note": "已实现（2026-12-03，单测）：右键「复制」-> save_pasted_file（BL-3 真机验证过的剪贴板文件读取）落盘；返回 (时间戳, 文件名)（时间戳正则已对齐无年形态 6月2日）；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因）**：MenuError[no_menu]（右键落在分类行），/tmp/bl2-coll-test 无落盘"
       }
     },
     {
@@ -1299,7 +1299,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live-deferred**"
+        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live 复测（2026-12-04 livepass 步骤4）=阻塞（collection_rows 根因）**：返回 []（双击的是分类行、等窗 12s 超时逐个跳过；副作用仅分类切换），/tmp/bl2-notes-test 为空；行选择修复后复验"
       }
     },
     {
@@ -1321,7 +1321,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；⚠ 保存会留新笔记（状态改变），真机演练需人工授权 -> live-deferred"
+        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；⚠ 保存会留新笔记（状态改变），真机演练需人工授权 -> **live-pass 2026-12-04：gate #1 未获老板授权，按令跳过（gated）**；只跑了只读 save_notes 半段（见 save_notes 记录）"
       }
     },
     {
@@ -2132,7 +2132,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": "已实现（2026-12-03，单测 9 项）：链路按真机探明映射（粘贴 #接龙 -> 编辑接龙表格 -> 独立窗字段填充 -> 发起/取消->退出）；commit 默认 True（Windows 真发语义），验证用 commit=False（单测钉死「发起接龙」绝不被点）；**真机整链未验**：当晚 X 输入层故障（悬停有效、点击/键盘失效，见 PORTING-INVENTORY Round log 10）"
+        "note": "已实现（2026-12-03，单测 9 项）：链路按真机探明映射（粘贴 #接龙 -> 编辑接龙表格 -> 独立窗字段填充 -> 发起/取消->退出）；commit 默认 True（Windows 真发语义），验证用 commit=False（单测钉死「发起接龙」绝不被点）；**真机已验（2026-12-04 livepass 步骤2，commit=False）**：链窗 content=序号1 填充 ok、主题字段 unmapped（4.13 窗内无同名字段，如实记录）；「发起接龙」全程未点；取消->「退出接龙后此次编辑的内容不会保存」->退出 实测并留证（evidence/livepass-2-c-chain-filled.png、livepass-2-d-discard-confirm.png、livepass-2-result.json）；消息列表回读无接龙帖（关键断言通过）；残余 #接龙 触发文本按步骤1同法清空。⚠ 运行时脆弱点：AT-SPI 全树走查 6–11s，`main_window(timeout=5.0)` 并发负载下会假报 not_started（降载/重试可避）"
       }
     },
     {
@@ -2346,7 +2346,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-04，单测）：只读滚动采集帖子行，parse_post_row 拆 name/content/time（Windows parse_post 同思路）；save_detail 存图链路未移植（显式报错）；live-deferred"
+        "note": "已实现（2026-12-04，单测）：只读滚动采集帖子行，parse_post_row 拆 name/content/time（Windows parse_post 同思路）；save_detail 存图链路未移植（显式报错）；**live 复测（2026-12-04 livepass 步骤6）=阻塞（选择器缺陷）**：`_feed_rows` 平扫全应用 list item（left>240 连左栏一起收）且取 els[0] 当容器（是行不是列表）-> 返回 []；朋友圈真实入口=独立窗口『朋友圈』(440x560) 内 [list]'朋友圈' 行可读（evidence/livepass-6-moments-window.png），修选择器后可复验"
       }
     },
     {
@@ -2392,7 +2392,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-04，单测）：ColorMatch 灰省略号->菜单「赞」/评论；**点赞/评论=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）；live-deferred"
+        "note": "已实现（2026-12-04，单测）：ColorMatch 灰省略号->菜单「赞」/评论；**点赞/评论=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）；**live 复测（2026-12-04 livepass 步骤6）**：commit=False 在真帖子行执行，gray_matched=True、赞未点、朋友圈行文本前后逐字比对 unchanged=True（零账号可见动作）；赞/评论弹层为 Web 渲染、AT-SPI 读不到（popover 截图未取到；期间一次陈旧矩形误点（坑#2）开出了小程序窗，已清理复原，见 evidence/livepass-6-incident-*）"
       }
     },
     {
@@ -2603,7 +2603,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读"
+        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读；**live-pass 2026-12-04：gate #2 未获老板授权，按令跳过（gated）**"
       }
     },
     {

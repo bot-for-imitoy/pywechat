@@ -1,0 +1,34 @@
+{
+ "result": {
+  "ok": true,
+  "committed": false,
+  "group": "群聊(8)",
+  "fields": {
+   "主题": "unmapped",
+   "content": "ok"
+  },
+  "note": "草稿已丢弃（未发起）"
+ },
+ "shots": [
+  "/tmp/chain-sp-01.png",
+  "/tmp/chain-sp-02.png",
+  "/tmp/chain-sp-03.png",
+  "/tmp/chain-sp-04.png"
+ ],
+ "diag": [
+  "main_window -> OK (11.0s)",
+  "main_window -> OK (0.0s)",
+  "main_window -> OK (0.0s)",
+  "main_window -> OK (8.1s)",
+  "main_window -> OK (0.0s)",
+  "main_window -> OK (0.0s)",
+  "main_window -> OK (0.0s)",
+  "main_window -> OK (11.2s)",
+  "CLICK#1: '编辑接龙表格'",
+  "main_window -> OK (7.3s)",
+  "CLICK#2: '序号1 王朝 '",
+  "CLICK#3: '取消'",
+  "main_window -> OK (6.4s)",
+  "CLICK#4: '退出'"
+ ]
+}

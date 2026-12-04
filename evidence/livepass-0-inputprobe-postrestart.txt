@@ -1,0 +1,11 @@
+INPUT-HEALTH PROBE after Remedy #2 (Xvfb restart 2026-12-04 09:26) — PASS
+Probe time: 2026-12-04 10:08-10:09 +0800
+Method: xdotool XTEST click at sidebar 通讯录 (211,223) -> AT-SPI ground truth;
+         click 微信 (211,175) -> verify return.
+Results:
+- After 通讯录 click: [list] '通讯录' 241,141 240x797 SHOWING with rows (新的朋友/群聊/公众号、服务号36).
+- After 微信 click: [list] '会话' 241,141 240x797 SHOWING with 13 live rows (fresh 10:04 message visible).
+- Verdict: regular click dispatch works both ways; the XInput state corruption
+  diagnosed in VERIFIED-ASSUMPTIONS #28 is CURED by the Xvfb restart (remedy #2).
+Evidence: livepass-0-before.png, livepass-0-tongxunlu.png, livepass-0-back-wechat.png,
+         /tmp/wx-probe.txt, /tmp/wx-probe2.txt (tree dumps).
