@@ -134,6 +134,8 @@ def run_pass(auth_notes: bool) -> list:
             LOG.append(('step4-notes-GATED',))
     # 步 5/6：Moments 冒烟（dump 只读 + like commit=False）
     row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+    rt._elements.append(FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                               children=[row]))
     with mock.patch.object(M, '_feed_rows', lambda r: [row]), \
          mock.patch('pyweixin.linux.history.collect_history',
                     lambda *a, **k: (['张三\n内容\n今天 10:00'], None)), \

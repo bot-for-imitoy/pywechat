@@ -196,16 +196,50 @@ def _cancel_publish(rt):
             return
 
 
-def _feed_rows(rt) -> list:
-    """feed 里的帖子行（list item，带真实几何）。"""
-    out = []
+#: 评论区占位行（帖子下挂的区块行，不是帖子）
+_COMMENT_BLOCK_RE = re.compile(r'^(评论区|余下\d+条)$')
+
+#: 朋友圈 feed 列表的 AT-SPI 名（独立『朋友圈』窗口内的 list 节点）
+FEED_LIST_NAMES = ('朋友圈', 'Moments')
+
+
+def _feed_list(rt):
+    """『朋友圈』窗内的 feed 列表（list 节点——滚动/采集容器）。
+
+    2026-12-04 livepass 步骤6 重导的选择器：feed 帖子行确实是 AT-SPI
+    list items，但只存在于独立『朋友圈』窗口的 `list '朋友圈'` 之下。
+    按 role='list' + 名字匹配取容器；主窗的会话/收藏(分类)/消息/公众号列表
+    永不匹配。找不到返回 None。"""
     for e in rt.app_elements():
-        if (getattr(e, 'role', '') or '').lower() != 'list item':
+        if (getattr(e, 'role', '') or '').lower() != 'list':
             continue
+        if (e.window_text() or '').strip() not in FEED_LIST_NAMES:
+            continue
+        if e.is_visible() and e.rectangle().width > 0:
+            return e
+    return None
+
+
+def _feed_rows(rt) -> list:
+    """feed 里的帖子行（list item，带真实几何、有名文本的行）。
+
+    限定 `_feed_list` 容器的 children；无名封面横幅与其它窗口/面板的
+    行（分类列表、会话列表等）永不混入。"""
+    container = _feed_list(rt)
+    if container is None:
+        return []
+    try:
+        kids = container.children()
+    except Exception:
+        return []
+    out = []
+    for k in kids:
         try:
-            if e.is_visible() and e.rectangle().width > 0 \
-                    and e.rectangle().left > 240:
-                out.append(e)
+            if (getattr(k, 'role', '') or '').lower() != 'list item':
+                continue
+            if k.is_visible() and k.rectangle().width > 0 \
+                    and (k.window_text() or '').strip():
+                out.append(k)
         except Exception:
             continue
     return out
@@ -224,14 +258,20 @@ def dump_recent_posts(rt, recent: str = 'Today', number: int = None,
             '[pyweixin.linux] dump_recent_posts(save_detail=True) 需图片预览'
             '另存链路，未移植')
     from . import history as _h
-    els = _feed_rows(rt)
-    container = els[0] if els else None
+    # 容器 = feed 的 list 节点（collect_history 读 children()、滚该矩形）。
+    # 旧行为传 els[0]（一个行，无 children）-> 恒收集到空 -> 返回 []。
+    container = _feed_list(rt)
     if container is None:
         return []
     names, _stats = _h.collect_history(rt, container,
                                        max_screens=max(1, (number or 10) // 3 + 1))
-    rows = names[-int(number):] if number else names
-    return [parse_post_row(n) for n in rows]
+    # 滤掉「评论区」「余下N条」这类区块行（帖子的评论区占位，不是帖子）。
+    # 注意真机行文本是单行拼接（'昵称 正文 时间'），parse 的 content/time
+    # 可能为空——不能用 content/time 非空做判据（2026-12-04 复验实测教训）。
+    parsed = [r for r in (parse_post_row(n) for n in names)
+              if r['name'] and not _COMMENT_BLOCK_RE.match(r['name'].strip())]
+    rows = parsed[-int(number):] if number else parsed
+    return rows
 
 
 def like_posts(rt, recent: str = 'Today', with_name: bool = False,

@@ -91,6 +91,61 @@ class TestCollectionRows(unittest.TestCase):
         self.assertTrue(all(r.rectangle().left > 240 for r in rows))
         self.assertEqual(len(rows), 3)
 
+    def test_decoy_categories_list_never_satisfies_selector(self):
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=make_rows('全部收藏', '最近使用', '笔记'))
+        content = FakeEl('list', '收藏', Rect(481, 142, 927, 796),
+                         children=make_rows('笔记A 1月1日'))
+        rows = C.collection_rows(FakeRt([cats, content]))
+        self.assertEqual([r.window_text() for r in rows], ['笔记A 1月1日'])
+
+    def test_feed_list_decoy_never_satisfies_collection_selector(self):
+        # 真实诱饵（2026-12-04 复验实测）：朋友圈 feed 列表 438 宽，能漏过
+        # 纯宽度过滤；名字限定后永不匹配收藏行选择器
+        feed = FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                      children=make_rows('Heo 摸鱼日常 1小时前', '评论区'))
+        content = FakeEl('list', '收藏', Rect(481, 142, 927, 796),
+                         children=make_rows('笔记A 1月1日'))
+        rows = C.collection_rows(FakeRt([feed, content]))
+        self.assertEqual([r.window_text() for r in rows], ['笔记A 1月1日'])
+
+    def test_message_list_decoy_never_satisfies(self):
+        msg = FakeEl('list', '消息', Rect(481, 141, 927, 736),
+                     children=make_rows('你好', '在吗'))
+        with self.assertRaises(C.CollectionsError):
+            C.collection_rows(FakeRt([msg]))
+
+    def test_unnamed_content_list_still_matches(self):
+        # 实测：内容区列表名字不稳定，'' 也出现过（2026-12-04 复验）
+        content = FakeEl('list', '', Rect(481, 142, 927, 796),
+                         children=make_rows('链接家长怒骂 2025年2月5日'))
+        rows = C.collection_rows(FakeRt([content]))
+        self.assertEqual([r.window_text() for r in rows],
+                         ['链接家长怒骂 2025年2月5日'])
+
+    def test_renamed_content_list_still_matches(self):
+        # 实测：选中分类后内容区列表改名（'收藏' -> '链接' 等）
+        content = FakeEl('list', '链接', Rect(481, 142, 927, 796),
+                         children=make_rows('家长怒骂 2025年2月5日'))
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=make_rows('全部收藏'))
+        rows = C.collection_rows(FakeRt([cats, content]))
+        self.assertEqual([r.window_text() for r in rows], ['家长怒骂 2025年2月5日'])
+
+    def test_feed_list_alone_raises(self):
+        feed = FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                      children=make_rows('Heo 摸鱼日常 1小时前'))
+        with self.assertRaises(C.CollectionsError):
+            C.collection_rows(FakeRt([feed]))
+
+    def test_only_side_panel_lists_raises(self):
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=make_rows('全部收藏'))
+        sess = FakeEl('list', '会话', Rect(241, 141, 240, 700),
+                      children=make_rows('a'))
+        with self.assertRaises(C.CollectionsError):
+            C.collection_rows(FakeRt([cats, sess]))
+
     def test_missing_raises(self):
         with self.assertRaises(C.CollectionsError):
             C.collection_rows(FakeRt([]))

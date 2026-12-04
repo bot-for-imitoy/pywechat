@@ -39,17 +39,38 @@ class CollectionsError(RuntimeError):
 _TS_TAIL = re.compile(r'((?:\d{2,4}[年\-/])?\d{1,2}[月\-/]\d{1,2}日?(?:\s*\d{1,2}:\d{2})?)\s*$')
 
 
-def collection_rows(rt) -> list:
-    """收藏面板里的条目元素列表（`list` 的 children，带真实几何的行）。
+#: 左侧栏/列表栏固定 240 宽（会话列表、收藏分类列表）；内容区列表明显更宽。
+#: 用宽度做判据：真机内容区 927、假件 800，240 宽的面板永不匹配。
+_SIDE_PANEL_MAX_WIDTH = 300
 
+#: 已知**非**收藏内容区的列表名（黑名单，2026-12-04 实测全集）：朋友圈
+#: feed（独立窗 438 宽）与聊天消息列表（727–927 宽）都会以宽度漏过纯几何
+#: 过滤；会话/通讯录/公众号列表同理。收藏内容区列表的名字**不稳定**
+#: （''/'收藏'/选中分类名 都见过），故用排除法而非白名单。
+_NON_COLLECTION_LIST_NAMES = ('朋友圈', 'Moments', '消息', '会话',
+                              '通讯录', '公众号')
+
+
+def collection_rows(rt) -> list:
+    """收藏面板**内容区**的条目元素列表（`list` 的 children，带真实几何的行）。
+
+    判据（2026-12-04 livepass 步骤3/4/5 缺陷修复，两轮实测定型）：
+    可见 `list` + 宽列表（>300，排除左侧 240 宽的分类/会话面板）+ 非黑名单
+    名（排除朋友圈 feed / 聊天消息等其它窗口列表）。缺陷史：误取分类行
+    （row[0]='全部收藏'）→ 纯宽度会被 438 宽的 feed 列表漏过 → 内容列表
+    名字又不稳定（''/'收藏'/分类名），白名单不可行。
     找不到收藏列表抛 CollectionsError（调用方先确保收藏面板已开，
     如 `Navigator.open_collections`）。"""
     els = [e for e in rt.app_elements() if e.is_visible()]
     for e in els:
         if (getattr(e, 'role', '') or '').lower() != 'list':
             continue
+        if (e.window_text() or '').strip() in _NON_COLLECTION_LIST_NAMES:
+            continue
         rr = e.rectangle()
-        if rr.width <= 0:
+        if rr.width <= 0 or rr.left <= 240:
+            continue
+        if rr.width <= _SIDE_PANEL_MAX_WIDTH:   # 左侧 240 宽面板（分类/会话）
             continue
         try:
             kids = e.children()
@@ -57,7 +78,7 @@ def collection_rows(rt) -> list:
             continue
         rows = [k for k in kids
                 if (k.window_text() or '').strip() and k.rectangle().width > 0]
-        if rows and rr.left > 240:        # 收藏内容区（不是会话列表）
+        if rows:
             return rows
     raise CollectionsError('找不到收藏列表（面板是否已打开？）')
 

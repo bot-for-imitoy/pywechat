@@ -125,7 +125,8 @@ class TestPostMoments(unittest.TestCase):
 class TestLikePosts(unittest.TestCase):
     def test_commit_false_never_clicks_like(self):
         row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
-        rt = FakeRt([row])
+        rt = FakeRt([FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                            children=[row])])
         clicked = []
         with mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
                                lambda rt_, rect: True), \
@@ -141,7 +142,8 @@ class TestLikePosts(unittest.TestCase):
 
     def test_commit_true_clicks_like(self):
         row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
-        rt = FakeRt([row])
+        rt = FakeRt([FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                            children=[row])])
         clicked = []
         with mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
                                lambda rt_, rect: True), \
@@ -157,17 +159,75 @@ class TestLikePosts(unittest.TestCase):
 
 class TestDump(unittest.TestCase):
     def test_dump_readonly_parses_rows(self):
-        rows = [FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))]
-        rt = FakeRt(rows)
-        with mock.patch.object(M, '_feed_rows', lambda rt_: rows), \
-             mock.patch('pyweixin.linux.history.collect_history',
-                        lambda *a, **k: (['张三\n内容\n今天 10:00'], None)):
+        row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
+        feed = FakeEl('list', '朋友圈', Rect(580, 268, 438, 510), children=[row])
+        rt = FakeRt([feed])
+        seen = {}
+
+        def fake_collect(rt_, container, **k):
+            seen['container'] = container
+            return (['张三\n内容\n今天 10:00'], None)
+
+        with mock.patch('pyweixin.linux.history.collect_history', fake_collect):
             out = M.dump_recent_posts(rt, number=5)
         self.assertEqual(out[0]['name'], '张三')
+        self.assertIs(seen['container'], feed)   # 容器=feed list（旧行为误传行 -> 恒 []）
 
     def test_save_detail_not_implemented(self):
         with self.assertRaises(NotImplementedError):
             M.dump_recent_posts(FakeRt([]), save_detail=True)
+
+
+class TestFeedSelectorScoping(unittest.TestCase):
+    """选择器域钉子（2026-12-04 livepass 步骤6 缺陷修复）：
+    分类/会话/消息列表等诱饵行**永不**满足 feed 行选择器。"""
+
+    def _env(self):
+        cover = FakeEl('list item', '', Rect(580, 268, 438, 280))
+        post = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(580, 548, 438, 200))
+        feed = FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                      children=[cover, post])
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=[FakeEl('list item', '全部收藏', Rect(241, 193, 240, 41)),
+                                FakeEl('list item', '最近使用', Rect(241, 234, 240, 41))])
+        sess = FakeEl('list', '会话', Rect(241, 141, 240, 700),
+                      children=[FakeEl('list item', 'a 1', Rect(241, 141, 240, 65))])
+        msg = FakeEl('list', '消息', Rect(481, 141, 927, 736),
+                     children=[FakeEl('list item', '你好', Rect(481, 200, 927, 40))])
+        return FakeRt([cats, sess, msg, feed]), feed, post
+
+    def test_feed_rows_scoped_to_feed_list_only(self):
+        rt, _feed, post = self._env()
+        self.assertEqual(M._feed_rows(rt), [post])   # 封面横幅/诱饵全排除
+
+    def test_decoy_rows_never_satisfy_selector(self):
+        rt, _feed, _post = self._env()
+        names = {r.window_text() for r in M._feed_rows(rt)}
+        self.assertTrue(names.isdisjoint({'全部收藏', '最近使用', 'a 1', '你好'}))
+
+    def test_no_feed_list_returns_empty(self):
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=[FakeEl('list item', '全部收藏', Rect(241, 193, 240, 41))])
+        self.assertEqual(M._feed_rows(FakeRt([cats])), [])
+
+    def test_dump_comment_block_rows_not_reported_as_posts(self):
+        rt, _feed, _post = self._env()
+        with mock.patch('pyweixin.linux.history.collect_history',
+                        lambda *a, **k: (['张三\n内容\n今天 10:00',
+                                          '评论区', '余下2条'], None)):
+            out = M.dump_recent_posts(rt, number=5)
+        self.assertEqual([r['name'] for r in out], ['张三'])
+
+    def test_dump_single_line_rows_survive(self):
+        # 真机行是单行拼接（'昵称 正文 时间'）——content/time 可能解析为空，
+        # 不能因此丢行（2026-12-04 复验实测教训）
+        rt, _feed, _post = self._env()
+        with mock.patch('pyweixin.linux.history.collect_history',
+                        lambda *a, **k: (['Heo 摸鱼日常 包含1张图片 1小时前',
+                                          '评论区'], None)):
+            out = M.dump_recent_posts(rt, number=5)
+        self.assertEqual([r['name'] for r in out],
+                         ['Heo 摸鱼日常 包含1张图片 1小时前'])
 
 
 class TestFacade(unittest.TestCase):
@@ -203,7 +263,8 @@ class TestMomentsTail(unittest.TestCase):
 
     def test_like_friend_posts_commit_false_never_clicks_like(self):
         row = FakeEl('list item', '张三\n内容\n今天 10:00', Rect(300, 100, 600, 80))
-        rt = FakeRt([row])
+        rt = FakeRt([FakeEl('list', '朋友圈', Rect(580, 268, 438, 510),
+                            children=[row])])
         clicked = []
         with mock.patch.object(M, 'open_friend_moments', lambda rt_, f: [row]), \
              mock.patch.object(M.colormatch, 'click_gray_ellipsis_button',
