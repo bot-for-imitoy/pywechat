@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import re
 import time
+
+from ..platform.base import Rect
 from typing import Optional
 
 from . import menu
@@ -181,19 +183,99 @@ def save_files(rt, number: int, target_folder: str = None,
 # 笔记（对应 Windows `Collections.take_notes` / `save_notes`）
 # --------------------------------------------------------------------------- #
 
+class _XWindowHandle:
+    """X 窗口句柄（xdotool 名字/几何）——AT-SPI frame 拿不到时的兜底。
+
+    2026-12-04 follow-up 实测：笔记窗的 AT-SPI frame name 为空、extents
+    惰性 0x0（坑#2 形态），只有 X 窗口名「笔记」可靠。"""
+
+    def __init__(self, wid, name, rect):
+        self.window_id = wid
+        self._name = name
+        self._rect = rect
+
+    def window_text(self):
+        return self._name
+
+    def rectangle(self):
+        return self._rect
+
+    def is_visible(self):
+        return True
+
+
 def _note_window(rt):
-    """当前可见的笔记窗口 frame（标题含「笔记」）。"""
+    """当前可见的笔记窗（标题含「笔记」）。
+
+    先走 AT-SPI frame；真机上该 frame 常为空名 0x0（坑#2），故兜底用
+    xdotool 按 X 窗口名「笔记」查（700x640 编辑窗，>=500 宽过滤同名小窗）。"""
     for e in rt.app_elements():
         if (getattr(e, 'role', '') or '').lower() in ('frame', 'window') \
                 and e.is_visible() and '笔记' in (e.window_text() or ''):
             return e
+    return _x_note_window(rt)
+
+
+def _x_note_window(rt):
+    try:
+        import subprocess
+        out = subprocess.run(['xdotool', 'search', '--name', '笔记'],
+                             capture_output=True, text=True, timeout=5)
+        for wid in out.stdout.split():
+            geo = subprocess.run(['xdotool', 'getwindowgeometry', wid],
+                                 capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r'Position:\s*(\d+),(\d+).*?Geometry:\s*(\d+)x(\d+)',
+                          geo, re.S)
+            if m:
+                x, y, w, h = map(int, m.groups())
+                if w >= 500:
+                    return _XWindowHandle(wid, '笔记', Rect(x, y, w, h))
+    except Exception:
+        pass
+    return None
+
+
+def _category_row(rt, name: str):
+    """收藏页**左侧分类列表**里的分类行（240 宽面板内的 list item）。
+
+    兼容两种形状：真机 `app_elements()` 是全节点平铺（行直接在其中）；
+    假件只给顶层元素（行挂在 `list.children()` 下）。"""
+
+    def _match(e):
+        if (getattr(e, 'role', '') or '').lower() != 'list item':
+            return False
+        if (e.window_text() or '').strip() != name:
+            return False
+        try:
+            rr = e.rectangle()
+        except Exception:
+            return False
+        return e.is_visible() and rr.width > 0 and rr.left < 400 \
+            and rr.width <= _SIDE_PANEL_MAX_WIDTH
+
+    for e in rt.app_elements():
+        if _match(e):
+            return e
+        try:
+            for k in e.children():
+                if _match(k):
+                    return k
+        except Exception:
+            continue
     return None
 
 
 def open_note(rt, *, timeout: float = 8.0, poll: float = 0.3):
-    """收藏 -> 左列表首项 -> 笔记窗口（对应 Windows `Navigator.open_note`）。
+    """收藏 -> 「笔记」分类 -> 单击笔记项 -> 笔记窗（对应 Windows `Navigator.open_note`）。
 
-    真机链路未验证（当晚 UI 输入层故障）；结构按 Windows 源映射。"""
+    真机链路（2026-12-04 livepass 步骤3 取证、follow-up 批重映射）：
+    侧边栏「收藏」-> 左分类列表**单击**「笔记」-> 内容区笔记项**单击** ->
+    独立『笔记』编辑窗（700x640；标题栏 X 关闭 = 无保存丢弃）。
+    旧映射（双击 collection_rows 首项）在 4.13.13.29 落在分类行/图片项上
+    都不出窗——缺陷记录见 api-surface.json open_note 注。
+    打开的是**笔记编辑窗**（现存笔记项）；“新建笔记”语义应走收藏页顶部
+    「写笔记」按钮（本批未验证）。close-without-saving：点标题栏 X/取消，
+    **不要** Ctrl+S。"""
     from . import contacts
     contacts._ensure_chat_view(rt)
     els = [e for e in rt.app_elements() if e.is_visible()]
@@ -209,19 +291,45 @@ def open_note(rt, *, timeout: float = 8.0, poll: float = 0.3):
     rt.x11.move(r.center.x, r.center.y); time.sleep(0.3)
     rt.x11.click(r.center.x, r.center.y)
     time.sleep(0.8)
-    rows = collection_rows(rt)
-    if not rows:
-        raise CollectionsError('收藏列表为空，无法新建笔记')
-    first = rows[0]
-    fr = first.rectangle()
-    rt.x11.click(fr.center.x, fr.center.y, count=2)   # Windows: 首项 click
+    # 点击-校验-重试：分类切换/行几何都可能慢半拍（坑#2），非笔记行绝不点
+    # （点了链接卡会误开文章正文）。笔记项行名以「笔记」类型前缀开头（真机约定）。
+    for _attempt in range(3):
+        cat = _category_row(rt, '笔记')
+        if cat is None:
+            raise CollectionsError('收藏分类列表里找不到「笔记」分类')
+        cr = cat.rectangle()
+        rt.x11.click(cr.center.x, cr.center.y)      # 单击分类行（双击是旧映射的坑）
+        time.sleep(0.8)
+        rows = collection_rows(rt)
+        t0 = time.monotonic()
+        while rows and not (rows[0].window_text() or '').strip().startswith('笔记') \
+                and time.monotonic() - t0 < 2.5:
+            time.sleep(0.3)
+            rows = collection_rows(rt)
+        notes = [r for r in rows
+                 if (r.window_text() or '').strip().startswith('笔记')]
+        if not notes:
+            continue                                # 分类没切过去：重试
+        # 实测（2026-12-04）：个别笔记卡（长 URL/代码正文）单击/双击都不开窗
+        # （3 个点击点全无响应），常规文本笔记 ~2s 开窗——故顺序试前 3 项
+        row_wait = min(3.0, max(0.8, timeout / 2))
+        for row in notes[:3]:
+            fr = row.rectangle()
+            rt.x11.click(fr.center.x, fr.center.y)  # 单击笔记项 -> 笔记窗
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < row_wait:
+                win = _note_window(rt)
+                if win is not None:
+                    return win
+                time.sleep(poll)
+    # 迟开兜底
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
         win = _note_window(rt)
         if win is not None:
             return win
         time.sleep(poll)
-    raise CollectionsError('点收藏首项后笔记窗口未出现')
+    raise CollectionsError('单击笔记项后笔记窗口未出现')
 
 
 def take_notes(rt, text: str = None, files: list = None,
@@ -353,33 +461,48 @@ def _favorite_temp(rt) -> str:
 
 
 def _close_window(rt, win) -> None:
+    """关窗（不保存语义的收尾）。先找窗内「关闭」按钮；找不到（如笔记窗的
+    AT-SPI 为空名 0x0）则点标题栏右上角 X（2026-12-04 真机验证的坐标：
+    右边缘 -17、顶 +20，仅当落在 win 矩形内才点）。"""
+    wr = win.rectangle()
     for e in rt.app_elements():
         if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
                 and (e.window_text() or '').strip() == '关闭' and e.is_visible():
             r = e.rectangle()
-            wr = win.rectangle()
             if wr.left <= r.left < wr.right and wr.top <= r.top < wr.bottom:
                 rt.x11.click(r.center.x, r.center.y)
                 time.sleep(0.5)
                 return
+    if wr.width >= 500 and wr.height >= 300:
+        # 标题栏 X：真机验证坐标（700x640 窗上 = 宽-27、顶+20；2026-12-04）
+        rt.x11.click(wr.left + wr.width - 27, wr.top + 20)
+        time.sleep(0.5)
 
 
 # --------------------------------------------------------------------------- #
 # 公众号文章链接（对应 Windows `Collections.collect_offAcc_articles`）
 # --------------------------------------------------------------------------- #
 
-def collect_article_links(rt, number: int = 5, delay: float = 1.5) -> dict:
+def collect_article_links(rt, number: int = 5, delay: float = 1.5,
+                          rows: list = None) -> dict:
     """对当前可见的文章卡片逐个右键「复制链接」-> 剪贴板读 url。
 
     与 `cardLink_to_url` 同一复制链接模式（真机验证过的菜单+剪贴板原语）。
-    返回 ``{url: 标题}``。**只读**（不点收藏/关注）。"""
-    rows = collection_rows(rt)
+    返回 ``{url: 标题}``。**只读**（不点收藏/关注/文章正文）。
+
+    :param rows: 文章卡行来源；默认 `collection_rows`（收藏页保存的卡片）。
+        公众号正文流传 `official_account_article_rows(rt)`。"""
+    if rows is None:
+        rows = collection_rows(rt)
     links: dict = {}
     copied = 0
     for row in rows:
         if copied >= int(number):
             break
-        items = menu.open_message_menu(rt, row)
+        try:
+            items = menu.open_message_menu(rt, row)
+        except Exception:
+            continue        # Web 卡片可能弹不出菜单：与"菜单自证跳过"同语义
         copy = next((i for i in items if i.name.strip() in ('复制链接', '拷贝链接',
                                                             '复制网址')), None)
         if copy is None:
@@ -399,11 +522,184 @@ def collect_offAcc_articles(rt, name: str, number: int = 5, delay: float = 1.5,
                             is_maximize=None, close_weixin=None) -> dict:
     """获取公众号文章链接（对应 Windows `Collections.collect_offAcc_articles`）。
 
-    ⚠ **部分实现**：文章链接采集（`collect_article_links`）已按复制链接模式
-    实现并单测；**打开公众号主页**那一步依赖 `Navigator.search_official_account`
-    （planned：文章列表在 WeChatAppEx Web 容器内，需真机取证）——该步调用会
-    抛出带可读原因的 NotImplementedError。注册表保持 planned。
+    2026-12-04 follow-up 批补全 OA 打开步（`open_official_account` 列表模式
+    列表导航——livepass 步骤7 取证路由）；链接抽取=右键「复制链接」+剪贴板
+    （真机验证过的原语）。**只读**：不点文章正文、不关注、不收藏。"""
+    open_official_account(rt, name, load_delay=delay)
+    return collect_article_links(rt, number, delay,
+                                 rows=official_account_article_rows(rt))
+
+
+# -- 公众号打开（列表模式路由，Windows `Navigator.search_official_account`）-- #
+
+def _session_folder_row(rt, title: str):
+    """会话列表里的聚合行（如「公众号」文件夹行）。
+
+    行文本形如 `公众号 [3条] …` / `公众号\n…`；精确前缀+分隔符匹配，
+    「公众号交流群」这类会话不误配。"""
+    pat = re.compile(r'^' + re.escape(title) + r'(\s|\[|$)')
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() != 'list item':
+            continue
+        text = (e.window_text() or '').strip()
+        if not pat.match(text):
+            continue
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if e.is_visible() and rr.width > 0 and rr.left < 481:
+            return e
+    return None
+
+
+def _mode_button(rt):
+    """公众号文件夹视图的列表/卡片切换按钮 -> (元素, 标签) 或 None。
+
+    真机（2026-12-04 复验）：卡片态下标签是「列表模式」（点了进列表态）；
+    列表态下标签变成「卡片模式」——**不能**再点（点了会退回卡片态）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button'):
+            t = (e.window_text() or '').strip()
+            if t in ('列表模式', '卡片模式') and e.is_visible():
+                return e, t
+    return None
+
+
+def _oa_list(rt):
+    """公众号文件夹视图里的 OA 列表（`[list] '公众号'`，「列表模式」下出现）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() != 'list':
+            continue
+        if (e.window_text() or '').strip() != '公众号':
+            continue
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if e.is_visible() and rr.width > 0:
+            return e
+    return None
+
+
+def official_account_article_rows(rt) -> list:
+    """公众号正文流（`[list] '消息'`）里的文章卡行（带真实几何）。
+
+    卡片正文是 Web 渲染（name 常为空/仅时间）；无「复制链接」的行由
+    `collect_article_links` 的菜单自证跳过。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() != 'list':
+            continue
+        if (e.window_text() or '').strip() != '消息':
+            continue
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if not (e.is_visible() and rr.width > 0):
+            continue
+        try:
+            kids = e.children()
+        except Exception:
+            continue
+        return [k for k in kids
+                if (getattr(k, 'role', '') or '').lower() == 'list item'
+                and k.is_visible() and k.rectangle().width > 0]
+    return []
+
+
+def open_official_account(rt, name: str, *, load_delay: float = 1.5,
+                          subscribe: bool = False,
+                          timeout: float = 10.0) -> dict:
+    """按名称打开公众号正文流（对应 Windows `Navigator.search_official_account`）。
+
+    真机路由（2026-12-04 livepass 步骤7 取证）：会话列表「公众号」聚合行 ->
+    公众号文件夹视图 -> 「列表模式」-> `[list] '公众号'` 的 OA 行**单击** ->
+    右侧 `[list] '消息'` 文章流。Windows 走搜索窗；Linux 主搜索框对合成输入
+    不出结果（livepass-7 取证），故走列表导航（B 级偏差，见注册表注）。
+
+    :param subscribe: True=关注（账号状态改变）——按老板批示显式
+        `NotImplementedError`，不静默执行。
+    :return: ``{'opened': True, 'name': 命中行文本, 'oa_rows': n,
+        'article_rows': m}``；找不到抛 `NoResultsError('查无此公众号!')`（Windows 同形）。
     """
-    from .auto import Navigator
-    Navigator.search_official_account(name, load_delay=delay)   # planned: 会抛可读错误
-    return collect_article_links(rt, number, delay)
+    if subscribe:
+        raise NotImplementedError(
+            '[pyweixin.linux] search_official_account(subscribe=True) = 关注公众号'
+            '（账号状态改变），按老板批示不做；需人工明确授权后再实现')
+    from ..Errors import NoResultsError
+    from . import contacts
+    contacts._ensure_chat_view(rt)      # 聚合行只在「微信」会话视图里
+    # 1) 「公众号」聚合行——会话行随新消息实时重排（坑#2）：点击-校验-重试
+    folder = None
+    entered = False
+    for _attempt in range(3):
+        folder = _session_folder_row(rt, '公众号')
+        if folder is None:
+            time.sleep(0.6)             # 行可能正在重排
+            continue
+        fr = folder.rectangle()
+        rt.x11.click(fr.center.x, fr.top + 12)      # 标题区（行中心落预览区不切换）
+        time.sleep(max(0.5, load_delay))
+        if _mode_button(rt) is not None or _oa_list(rt) is not None:
+            entered = True
+            break
+    if not entered:
+        if folder is None:
+            raise CollectionsError('会话列表里找不到「公众号」聚合行')
+        raise CollectionsError('点「公众号」聚合行后未进入文件夹视图（3 次点击-校验重试）')
+    # 2) 列表模式（按钮两种标签：「列表模式」=待切入；「卡片模式」=已在列表态）
+    oa_list = _oa_list(rt)
+    if oa_list is None:
+        mb = _mode_button(rt)
+        if mb is None:
+            raise CollectionsError('公众号文件夹视图里找不到列表模式入口')
+        btn, label = mb
+        if label != '列表模式':
+            raise CollectionsError('标签已是「卡片模式」（列表态）但没识别到 OA 列表')
+        b = btn.rectangle()
+        rt.x11.click(b.center.x, b.center.y)
+        time.sleep(max(0.5, load_delay))
+        oa_list = _oa_list(rt)
+        if oa_list is None:
+            raise CollectionsError('「列表模式」下没有出现 OA 列表')
+    # 3) 命中 OA 行（精确名前缀+分隔符）——点击-校验-重试
+    target = re.compile(r'^' + re.escape(name) + r'(\s|\[|$)')
+    hit = None
+    rows = []
+    articles = []
+    for _attempt in range(2):
+        hit = None
+        rows = []
+        try:
+            kids = oa_list.children()
+        except Exception:
+            kids = []
+        for k in kids:
+            text = (k.window_text() or '').strip()
+            try:
+                rr = k.rectangle()
+            except Exception:
+                continue
+            if (getattr(k, 'role', '') or '').lower() != 'list item' \
+                    or not text or rr.width <= 0:
+                continue
+            rows.append(k)
+            if hit is None and target.match(text):
+                hit = k
+        if hit is None:
+            break
+        hr = hit.rectangle()
+        rt.x11.click(hr.center.x, hr.top + 12)      # 标题区单击 -> 正文流
+        deadline = time.monotonic() + min(timeout, 5.0)
+        while time.monotonic() < deadline:
+            articles = official_account_article_rows(rt)
+            if articles:
+                break
+            time.sleep(0.4)
+        if articles:
+            break
+    if hit is None:
+        raise NoResultsError('查无此公众号!')
+    return {'opened': True, 'name': (hit.window_text() or '')[:80],
+            'oa_rows': len(rows), 'article_rows': len(articles)}

@@ -850,11 +850,25 @@ class Navigator:
 
     @staticmethod
     def open_note(is_maximize=None, close_weixin=None):
-        """打开新建笔记界面（对应 Windows `Navigator.open_note`）。
+        """打开笔记编辑窗（对应 Windows `Navigator.open_note`）。
 
-        收藏 -> 左列表首项 -> 笔记窗。live-deferred（当晚 UI 输入层故障）。
-        """
+        收藏 -> 「笔记」分类 -> 单击笔记项 -> 笔记窗（2026-12-04 真机链路
+        重映射并复验；旧双击映射为缺陷，见 api-surface 注）。"""
         return collections.open_note(_rt())
+
+    @staticmethod
+    def search_official_account(name: str, load_delay: float = None,
+                                subscribe: bool = False, is_maximize=None,
+                                close_weixin=None):
+        """按名称打开公众号正文流（对应 Windows `Navigator.search_official_account`）。
+
+        Linux 路由=公众号「列表模式」列表导航（Windows 走搜索窗；主搜索框对
+        合成输入不出结果，见 api-surface 注）。`subscribe=True`=关注（账号
+        状态改变）显式 NotImplementedError。返回读取 dict（Windows 返回窗
+        句柄）；查无抛 `NoResultsError('查无此公众号!')`（Windows 同形）。"""
+        return collections.open_official_account(
+            _rt(), name, load_delay=1.5 if load_delay is None else load_delay,
+            subscribe=subscribe)
 
     @staticmethod
     def open_chatinfo(friend: str, is_maximize: Optional[bool] = None,
@@ -1008,6 +1022,15 @@ class Collections:
         """
         return collections.save_notes(_rt(), number, target_folder,
                                       scroll_delay, load_delay)
+
+    @staticmethod
+    def collect_offAcc_articles(name: str, number: int, delay: float = 1.5,
+                                is_maximize=None, close_weixin=None):
+        """获取公众号文章链接（对应 Windows `Collections.collect_offAcc_articles`）。
+
+        OA 打开=列表模式列表导航（`search_official_account` 同路由）；链接
+        抽取=右键「复制链接」+剪贴板。**只读**：不点文章正文/关注/收藏。"""
+        return collections.collect_offAcc_articles(_rt(), name, number, delay)
 
 
 @compat.finalize

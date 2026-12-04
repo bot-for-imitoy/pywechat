@@ -1,0 +1,27 @@
+{
+ "open_note_ok": true,
+ "note_window_text": "笔记",
+ "note_window_rect": "700x640",
+ "note_window_gone_after_close": false,
+ "oa_open": {
+  "opened": true,
+  "name": "河北经贸大学\n“职” 达未来——河北经贸大学毕业生推介活动直播预告\n",
+  "oa_rows": 9,
+  "article_rows": 5
+ },
+ "oa_links_count": 0,
+ "oa_links": {},
+ "article_rows_seen": 5,
+ "article_menu_error": "MenuError: [no_menu] 右键后没有出现菜单（坐标可能没落在气泡上）",
+ "windows_final": [
+  "Qt Selection Owner for wechat",
+  "xdg-desktop-portal-gnome",
+  "xdg-desktop-portal-gtk",
+  "Chromium clipboard",
+  "WeChatAppEx",
+  "wechat",
+  "微信",
+  "Qt Clipboard Requestor Window",
+  "笔记"
+ ]
+}

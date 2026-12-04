@@ -400,7 +400,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": "已实现（2026-12-03，单测）：结构按 Windows 源映射；**live 复测=缺陷记录（2026-12-04 livepass 步骤3）**：`collection_rows` 的 `left>240` 过滤拿不到「收藏内容区」——左侧分类列表（x=241）排元素序前列被误取，双击「全部收藏」在 4.13.13.29 无效果，笔记窗不出现（失败面已钉死：spy 记录 row[0]='全部收藏'）。真机实际链路：收藏->「笔记」分类->单击笔记项->独立『笔记』编辑窗（700x640，evidence/livepass-3-b-note-window.png）；无保存关窗已验（livepass-3-c-note-closed.png）。待修：collection_rows 应取 x>481 内容区列表，或按新链路重写 open_note。**进展（2026-12-04 follow-up）**：collection_rows 已修复（宽度>300 + 非黑名单名双重限定，见源码注），行读取已真机复验（7 条链接卡行、稳定、无诱饵行，evidence/livepass-fix-reverify.json）；open_note 链路重映射（笔记分类->单击笔记项->笔记窗）仍待下批"
+        "note": "已实现（2026-12-03，单测）：结构按 Windows 源映射；**live 复测=缺陷记录（2026-12-04 livepass 步骤3）**：`collection_rows` 的 `left>240` 过滤拿不到「收藏内容区」——左侧分类列表（x=241）排元素序前列被误取，双击「全部收藏」在 4.13.13.29 无效果，笔记窗不出现（失败面已钉死：spy 记录 row[0]='全部收藏'）。真机实际链路：收藏->「笔记」分类->单击笔记项->独立『笔记』编辑窗（700x640，evidence/livepass-3-b-note-window.png）；无保存关窗已验（livepass-3-c-note-closed.png）。collection_rows 已修复（宽度>300+非黑名单名，真机复验 7 条内容行稳定无诱饵，evidence/livepass-fix-reverify.json）。**open_note 链路已重映射并真机验证（2026-12-04 follow-up）**：收藏->「笔记」分类单击->笔记项**单击**->『笔记』窗（700x640）——真机开窗+检测通过（evidence/livepass8-reverify.json）；检测靠 X 窗口名兜底（真机坑#2：AT-SPI frame 空名 0x0）；点不动的笔记卡（长 URL/代码正文卡，3 个点击点全无响应）顺序落到下一项；无保存关闭走标题栏 X（宽-27/顶+20 真机坐标，单测钉死）。⚠ 关闭路径最终真机复验被 #28 输入故障复发挡住（15:2x 起内容区 hover-only/click 死），待输入恢复补验"
       }
     },
     {
@@ -561,10 +561,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "文章内容在 Web 容器内；**live 探针（2026-12-04 livepass 步骤7）**：主搜索框粘贴出字但不出结果面（回车清空，合成输入不触发查询）；公众号「列表模式」下 OA 列表实为 AT-SPI list items（[list]'公众号' 481,140 200x798，9 个 OA、河北经贸大学为首项），文章卡行有几何但 name 空（正文 Web 渲染）——判：OA 定位可经列表导航实现（不走搜索），文章正文仍 Web 容器受限（evidence/livepass-7-oa-listmode.png）"
+        "note": "已实现（2026-12-04 follow-up）：列表模式列表导航（`open_official_account`）——会话「公众号」聚合行->文件夹视图->「列表模式」->[list]'公众号' OA 行单击->右侧正文流；聚合行/OA 行点击-校验-重试（会话行随消息实时重排，坑#2）；模式按钮两种标签（列表模式/卡片模式）都认；subscribe=True 显式 NotImplementedError（关注=账号状态改变）；查无抛 NoResultsError('查无此公众号!')（Windows 同形）。真机复验 3 次路由全通：河北经贸大学 精确名命中（不误配「…数智学院」）、9 OA 行、5 文章行（evidence/livepass8-reverify.json）。返回读取 dict（Windows 返回窗句柄，B 级偏差）；主搜索框死路维持原判。文章内容在 Web 容器内；**live 探针（2026-12-04 livepass 步骤7）**：主搜索框粘贴出字但不出结果面（回车清空，合成输入不触发查询）；公众号「列表模式」下 OA 列表实为 AT-SPI list items（[list]'公众号' 481,140 200x798，9 个 OA、河北经贸大学为首项），文章卡行有几何但 name 空（正文 Web 渲染）——判：OA 定位可经列表导航实现（不走搜索），文章正文仍 Web 容器受限（evidence/livepass-7-oa-listmode.png）"
       }
     },
     {
@@ -1231,7 +1231,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因，见 open_note 记录）**：右键落在左侧分类行->MenuError[no_menu]。手工取证：真链接卡右键菜单实存「复制链接/转发…/编辑标签/多选/删除」（evidence/livepass-5-link-menu.png，只读、Esc 关闭、删除未碰）-> 判可实现；行选择已修复（2026-12-04 follow-up），本流程真机复验待排期"
+        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因，见 open_note 记录）**：右键落在左侧分类行->MenuError[no_menu]。手工取证：真链接卡右键菜单实存「复制链接/转发…/编辑标签/多选/删除」（evidence/livepass-5-link-menu.png，只读、Esc 关闭、删除未碰）-> 判可实现；行选择已修复（2026-12-04 follow-up）。**OA 打开步已补全+真机验证（2026-12-04 follow-up）**：`collect_offAcc_articles` = `open_official_account` 路由 + 复制链接抽取；真机 3 路由全通（9 OA 行/5 文章行）。⚠ 文章链接抽取在 OA 正文流上得 0 条——精确失败面：Web 渲染文章卡**右键不出任何菜单**（MenuError[no_menu]，evidence/livepass8-reverify.json 的 article_menu_error），与收藏卡/聊天气泡（复制链接原语已验）不同；等 Web 卡菜单面出现后复验"
       }
     },
     {

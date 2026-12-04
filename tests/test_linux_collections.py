@@ -316,6 +316,239 @@ class TestNotes(unittest.TestCase):
         self.assertTrue(callable(Collections.save_notes))
 
 
+class CountingX11(FakeX11):
+    """记录 count 的点击器（钉单击/双击语义）。"""
+
+    def click(self, x, y, button=1, count=1):
+        self.calls.append(('click', x, y, count))
+
+
+class TestOpenNoteChain(unittest.TestCase):
+    """open_note 真机链路重映射（2026-12-04）：收藏 ->「笔记」分类单击 ->
+    笔记项单击 -> 笔记窗。旧映射的双击绝不出现。"""
+
+    def _env(self):
+        entry = FakeEl('button', '收藏', Rect(181, 253, 60, 36))
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=[FakeEl('list item', '全部收藏', Rect(241, 193, 240, 41)),
+                                FakeEl('list item', '笔记', Rect(241, 357, 240, 41))])
+        content = FakeEl('list', '收藏', Rect(481, 142, 927, 796),
+                         children=[FakeEl('list item', '笔记A 1月1日',
+                                          Rect(481, 150, 927, 94))])
+        rt = FakeRt([entry, cats, content])
+        rt.x11 = CountingX11()
+        return rt, cats, content
+
+    def test_chain_category_then_item_single_clicks(self):
+        rt, cats, content = self._env()
+        win = FakeEl('frame', '笔记', Rect(450, 180, 700, 640))
+        with mock.patch('pyweixin.linux.contacts._ensure_chat_view',
+                        lambda rt_: None), \
+             mock.patch.object(C, '_note_window', lambda rt_: win):
+            out = C.open_note(rt, timeout=0.5)
+        self.assertIs(out, win)
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        # 侧边栏、分类行、笔记项各一次，全部单击（count=1）
+        self.assertEqual(len(clicks), 3)
+        self.assertTrue(all(c[3] == 1 for c in clicks), clicks)
+        cat_c = cats.children()[1].rectangle().center
+        item_c = content.children()[0].rectangle().center
+        self.assertEqual(clicks[1][1:3], (cat_c.x, cat_c.y))   # 「笔记」分类行
+        self.assertEqual(clicks[2][1:3], (item_c.x, item_c.y))  # 内容区笔记项
+
+    def test_item_clicked_is_content_row_not_category(self):
+        rt, cats, content = self._env()
+        win = FakeEl('frame', '笔记', Rect(450, 180, 700, 640))
+        with mock.patch('pyweixin.linux.contacts._ensure_chat_view',
+                        lambda rt_: None), \
+             mock.patch.object(C, '_note_window', lambda rt_: win):
+            C.open_note(rt, timeout=0.5)
+        item_click = [c for c in rt.x11.calls if c[0] == 'click'][-1]
+        self.assertGreater(item_click[1], 400)   # 内容区 x>400，不是 241 面板
+
+    def test_note_category_missing_raises(self):
+        entry = FakeEl('button', '收藏', Rect(181, 253, 60, 36))
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=[FakeEl('list item', '全部收藏', Rect(241, 193, 240, 41))])
+        rt = FakeRt([entry, cats])
+        rt.x11 = CountingX11()
+        with mock.patch('pyweixin.linux.contacts._ensure_chat_view',
+                        lambda rt_: None):
+            with self.assertRaises(C.CollectionsError):
+                C.open_note(rt, timeout=0.3)
+
+    def test_inert_first_row_falls_through_to_next(self):
+        # 实测：个别笔记卡点不动——顺序试下一项直到笔记窗出现
+        entry = FakeEl('button', '收藏', Rect(181, 253, 60, 36))
+        cats = FakeEl('list', '收藏', Rect(241, 141, 240, 757),
+                      children=[FakeEl('list item', '笔记', Rect(241, 357, 240, 41))])
+        content = FakeEl('list', '收藏', Rect(481, 142, 927, 796),
+                         children=[FakeEl('list item', '笔记A 1月1日',
+                                          Rect(481, 150, 927, 94)),
+                                   FakeEl('list item', '笔记B 2月2日',
+                                          Rect(481, 244, 927, 94))])
+        rt = FakeRt([entry, cats, content])
+        rt.x11 = CountingX11()
+        win = FakeEl('frame', '笔记', Rect(450, 180, 700, 640))
+        clicked = []
+        orig = rt.x11.click
+
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            clicked.append((x, y))
+
+        rt.x11.click = click
+
+        def note_window(rt_):
+            return win if (481 + 463, 244 + 47) in clicked else None
+
+        with mock.patch('pyweixin.linux.contacts._ensure_chat_view',
+                        lambda rt_: None), \
+             mock.patch.object(C, '_note_window', note_window):
+            out = C.open_note(rt, timeout=0.4, poll=0.05)
+        self.assertIs(out, win)
+        self.assertEqual(clicked[-1], (944, 291))   # 最后命中第二条笔记行
+
+    def test_note_window_x_name_fallback(self):
+        # 真机坑#2：笔记窗 AT-SPI frame 空名 0x0 —— 兜底走 X 窗口名「笔记」
+        rt = FakeRt([])
+        geo = "Window 10485790\n  Position: 450,180 (screen: 0)\n  Geometry: 700x640 \n"
+
+        class R:
+            def __init__(self, stdout):
+                self.stdout = stdout
+
+        def fake_run(cmd, **k):
+            return R('10485790\n' if 'search' in cmd else geo)
+
+        with mock.patch('subprocess.run', fake_run):
+            win = C._note_window(rt)
+        self.assertEqual(win.window_text(), '笔记')
+        self.assertEqual((win.rectangle().width, win.rectangle().height),
+                         (700, 640))
+
+    def test_note_window_x_fallback_skips_small_windows(self):
+        rt = FakeRt([])
+        geo = "Window 1\n  Position: 0,0 (screen: 0)\n  Geometry: 10x10 \n"
+
+        class R:
+            def __init__(self, stdout):
+                self.stdout = stdout
+
+        with mock.patch('subprocess.run', lambda cmd, **k: R(geo)):
+            self.assertIsNone(C._note_window(rt))
+
+    def test_close_window_titlebar_fallback(self):
+        # AT-SPI 无关窗按钮时点标题栏 X（真机验证坐标），且限 win 矩形内
+        rt = FakeRt([])
+        rt.x11 = CountingX11()
+        win = FakeEl('frame', '笔记', Rect(450, 180, 700, 640))
+        C._close_window(rt, win)
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertEqual(len(clicks), 1)
+        self.assertEqual(clicks[0][1:3], (450 + 700 - 27, 180 + 20))
+
+    def test_no_note_window_after_click_raises(self):
+        rt, _cats, _content = self._env()
+        with mock.patch('pyweixin.linux.contacts._ensure_chat_view',
+                        lambda rt_: None), \
+             mock.patch.object(C, '_note_window', lambda rt_: None):
+            with self.assertRaises(C.CollectionsError):
+                C.open_note(rt, timeout=0.3, poll=0.05)
+
+
+class TestOpenOfficialAccount(unittest.TestCase):
+    """search_official_account 的列表模式路由（2026-12-04 livepass 步骤7）。"""
+
+    def setUp(self):
+        p = mock.patch('pyweixin.linux.contacts._ensure_chat_view',
+                       lambda rt_: None)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _env(self, oa_rows=None, with_mode_click=False):
+        folder = FakeEl('list item', '公众号 [3条] 河北经贸大学: 直播预告 08:50 ',
+                        Rect(241, 661, 240, 65))
+        mode = FakeEl('button', '列表模式', Rect(1348, 102, 28, 28))
+        msg = FakeEl('list', '消息', Rect(681, 141, 727, 736),
+                     children=[FakeEl('list item', '', Rect(681, 200, 727, 230)),
+                               FakeEl('list item', '昨天 15:04', Rect(681, 430, 727, 41))])
+        els = [folder, mode, msg]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        if oa_rows is not None and not with_mode_click:
+            els.append(self._oa_list(oa_rows))
+        elif oa_rows is not None:
+            orig_click = rt.x11.click
+            def click(x, y, button=1, count=1):
+                orig_click(x, y, button, count)
+                if (x, y) == (mode.rectangle().center.x, mode.rectangle().center.y):
+                    els.append(self._oa_list(oa_rows))
+            rt.x11.click = click
+        return rt, folder, mode
+
+    def _oa_list(self, names):
+        return FakeEl('list', '公众号', Rect(481, 140, 200, 798),
+                      children=[FakeEl('list item', n, Rect(481, 140 + i * 68, 200, 68))
+                                for i, n in enumerate(names)])
+
+    def test_route_folder_listmode_exact_name_hit(self):
+        rt, folder, mode = self._env(
+            oa_rows=['河北经贸大学 “职” 达未来 08:50 ',
+                     '河北经贸大学数智学院 [1条] 培训 ',
+                     '创青春 [2条] 讲话 '], with_mode_click=True)
+        out = C.open_official_account(rt, '河北经贸大学', load_delay=0)
+        self.assertTrue(out['opened'])
+        self.assertTrue(out['name'].startswith('河北经贸大学 “职'))  # 精确名，非数智学院
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertEqual(len(clicks), 3)   # 聚合行(标题区) -> 列表模式 -> OA 行(标题区)
+        self.assertEqual(clicks[0][2], folder.rectangle().top + 12)
+        self.assertEqual(clicks[1][1:3], (mode.rectangle().center.x,
+                                          mode.rectangle().center.y))
+        self.assertEqual(clicks[2][2], 140 + 12)   # 命中行=第一行标题区
+        self.assertTrue(all(c[3] == 1 for c in clicks), clicks)
+        self.assertEqual(out['article_rows'], 2)
+
+    def test_no_mode_click_when_list_already_open(self):
+        rt, _folder, mode = self._env(oa_rows=['创青春 [2条] 讲话 '])
+        C.open_official_account(rt, '创青春', load_delay=0)
+        clicks = [c for c in rt.x11.calls if c[0] == 'click']
+        self.assertEqual(len(clicks), 2)   # 无「列表模式」点击
+        self.assertNotIn((mode.rectangle().center.x, mode.rectangle().center.y),
+                         [c[1:3] for c in clicks])
+
+    def test_not_found_raises_no_results(self):
+        from pyweixin.Errors import NoResultsError
+        rt, _f, _m = self._env(oa_rows=['创青春 [2条] 讲话 '])
+        with self.assertRaises(NoResultsError):
+            C.open_official_account(rt, '河北经贸大学', load_delay=0)
+
+    def test_prefix_rows_do_not_false_match(self):
+        from pyweixin.Errors import NoResultsError
+        rt, _f, _m = self._env(oa_rows=['河北经贸大学数智学院 [1条] 培训 '])
+        with self.assertRaises(NoResultsError):   # '河北经贸大学' 不吃 '…数智学院'
+            C.open_official_account(rt, '河北经贸大学', load_delay=0)
+
+    def test_cards_label_without_oa_list_raises_but_never_clicks(self):
+        # 列表态下按钮标签是「卡片模式」：无 OA 列表时如实报错、且绝不点它
+        # （点了会退回卡片态）
+        folder = FakeEl('list item', '公众号 更新 ', Rect(241, 661, 240, 65))
+        cards_btn = FakeEl('button', '卡片模式', Rect(645, 102, 28, 28))
+        msg = FakeEl('list', '消息', Rect(681, 141, 727, 736),
+                     children=[FakeEl('list item', '', Rect(681, 200, 727, 230))])
+        rt = FakeRt([folder, cards_btn, msg])
+        rt.x11 = CountingX11()
+        with self.assertRaises(C.CollectionsError):
+            C.open_official_account(rt, '创青春', load_delay=0)
+        self.assertNotIn((cards_btn.rectangle().center.x,
+                          cards_btn.rectangle().center.y),
+                         [c[1:3] for c in rt.x11.calls])
+
+    def test_subscribe_forbidden(self):
+        with self.assertRaises(NotImplementedError):
+            C.open_official_account(FakeRt([]), '某号', subscribe=True)
+
+
 class TestArticleLinks(unittest.TestCase):
     def test_collect_article_links_copy_pattern(self):
         lst = FakeEl('list', '收藏', Rect(260, 140, 800, 700),
@@ -338,8 +571,41 @@ class TestArticleLinks(unittest.TestCase):
         self.assertEqual(len(out), 2)          # 每篇 url 不同 -> 两条
         self.assertIn('文章A', out['https://mp.weixin.qq.com/s/1'])
 
-    def test_offacc_partial_dependency_raises(self):
-        # 打开公众号依赖 planned 的 search_official_account -> 可读 NotImplementedError
-        from pyweixin.linux import collections as Cc
-        with self.assertRaises(NotImplementedError):
-            Cc.collect_offAcc_articles(FakeRt([]), '某号', 1)
+    def test_collect_article_links_explicit_rows(self):
+        # rows 参数：公众号正文流行来源（不再依赖收藏行选择器）
+        row = FakeEl('list item', '', Rect(681, 200, 727, 230))
+        rt = FakeRt([], text='https://mp.weixin.qq.com/s/oa1')
+        with mock.patch.object(C.menu, 'open_message_menu',
+                               lambda rt_, r, **k: [MenuItem('复制链接', 10, 10, 80, 20)]), \
+             mock.patch.object(C.menu, 'click', lambda rt_, it, **k: None), \
+             mock.patch.object(C.menu, 'dismiss', lambda rt_, **k: None):
+            out = C.collect_article_links(rt, number=1, delay=0, rows=[row])
+        self.assertEqual(list(out), ['https://mp.weixin.qq.com/s/oa1'])
+
+    def test_collect_offacc_full_chain(self):
+        # OA 打开步已补全（2026-12-04 follow-up）：路由 + 文章行来源接线
+        calls = {}
+
+        def fake_open(rt_, name, **k):
+            calls['open'] = name
+            return {'opened': True, 'name': name}
+
+        art_rows = [FakeEl('list item', '', Rect(681, 200, 727, 230))]
+
+        def fake_links(rt_, number, delay, rows=None):
+            calls['rows'] = rows
+            return {'https://u/1': '标题'}
+
+        with mock.patch.object(C, 'open_official_account', fake_open), \
+             mock.patch.object(C, 'official_account_article_rows',
+                               lambda rt_: art_rows), \
+             mock.patch.object(C, 'collect_article_links', fake_links):
+            out = C.collect_offAcc_articles(FakeRt([]), '某号', 1)
+        self.assertEqual(out, {'https://u/1': '标题'})
+        self.assertEqual(calls['open'], '某号')
+        self.assertEqual(calls['rows'], art_rows)
+
+    def test_facade_offacc_methods(self):
+        from pyweixin.linux.auto import Collections, Navigator
+        self.assertTrue(callable(Collections.collect_offAcc_articles))
+        self.assertTrue(callable(Navigator.search_official_account))
