@@ -411,3 +411,88 @@ class TestRegistryAfterS1(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class _PhantomNode:
+    """坑#2 幽灵 frame：关窗后 a11y 仍报 visible + 陈旧 extents。"""
+    def __init__(self, role, name, w, h, visible=True, x=0, y=0):
+        self.role = role
+        self.name = name
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.visible = visible
+
+
+class _PhantomSnap:
+    def __init__(self, nodes):
+        self._nodes = nodes
+
+    def iter_nodes(self):
+        return iter(self._nodes)
+
+
+class _PhantomSpec:
+    def __init__(self, snap):
+        self._snap = snap
+
+    def resolve(self):
+        return self
+
+
+class _PhantomX11:
+    def __init__(self, alive):
+        self._alive = set(alive)
+
+    def find_window(self, name):
+        return {'id': 1} if name in self._alive else None
+
+
+class _PhantomBackend:
+    def __init__(self, snap, alive):
+        self._spec = _PhantomSpec(snap)
+        self.x11 = _PhantomX11(alive)
+
+    def main_window(self, timeout=0.0):
+        return self._spec
+
+
+class TestChatFramesPhantomFilter(unittest.TestCase):
+    """current_chat() 绝不能被关窗幽灵 frame 毒化（2026-12-04 真机教训）。"""
+
+    def _client(self, nodes, alive):
+        from pyweixin.linux_auto import LinuxWeChat
+        backend = _PhantomBackend(_PhantomSnap(nodes), alive)
+        return LinuxWeChat(backend=backend, allowed_recipients=None)
+
+    def test_phantom_frame_never_wins(self):
+        phantom = _PhantomNode('frame', '设置', 640, 560, x=474, y=219)
+        live = _PhantomNode('frame', '文件传输助手', 598, 641, x=500, y=179)
+        msg = _PhantomNode('list', '消息', 596, 497, x=501, y=260)  # 聊天窗内
+        c = self._client([phantom, live, msg], alive={'文件传输助手'})
+        self.assertEqual(c.current_chat(), '文件传输助手')
+
+    def test_only_phantom_returns_none(self):
+        phantom = _PhantomNode('frame', '设置', 640, 560, x=474, y=219)
+        c = self._client([phantom], alive=set())
+        self.assertIsNone(c.current_chat())
+
+    def test_non_chat_window_is_not_a_chat_frame(self):
+        # 朋友圈窗（名字是标题、也活着）不是聊天窗：里面没有「消息」列表
+        moments = _PhantomNode('frame', '朋友圈', 440, 560, x=579, y=219)
+        feed = _PhantomNode('list', '朋友圈', 438, 510, x=580, y=268)
+        c = self._client([moments, feed], alive={'朋友圈'})
+        self.assertIsNone(c.current_chat())
+
+    def test_no_x_query_keeps_old_behavior(self):
+        # X 查询不可用时不误杀（防御性 except -> True）
+        frame = _PhantomNode('frame', '某会话', 598, 641, x=500, y=179)
+        msg = _PhantomNode('list', '消息', 596, 497, x=501, y=260)
+        c = self._client([frame, msg], alive=set())
+
+        class Boom:
+            def find_window(self, name):
+                raise RuntimeError('no x11')
+        c.backend.x11 = Boom()
+        self.assertEqual(c.current_chat(), '某会话')

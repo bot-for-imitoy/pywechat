@@ -361,7 +361,37 @@ class LinuxWeChat:
                 if n.role in ('frame', 'window') and n.visible
                 and (n.name or '') not in MAIN_WINDOW_TITLES
                 and '聊天记录' not in (n.name or '')
-                and 'Chat History' not in (n.name or '')]
+                and 'Chat History' not in (n.name or '')
+                and self._x_window_alive(n.name)
+                and self._frame_has_messages(snap, n)]
+
+    def _frame_has_messages(self, snap, frame) -> bool:
+        """结构判据：聊天窗里必有「消息」列表；朋友圈窗/笔记窗/小程序窗没有。
+
+        2026-12-04 教训：`朋友圈`等非聊天顶层窗也以名字命名，靠名字猜会把
+        current_chat() 毒成 '朋友圈'，open_chat 自我校验必败。"""
+        from .Uielements import Lists
+        title = Lists.FriendChatList.get('title', '消息')
+        for n in snap.iter_nodes():
+            if n.role == 'list' and getattr(n, 'visible', False) \
+                    and (n.name or '') == title \
+                    and frame.x <= n.x and n.x + n.w <= frame.x + frame.w \
+                    and frame.y <= n.y and n.y + n.h <= frame.y + frame.h:
+                return True
+        return False
+
+    def _x_window_alive(self, name: Optional[str]) -> bool:
+        """坑#2 防御：关窗后 a11y 会留幽灵 frame（陈旧 extents + visible=True，
+        2026-12-04 实测：设置窗关闭后仍报 640x560 可见），会把 current_chat()
+        毒成旧标题、让 open_chat 自我校验必败。以 X 服务器为准：没有同名活窗
+        的 frame 一律丢弃。"""
+        if not name:
+            return False
+        try:
+            found = self.backend.x11.find_window(name)
+            return bool(found)
+        except Exception:
+            return True        # X 查询失败时不误杀，走原行为
 
     def _message_list_node(self, snap=None):
         '''在当前快照里找可见的「消息」列表节点(多语言标题取自 Uielements)。'''

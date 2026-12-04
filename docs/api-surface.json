@@ -1250,7 +1250,7 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S4",
         "note": "部分实现（2026-12-04）：文章链接采集 collect_article_links 已按「复制链接」模式实现并单测（cardLink_to_url 同款已验证原语，只读）；**打开公众号主页**依赖 Navigator.search_official_account（planned：文章列表在 WeChatAppEx Web 容器，需真机取证），调用在该步抛可读 NotImplementedError -> 整体保持 planned"

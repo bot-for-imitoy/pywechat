@@ -1,0 +1,485 @@
+[
+ {
+  "name": "Navigator.capture_Login_QRCode",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.connect_weixin",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.find_friend_in_SessionList",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_chatSearch_window",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_chat_history",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_chatinfo",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_collections",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_contacts",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_dialog_window",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_friend_moments",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_friend_profile",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_moments",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_my_profile",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_note",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_seperate_dialog_window",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_settings",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.open_weixin",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.search_friend",
+  "class": "R"
+ },
+ {
+  "name": "Navigator.search_official_account",
+  "class": "R"
+ },
+ {
+  "name": "Tools.activate_chatHistoryList",
+  "class": "R"
+ },
+ {
+  "name": "Tools.activate_chatList",
+  "class": "R"
+ },
+ {
+  "name": "Tools.activate_momentsList",
+  "class": "R"
+ },
+ {
+  "name": "Tools.cancel_pin",
+  "class": "R"
+ },
+ {
+  "name": "Tools.collapse_contacts",
+  "class": "R"
+ },
+ {
+  "name": "Tools.find_Popover",
+  "class": "R"
+ },
+ {
+  "name": "Tools.get_current_wxid",
+  "class": "R"
+ },
+ {
+  "name": "Tools.get_next_item",
+  "class": "R"
+ },
+ {
+  "name": "Tools.get_search_result",
+  "class": "R"
+ },
+ {
+  "name": "Tools.get_weixin_hwnd",
+  "class": "R"
+ },
+ {
+  "name": "Tools.get_weixin_version",
+  "class": "R"
+ },
+ {
+  "name": "Tools.is_group_chat",
+  "class": "R"
+ },
+ {
+  "name": "Tools.is_my_bubble",
+  "class": "R"
+ },
+ {
+  "name": "Tools.is_scrollable",
+  "class": "R"
+ },
+ {
+  "name": "Tools.is_sns_at_bottom",
+  "class": "R"
+ },
+ {
+  "name": "Tools.is_weixin_running",
+  "class": "R"
+ },
+ {
+  "name": "Tools.language_detector",
+  "class": "X"
+ },
+ {
+  "name": "Tools.match_duration",
+  "class": "R"
+ },
+ {
+  "name": "Tools.move_window_to_center",
+  "class": "R"
+ },
+ {
+  "name": "Tools.select_chatHistoryList",
+  "class": "R"
+ },
+ {
+  "name": "Tools.select_chatList",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_chatfiles_folder",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_db_folder",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_favoriteTemp_folder",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_msg_folder",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_video_folder",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_weixin",
+  "class": "R"
+ },
+ {
+  "name": "Tools.where_wxid_folder",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.AutoReply.auto_reply_messages",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.AutoReply.auto_reply_to_friend",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Collections.cardLink_to_url",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Collections.collect_offAcc_articles",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Collections.save_files",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Collections.save_notes",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Collections.take_notes",
+  "class": "A"
+ },
+ {
+  "name": "WeChatAuto.Contacts.check_my_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_common_groups",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_friend_profile",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_friends_detail",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_friends_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_groupMembers_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_groups_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_offAcc_detail",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_offAcc_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_serAcc_detail",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_serAcc_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_wecom_friends_detail",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Contacts.get_wecom_friends_info",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Files.export_videos",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Files.export_wxfiles",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Files.send_files_to_friend",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Files.send_files_to_friends",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.block_friend",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.change_privacy",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.change_remark",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.clear_chat_history",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.delete_friend",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.get_common_groups",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.mute_notification",
+  "class": "X"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.pin_chat",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.FriendSettings.star_friend",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.accept_group_invitation",
+  "class": "A"
+ },
+ {
+  "name": "WeChatAuto.Messages.check_new_messages",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.dump_chat_history",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.dump_recent_sessions",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.dump_sessions",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.message_chain",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Messages.pull_messages",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.reply_with_quote",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Messages.save_media",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.search_chat_history",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Messages.send_messages_to_friend",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Messages.send_messages_to_friends",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Moments.dump_friend_posts",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Moments.dump_recent_posts",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Moments.like_friend_posts",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Moments.like_posts",
+  "class": "W"
+ },
+ {
+  "name": "WeChatAuto.Moments.post_moments",
+  "class": "A"
+ },
+ {
+  "name": "WeChatAuto.Moments.post_notes",
+  "class": "A"
+ },
+ {
+  "name": "WeChatAuto.Monitor.listen_on_chat",
+  "class": "A"
+ },
+ {
+  "name": "WeChatAuto.Monitor.listen_on_newMessages",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Monitor.listen_on_sessionList",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Settings.Log_out",
+  "class": "R"
+ },
+ {
+  "name": "WeChatAuto.Settings.auto_download_size",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "WeChatAuto.Settings.change_fontsize",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "WeChatAuto.Settings.change_language",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "WeChatAuto.Settings.change_style",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "WeChatAuto.Settings.notification_alert",
+  "class": "A",
+  "reason": "写系统设置=状态改变，需批准"
+ },
+ {
+  "name": "utils.At",
+  "class": "R"
+ },
+ {
+  "name": "utils.At_all",
+  "class": "R"
+ },
+ {
+  "name": "utils.ColorMatch.click_gray_ellipsis_button",
+  "class": "R"
+ },
+ {
+  "name": "utils.ColorMatch.click_green_send_button",
+  "class": "R"
+ },
+ {
+  "name": "utils.NativeChooseFolder",
+  "class": "R"
+ },
+ {
+  "name": "utils.get_focused_element",
+  "class": "R"
+ },
+ {
+  "name": "utils.get_new_message_num",
+  "class": "R"
+ },
+ {
+  "name": "utils.parse_chat_history",
+  "class": "X"
+ },
+ {
+  "name": "utils.parse_messages",
+  "class": "X"
+ },
+ {
+  "name": "utils.scan_for_new_messages",
+  "class": "R"
+ },
+ {
+  "name": "utils.traverse_chatHistoryList",
+  "class": "R"
+ },
+ {
+  "name": "utils.traverse_chatList",
+  "class": "R"
+ }
+]

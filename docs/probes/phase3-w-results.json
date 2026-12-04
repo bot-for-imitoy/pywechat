@@ -1,0 +1,74 @@
+[
+ {
+  "fn": "Messages.send_messages_to_friend",
+  "class": "W",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [unknown] RuntimeError: 消息连续两次没有出现在会话里,判定发送失败。最近消息: ['[pyweixin e2e] short 19:02:34', '文件\\n",
+  "evidence": "",
+  "time": "21:52:29"
+ },
+ {
+  "fn": "Messages.send_file",
+  "class": "W",
+  "result": "PASS",
+  "detail": "文件消息+删除清理:clean=True left=[]",
+  "evidence": "",
+  "time": "21:52:44"
+ },
+ {
+  "fn": "Messages.send_image",
+  "class": "W",
+  "result": "PASS",
+  "detail": "图片消息+删除清理:clean=True left=[]",
+  "evidence": "",
+  "time": "21:52:56"
+ },
+ {
+  "fn": "Messages.send_files",
+  "class": "W",
+  "result": "PASS",
+  "detail": "多文件消息+删除清理:clean=True left=[]",
+  "evidence": "",
+  "time": "21:53:13"
+ },
+ {
+  "fn": "Messages.reply_with_quote",
+  "class": "W",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [unknown] RuntimeError: 消息连续两次没有出现在会话里,判定发送失败。最近消息: ['[pyweixin e2e] short 19:02:34', '文件\\n",
+  "evidence": "",
+  "time": "21:53:45"
+ },
+ {
+  "fn": "Messages.forward_message",
+  "class": "W",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [unknown] RuntimeError: 消息连续两次没有出现在会话里,判定发送失败。最近消息: ['[pyweixin e2e] short 19:02:34', '文件\\n",
+  "evidence": "",
+  "time": "21:54:16"
+ },
+ {
+  "fn": "Messages.message_chain(commit=False)",
+  "class": "W",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 点击会话后没有打开 '群聊(8)'(当前会话是 '文件传输助手')",
+  "evidence": "",
+  "time": "21:54:46"
+ },
+ {
+  "fn": "Collections.take_notes",
+  "class": "W",
+  "result": "PASS",
+  "detail": "建笔记->删除:clean=True left=[]",
+  "evidence": "",
+  "time": "21:55:07"
+ },
+ {
+  "fn": "AutoReply.auto_reply_to_friend",
+  "class": "W",
+  "result": "FAIL",
+  "detail": "AttributeError: type object 'Messages' has no attribute 'auto_reply_to_friend'",
+  "evidence": "",
+  "time": "21:55:07"
+ }
+]

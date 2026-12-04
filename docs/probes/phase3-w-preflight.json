@@ -1,0 +1,30 @@
+{
+ "send": "{'sender': None, 'content': 'live3-preflight-可撤回', 'type': 'text', 'role': 'list item'}",
+ "msg_rows": [
+  {
+   "text": "文件传输助手\nlive3-preflight-可撤回\n21:29\n",
+   "rect": "241,141 240x65"
+  },
+  {
+   "text": "live3-preflight-可撤回",
+   "rect": "481,741 927x57"
+  }
+ ],
+ "own_msg_menu": [
+  "复制",
+  "放大阅读",
+  "翻译",
+  "搜一搜",
+  "转发...",
+  "收藏",
+  "多选",
+  "提醒",
+  "引用",
+  "删除"
+ ],
+ "recall": "NO_撤回_ITEM",
+ "left_after_recall": [
+  "文件传输助手\nlive3-preflight-可撤回\n21:29\n",
+  "live3-preflight-可撤回"
+ ]
+}

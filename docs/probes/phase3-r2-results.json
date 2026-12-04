@@ -1,0 +1,154 @@
+[
+ {
+  "fn": "Navigator.open_chatinfo",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:44:45"
+ },
+ {
+  "fn": "Navigator.open_chatSearch_window",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{}",
+  "time": "21:45:04"
+ },
+ {
+  "fn": "Navigator.open_friend_profile",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 点击会话后没有打开 '群聊(8)'(当前会话是 '文件传输助手')",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:45:13"
+ },
+ {
+  "fn": "Navigator.open_friend_moments",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 点击会话后没有打开 '群聊(8)'(当前会话是 '文件传输助手')",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:45:48"
+ },
+ {
+  "fn": "Navigator.open_dialog_window",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 点击会话后没有打开 '群聊(8)'(当前会话是 '文件传输助手')",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:46:24"
+ },
+ {
+  "fn": "Navigator.open_seperate_dialog_window",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "ProfileNotOpened: 会话列表里找不到 '群聊(8)'",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:47:00"
+ },
+ {
+  "fn": "Contacts.get_friends_detail",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{}",
+  "time": "21:47:05"
+ },
+ {
+  "fn": "Contacts.get_wecom_friends_detail",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{}",
+  "time": "21:48:14"
+ },
+ {
+  "fn": "Monitor.listen_on_newMessage",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:25"
+ },
+ {
+  "fn": "Messages.pull_messages",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 点击会话后没有打开 '群聊(8)'(当前会话是 '文件传输助手')",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:49:25"
+ },
+ {
+  "fn": "Messages.read_messages",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Tools.get_chat_members",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Tools.is_group_chat",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:bool",
+  "args": "{}",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Tools.get_current_dialog_name",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Tools.get_current_dialog_info",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Collections.open_note",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Collections.open_collections",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Navigator.open_contacts",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:tuple",
+  "args": "{}",
+  "time": "21:49:59"
+ },
+ {
+  "fn": "Navigator.search_friend",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "SearchUnsafe: [unsafe_focus] 无法确认焦点在搜索框（当前焦点：'消息'），已放弃输入",
+  "args": "{'friend': '群聊(8)'}",
+  "time": "21:50:02"
+ },
+ {
+  "fn": "Tools.get_all_chats_names",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:50:06"
+ }
+]

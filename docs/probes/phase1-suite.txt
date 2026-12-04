@@ -1,0 +1,3 @@
+Phase1 automated suite 2026-12-04T20:39:33+08:00
+pass=714 fail=0 errors=0 exit=0 duration=258s (unittest 256.7s)
+note: 714 green = 静态/假件层证明，不等于真机证明

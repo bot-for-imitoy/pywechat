@@ -1,0 +1,74 @@
+[
+ {
+  "step": 1,
+  "name": "登录双信号（主窗≥800px + 会话列表有行）",
+  "result": "PASS",
+  "detail": "主窗宽>=800:True 会话行数:13",
+  "evidence": "docs/probes/step1-dual-signal.png",
+  "time": "20:41:10"
+ },
+ {
+  "step": 2,
+  "name": "侧栏三击切换（微信/通讯录/收藏）",
+  "result": "PASS",
+  "detail": "通讯录:True 收藏:True 会话:True",
+  "evidence": "docs/probes/step2-sidebar-switch.png",
+  "time": "20:42:13"
+ },
+ {
+  "step": 3,
+  "name": "白名单会话「群聊」打开（标题区点击）",
+  "result": "PASS",
+  "detail": "会话标题命中:True",
+  "evidence": "docs/probes/step3-open-qunliao.png",
+  "time": "20:41:12"
+ },
+ {
+  "step": 4,
+  "name": "消息列表读取",
+  "result": "PASS",
+  "detail": "消息行数:8",
+  "evidence": "docs/probes/step4-message-list.png",
+  "time": "20:41:16"
+ },
+ {
+  "step": 5,
+  "name": "收藏页读取（分类+内容）",
+  "result": "PASS",
+  "detail": "分类行命中['全部收藏', '笔记']:True 行数:19",
+  "evidence": "docs/probes/step5-collections.png",
+  "time": "20:41:17"
+ },
+ {
+  "step": 6,
+  "name": "笔记窗只读开关（开→无保存关）",
+  "result": "PASS",
+  "detail": "笔记窗开/关(无保存)后已关:True",
+  "evidence": "docs/probes/step6-note-open.png",
+  "time": "20:41:19"
+ },
+ {
+  "step": 7,
+  "name": "朋友圈窗只读（feed 行）",
+  "result": "PASS",
+  "detail": "朋友圈窗打开,feed行数:1",
+  "evidence": "docs/probes/step7-moments.png",
+  "time": "20:41:30"
+ },
+ {
+  "step": 8,
+  "name": "设置·语言控件只读（简体中文标签）",
+  "result": "PASS",
+  "detail": "语言控件读数:['跟随系统', '语言', '跟随系统', '在微信聊天、网页及图片中使用翻译功能时，文字会被翻译为所选语言。', 'English']",
+  "evidence": "docs/probes/step8-settings-language.png",
+  "time": "20:42:56"
+ },
+ {
+  "step": 9,
+  "name": "收尾核对（群聊行在）",
+  "result": "PASS",
+  "detail": "群聊行:['群聊\\n25软工贾锐航: [动画表情] OK\\n20:32\\n']",
+  "evidence": "docs/probes/step9-final-state.png",
+  "time": "20:41:42"
+ }
+]

@@ -1,0 +1,736 @@
+[
+ {
+  "fn": "Navigator.capture_Login_QRCode",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "CalledProcessError: Command '['/usr/bin/ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-vide",
+  "args": "{'img_path': '文件传输助手'}",
+  "time": "21:32:44"
+ },
+ {
+  "fn": "Navigator.connect_weixin",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxWindowSpecification",
+  "args": "{}",
+  "time": "21:32:46"
+ },
+ {
+  "fn": "Navigator.find_friend_in_SessionList",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:tuple",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'search_pages': No",
+  "time": "21:32:48"
+ },
+ {
+  "fn": "Navigator.open_chatSearch_window",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:32:55"
+ },
+ {
+  "fn": "Navigator.open_chat_history",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxElement",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:32:57"
+ },
+ {
+  "fn": "Navigator.open_chatinfo",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'search_pages': No",
+  "time": "21:33:00"
+ },
+ {
+  "fn": "Navigator.open_collections",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:dict",
+  "args": "{'is_maximize': None}",
+  "time": "21:33:00"
+ },
+ {
+  "fn": "Navigator.open_contacts",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:tuple",
+  "args": "{'is_maximize': None}",
+  "time": "21:33:02"
+ },
+ {
+  "fn": "Navigator.open_dialog_window",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'search_pages': No",
+  "time": "21:33:04"
+ },
+ {
+  "fn": "Navigator.open_friend_moments",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:33:10"
+ },
+ {
+  "fn": "Navigator.open_friend_profile",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'search_pages': No",
+  "time": "21:33:16"
+ },
+ {
+  "fn": "Navigator.open_moments",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:33:18"
+ },
+ {
+  "fn": "Navigator.open_my_profile",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:dict",
+  "args": "{'is_maximize': None}",
+  "time": "21:33:21"
+ },
+ {
+  "fn": "Navigator.open_note",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "CollectionsError: 单击笔记项后笔记窗口未出现",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:33:24"
+ },
+ {
+  "fn": "Navigator.open_seperate_dialog_window",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:33:48"
+ },
+ {
+  "fn": "Navigator.open_settings",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:dict",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:33:55"
+ },
+ {
+  "fn": "Navigator.open_weixin",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxWindowSpecification",
+  "args": "{'is_maximize': None}",
+  "time": "21:33:55"
+ },
+ {
+  "fn": "Navigator.search_friend",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "SearchUnsafe: [unsafe_focus] 无法确认焦点在搜索框（当前焦点：'消息'），已放弃输入",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None}",
+  "time": "21:33:55"
+ },
+ {
+  "fn": "Navigator.search_official_account",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "NoResultsError: 查无此公众号!",
+  "args": "{'name': '文件传输助手', 'load_delay': 0, 'is_maximize': None, 'cl",
+  "time": "21:33:58"
+ },
+ {
+  "fn": "Tools.activate_chatHistoryList",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "AttributeError: 'str' object has no attribute 'rectangle'",
+  "args": "{'chat_history_list': '文件传输助手'}",
+  "time": "21:34:18"
+ },
+ {
+  "fn": "Tools.activate_chatList",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:bool",
+  "args": "{}",
+  "time": "21:34:18"
+ },
+ {
+  "fn": "Tools.activate_momentsList",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:None",
+  "args": "{}",
+  "time": "21:34:18"
+ },
+ {
+  "fn": "Tools.cancel_pin",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:bool",
+  "args": "{}",
+  "time": "21:34:18"
+ },
+ {
+  "fn": "Tools.collapse_contacts",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:int",
+  "args": "{}",
+  "time": "21:34:20"
+ },
+ {
+  "fn": "Tools.find_Popover",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxElement",
+  "args": "{}",
+  "time": "21:34:23"
+ },
+ {
+  "fn": "Tools.get_current_wxid",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.get_next_item",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "AttributeError: 'str' object has no attribute 'children'",
+  "args": "{'listview': '文件传输助手', 'listitem': '文件传输助手'}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.get_search_result",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:None",
+  "args": "{'friend': '文件传输助手'}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.get_weixin_hwnd",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:int",
+  "args": "{}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.get_weixin_version",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.is_group_chat",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:bool",
+  "args": "{}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.is_my_bubble",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:None",
+  "args": "{'bubble': '文件传输助手'}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.is_scrollable",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "AttributeError: 'str' object has no attribute 'children'",
+  "args": "{'list_control': '文件传输助手'}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.is_sns_at_bottom",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:bool",
+  "args": "{}",
+  "time": "21:34:25"
+ },
+ {
+  "fn": "Tools.is_weixin_running",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:bool",
+  "args": "{}",
+  "time": "21:34:27"
+ },
+ {
+  "fn": "Tools.match_duration",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:float",
+  "args": "{'duration': 2}",
+  "time": "21:34:27"
+ },
+ {
+  "fn": "Tools.move_window_to_center",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxWindowSpecification",
+  "args": "{}",
+  "time": "21:34:27"
+ },
+ {
+  "fn": "Tools.select_chatHistoryList",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxElement",
+  "args": "{'chat_history_window': '文件传输助手'}",
+  "time": "21:34:27"
+ },
+ {
+  "fn": "Tools.select_chatList",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:LinuxElement",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_chatfiles_folder",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_db_folder",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_favoriteTemp_folder",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_msg_folder",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_video_folder",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_weixin",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "Tools.where_wxid_folder",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:str",
+  "args": "{}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.check_my_info",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:dict",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:34:30"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_common_groups",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:34:32"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_friend_profile",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:34:39"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_friends_detail",
+  "class": "R",
+  "result": "TIMEOUT",
+  "detail": ">45s",
+  "time": "21:34:42"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_friends_info",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:35:27"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_groupMembers_info",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'is_maximize': None, 'close_weixin': None, 'search_pages': ",
+  "time": "21:36:02"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_groups_info",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:36:02"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_offAcc_detail",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'interval': 1, 'is_maximize': None, 'close_weixin': None}",
+  "time": "21:36:46"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_offAcc_info",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:37:00"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_serAcc_detail",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'interval': 1, 'is_maximize': None, 'close_weixin': None}",
+  "time": "21:37:44"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_serAcc_info",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:38:47"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_wecom_friends_detail",
+  "class": "R",
+  "result": "TIMEOUT",
+  "detail": ">45s",
+  "time": "21:39:34"
+ },
+ {
+  "fn": "WeChatAuto.Contacts.get_wecom_friends_info",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:40:19"
+ },
+ {
+  "fn": "WeChatAuto.Files.export_videos",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "ExportTargetError: [bad_target] 必须显式指定 target_folder（本模块不做默认导出目录，避免静默批量拷贝）",
+  "args": "{}",
+  "time": "21:41:04"
+ },
+ {
+  "fn": "WeChatAuto.Files.export_wxfiles",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "ExportTargetError: [bad_target] 必须显式指定 target_folder（本模块不做默认导出目录，避免静默批量拷贝）",
+  "args": "{}",
+  "time": "21:41:04"
+ },
+ {
+  "fn": "WeChatAuto.Files.send_files_to_friend",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "TypeError: 'NoneType' object is not iterable",
+  "args": "{'friend': '文件传输助手', 'files': None, 'is_maximize': None, 'cl",
+  "time": "21:41:04"
+ },
+ {
+  "fn": "WeChatAuto.Files.send_files_to_friends",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "MediaPathError: [path] 文件不存在：/home/bot-for-imitoy/workspace/pywechat-linux/文",
+  "args": "{'friends': '文件传输助手', 'files_list': '文件传输助手', 'is_maximize':",
+  "time": "21:41:04"
+ },
+ {
+  "fn": "WeChatAuto.FriendSettings.block_friend",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "FriendSettingsError: 资料页里找不到「更多」按钮（右半屏）",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:41:04"
+ },
+ {
+  "fn": "WeChatAuto.FriendSettings.clear_chat_history",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "PanelUnavailable: [panel_unavailable] 找不到语义按钮「聊天信息」（会话未打开或版本差异），不盲点墨迹坐标",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:41:07"
+ },
+ {
+  "fn": "WeChatAuto.FriendSettings.delete_friend",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "FriendSettingsError: 资料页里找不到「更多」按钮（右半屏）",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:41:10"
+ },
+ {
+  "fn": "WeChatAuto.FriendSettings.get_common_groups",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "ProfileNotOpened: 资料页里没有「共同群聊」区块",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:41:10"
+ },
+ {
+  "fn": "WeChatAuto.FriendSettings.pin_chat",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 会话列表里找不到 '文件传输助手'",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:41:10"
+ },
+ {
+  "fn": "WeChatAuto.FriendSettings.star_friend",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "FriendSettingsError: 资料页里找不到「更多」按钮（右半屏）",
+  "args": "{'friend': '文件传输助手', 'is_maximize': None, 'close_weixin': No",
+  "time": "21:41:10"
+ },
+ {
+  "fn": "WeChatAuto.Messages.check_new_messages",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'is_maximize': None, 'close_weixin': None, 'search_pages': ",
+  "time": "21:41:10"
+ },
+ {
+  "fn": "WeChatAuto.Messages.dump_chat_history",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'friend': '文件传输助手', 'number': 2, 'is_maximize': None, 'clos",
+  "time": "21:41:23"
+ },
+ {
+  "fn": "WeChatAuto.Messages.dump_recent_sessions",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'is_maximize': None, 'close_weixin': None, 'recent': 'Today",
+  "time": "21:41:29"
+ },
+ {
+  "fn": "WeChatAuto.Messages.dump_sessions",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "LinuxRuntimeError: [not_found] 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:41:38"
+ },
+ {
+  "fn": "WeChatAuto.Messages.pull_messages",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'friend': '文件传输助手', 'number': 2, 'is_maximize': None, 'clos",
+  "time": "21:41:50"
+ },
+ {
+  "fn": "WeChatAuto.Messages.save_media",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "MenuError: [no_menu] 右键后没有出现菜单（坐标可能没落在气泡上）",
+  "args": "{'friend': '文件传输助手', 'number': 2, 'is_maximize': None, 'clos",
+  "time": "21:41:56"
+ },
+ {
+  "fn": "WeChatAuto.Messages.search_chat_history",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "SearchUnsafe: [unsafe_focus] 无法确认焦点在搜索框（当前焦点：'消息'），已放弃输入",
+  "args": "{'keyword': '测试', 'number': 2, 'is_maximize': None, 'close_w",
+  "time": "21:42:05"
+ },
+ {
+  "fn": "WeChatAuto.Messages.send_messages_to_friends",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "ValueError: '文' 的消息必须是列表",
+  "args": "{'friends': '文件传输助手', 'messages': '文件传输助手', 'is_maximize': N",
+  "time": "21:42:11"
+ },
+ {
+  "fn": "WeChatAuto.Moments.dump_friend_posts",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'friend': '文件传输助手', 'number': 2, 'is_maximize': None, 'clos",
+  "time": "21:42:11"
+ },
+ {
+  "fn": "WeChatAuto.Moments.dump_recent_posts",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'number': 2, 'is_maximize': None, 'close_weixin': None, 'sa",
+  "time": "21:42:14"
+ },
+ {
+  "fn": "WeChatAuto.Moments.like_friend_posts",
+  "class": "R",
+  "result": "PASS",
+  "detail": "ok:list",
+  "args": "{'friend': '文件传输助手', 'number': 2, 'is_maximize': None, 'clos",
+  "time": "21:42:17"
+ },
+ {
+  "fn": "WeChatAuto.Monitor.listen_on_newMessages",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "NotFoundError: 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'interval': 1, 'scroll_delay': 0, 'is_maximize': None, 'clo",
+  "time": "21:42:32"
+ },
+ {
+  "fn": "WeChatAuto.Monitor.listen_on_sessionList",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "NotFoundError: 找不到会话列表(AT-SPI 里没有 role=list, name=会话 的节点)",
+  "args": "{'interval': 1, 'scroll_delay': 0, 'is_maximize': None, 'clo",
+  "time": "21:42:37"
+ },
+ {
+  "fn": "WeChatAuto.Settings.Log_out",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "NotImplementedError: [pyweixin.linux] Settings.Log_out 刻意不实现：退出登录会丢失登录态且无法自动恢复（需手机确认）。请人工操作。",
+  "args": "{'is_maximize': None, 'close_weixin': None}",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.At",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.At_all",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.ColorMatch.click_gray_ellipsis_button",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "AttributeError: 'str' object has no attribute 'right'",
+  "args": "{'rectangle': '文件传输助手'}",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.ColorMatch.click_green_send_button",
+  "class": "R",
+  "result": "FAIL",
+  "detail": "AttributeError: 'str' object has no attribute 'right'",
+  "args": "{'rectangle': '文件传输助手'}",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.NativeChooseFolder",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.get_focused_element",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.get_new_message_num",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.scan_for_new_messages",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.traverse_chatHistoryList",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ },
+ {
+  "fn": "utils.traverse_chatList",
+  "class": "R",
+  "result": "SKIP",
+  "detail": "facade 未解析",
+  "time": "21:42:43"
+ }
+]
