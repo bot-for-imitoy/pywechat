@@ -1,6 +1,6 @@
 # 未实现清单（registry 脚本生成，非手抄）
 
-> 生成时间：2026-12-04 20:39；数据源：docs/api-surface.json（registry）。
+> 生成时间：2026-12-05 11:02；数据源：docs/api-surface.json（registry）。
 > 名词一句话：**AT-SPI** = Linux 的无障碍接口，自动化靠它读界面上的控件和文字；**WeChatAppEx** = 微信内嵌的网页内核，公众号/小程序/视频号这类网页内容都在它里面渲染。
 
 ## 总账（诚实口径）
@@ -73,3 +73,156 @@
 | `WeChatAuto.Call.voice_call` | 该方法用来给好友拨打语音电话 | 语音通话需要麦克风/扬声器设备 | 同上 | **否（同上）** |
 | `WeChatAuto.Messages.send_audios_to_friend` | 该方法用于给单个好友或群聊发送语音 | 发语音=生成音轨+设备链，无头环境做不了 | 音频链工具 + 真机 | **否** |
 | `utils.process_audios` | Args: | 音频处理链在无头环境没有输入源/设备 | 音频环境或离线音频样本 | **否** |
+
+---
+
+# 整合视图：一切「没做成/没跑成」的东西（老板 2026-12-05 追问补充）
+
+> 生成：2026-12-05 11:02（脚本合并 registry + docs/probes/phase3-*-results.json）。
+> 这一章把"没做完"的**所有类别**都列全：不只是 registry 的未实现项，还有真机点烟里没过的、等批准没跑的、不适合真机跑的。
+
+## 计数总览
+
+| 类别 | 数量 | 说明 |
+|---|---|---|
+| (a) registry 未实现（剩） | 22 | 原 24 减去本轮落地 2 项（见上文章节①-⑦） |
+| (b) A 类等批准 | 12 | 其中 2 个在老板单项授权下有限跑过（take_notes=gate1 建/删一条测试笔记；change_language=gate2 半程+已知缺陷），其余 10 个一次没跑 |
+| (c) X 类不适合真机跑 | 4 | 不强跑，写明原因 |
+| (d) R/W 类真机没过（去重后跨轮 61 条记录） | 61 | D1 驱动参数 12 / D1b 驱动映射未解析 17 / D2 前置态 23 / D3 守卫拒做 3 / D4 发送链不稳 3 / D5 fail-closed 1 / D6 复跑已了结 2 |
+| (e) 119 行表里非 PASS 的其余 | 已全部归入 (b)(c)(d) | 见文末对账 |
+
+## (b) A 类：等老板逐项批准（12 个）
+
+这 12 个都是**会改变账号状态或对外可见**的动作。老板的授权是逐项的（"加好友/验新友/登出"三项她单独点名过），未点名的一律没跑。
+
+| 函数 | 做什么（白话） | 为什么必须批准 | 本轮状态 |
+|---|---|---|---|
+| `WeChatAuto.Collections.take_notes` | 该方法用来新建一个微信笔记 | 写笔记=在老板笔记里留新条目 | gate1 授权下跑过：建 `livepass-测试-可删除` -> 删除 -> gone；W8 又跑一次同样零留存 |
+| `WeChatAuto.FriendSettings.change_privacy` | 该方法用来设置好友权限 | 状态改变/对外可见 | **未跑**（等批准） |
+| `WeChatAuto.FriendSettings.change_remark` | 该方法用来修改好友备注,描述,电话号码等内容 | 状态改变/对外可见 | **未跑**（等批准） |
+| `WeChatAuto.Messages.accept_group_invitation` | 该方法用来从聊天记录链接中查找入群邀请并加入 | 接受入群邀请=真的进群 | **未跑**（等批准） |
+| `WeChatAuto.Moments.post_moments` | 该方法用来发布朋友圈 | 发朋友圈——所有好友可见 | **未跑**（等批准） |
+| `WeChatAuto.Moments.post_notes` | 该方法用来新建笔记然后将笔记发布到朋友圈 | 把笔记分享到朋友圈 | **未跑**（等批准） |
+| `WeChatAuto.Monitor.listen_on_chat` | 该方法用来在指定时间内监听会话窗口内的新消息(可以配合多线程使用,一次监听多个会话内的消 | 长监听会话（本身只读，但会挂住会话数小时，可能干扰正常使用） | **未跑**（等批准） |
+| `WeChatAuto.Settings.auto_download_size` | 该方法用来修改微信自动下载文件大小 | 改自动下载大小=写客户端设置 | **未跑**（等批准） |
+| `WeChatAuto.Settings.change_fontsize` | 该方法用来修改微信的字体大小 | 改字号=写客户端设置 | **未跑**（等批准） |
+| `WeChatAuto.Settings.change_language` | 该方法用来修改微信的语言 | 改界面语言（gate2 单项授权下跑过半程） | gate2 授权下跑过半程：跟随系统->简体中文 ✓；回程命中已知缺陷（当前=跟随系统，已自愈） |
+| `WeChatAuto.Settings.change_style` | 该方法用来修改微信的主题样式 | 改样式=写客户端设置 | **未跑**（等批准） |
+| `WeChatAuto.Settings.notification_alert` | 该方法用于修改微信设置中的通知或声音标记 | 改通知设置=写客户端设置 | **未跑**（等批准） |
+
+## (c) X 类：不适合真机跑（4 个）
+
+| 函数 | 做什么（白话） | 为什么真机跑不了 |
+|---|---|---|
+| `Tools.language_detector` | 通过WechatAppex的命令行参数判断语言版本 | 需设备/纯解析，不强跑 |
+| `WeChatAuto.FriendSettings.mute_notification` | 该方法用来将好友消息设置为免打扰和折叠聊天,只有在免打扰开启的时候才可以设置折叠聊天 | 需设备/纯解析，不强跑 |
+| `utils.parse_chat_history` | 私聊聊天记录消息解析,不是对方发送就是个人发送 | 需设备/纯解析，不强跑 |
+| `utils.parse_messages` | 私聊解析聊天界面内的信息,不是自己发的就是对方发的 | 需设备/纯解析，不强跑 |
+
+## (d) R/W 类真机没过的（逐个说清）
+
+先说一句：**下面第 1、2、5 类的"没过"多数不是客户端缺陷**——是本轮自动化驱动自己的参数/状态问题，或安全护栏按设计拒绝合成输入。真正指向客户端问题的是「发送链不稳」和「名称/行重排竞态」。
+
+### D1 驱动参数/映射问题（自动化脚本侧）（12）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `AutoReply.auto_reply_to_friend` | 类名映射错（在 AutoReply 下），零副作用 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Navigator.search_official_account` | 参数给了「文件传输助手」（非公众号）——正确参数已在 17:xx 三验全通 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.activate_chatHistoryList` | 需要元素参数（列表对象），非独立入口 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.get_next_item` | 需要元素参数，非独立入口 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.is_scrollable` | 需要元素参数，非独立入口 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `WeChatAuto.Files.export_videos` | 安全设计：必须显式 target_folder（防静默批处理） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `WeChatAuto.Files.export_wxfiles` | 同上（显式 target_folder） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `WeChatAuto.Files.send_files_to_friend` | files 参数未映射（NoneType 迭代） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `WeChatAuto.Files.send_files_to_friends` | 文件路径参数未映射 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `WeChatAuto.Messages.send_messages_to_friends` | messages 参数形状错（必须列表） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.ColorMatch.click_gray_ellipsis_button` | 内部原语（行矩形参数）；livepass-6 真机用过 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.ColorMatch.click_green_send_button` | 内部原语（ColorMatch） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+
+### D1b 驱动 facade 映射没解析（脚本侧，未真正调用）（17）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `Collections.open_collections` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Collections.open_note` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Messages.read_messages` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Monitor.listen_on_newMessage` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Navigator.open_note` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.get_all_chats_names` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.get_chat_members` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.get_current_dialog_info` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `Tools.get_current_dialog_name` | R2 复跑驱动 facade 映射没解析到（脚本侧）；功能本体单测覆盖/其他轮次有真机记录 | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.At` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.At_all` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.NativeChooseFolder` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.get_focused_element` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.get_new_message_num` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.scan_for_new_messages` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.traverse_chatHistoryList` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+| `utils.traverse_chatList` | 驱动参数/映射问题（自动化脚本侧，不是客户端问题） | 修正驱动参数后可复跑；功能本体已由单测覆盖 |
+
+### D2 需要前置状态（先开会话/资料页）（23）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `Messages.pull_messages` | open_chat 竞态未切入目标会话 | open_chat 名称规范化（表头「群聊(8)」vs 行名「群聊」）+行重排竞态修复 |
+| `Navigator.capture_Login_QRCode` | 当前是「进入微信」恢复形态，无扫码窗可截 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `Navigator.open_chatSearch_window` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `Navigator.open_chatinfo` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `Navigator.open_dialog_window` | 会话列表节点瞬时不可见（AT-SPI 走查竞态） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `Navigator.open_friend_moments` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用（同上） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `Navigator.open_friend_profile` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用（另有「群聊(8)」名称竞态） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `Navigator.open_seperate_dialog_window` | 会话列表找不到「群聊(8)」（名称规范化） | open_chat 名称规范化（表头「群聊(8)」vs 行名「群聊」）+行重排竞态修复 |
+| `WeChatAuto.Contacts.get_common_groups` | 资料页未开（「共同群聊」区块在资料页里） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Contacts.get_friend_profile` | 资料页未开 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Contacts.get_groupMembers_info` | 聊天信息面板未开 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.FriendSettings.block_friend` | 资料页「更多」按钮未在右半屏找到（资料页未开） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.FriendSettings.clear_chat_history` | 聊天信息面板未开（入口语义按钮未找到） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.FriendSettings.delete_friend` | 同 block_friend（资料页未开） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.FriendSettings.get_common_groups` | 资料页未开（「共同群聊」区块在资料页里） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.FriendSettings.pin_chat` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.FriendSettings.star_friend` | 同 block_friend（资料页未开） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Messages.check_new_messages` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Messages.dump_recent_sessions` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Messages.dump_sessions` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Messages.save_media` | 右键菜单未弹出（目标消息行坐标未落在气泡上） | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Monitor.listen_on_newMessages` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+| `WeChatAuto.Monitor.listen_on_sessionList` | 需要先打开某会话/资料页等前置状态；本轮驱动在错误状态下调用 | 带前置状态（先开会话/资料页）重跑一次即可定论 |
+
+### D3 安全守卫拒绝（**按设计，不是缺陷**）（3）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `Navigator.search_friend` | 安全守卫拒绝合成输入（按设计的护栏，不是缺陷） | 无需修复；真人工输入场景下功能可用 |
+| `WeChatAuto.Messages.search_chat_history` | 安全守卫拒绝合成输入（按设计的护栏，不是缺陷） | 无需修复；真人工输入场景下功能可用 |
+| `WeChatAuto.Settings.Log_out` | 政策守卫 NotImplementedError 拦截（fail-closed，零副作用）；本就属待批准项 | 老板逐项批准后才放行 |
+
+### D4 文本发送链不稳定（真问题，已定位方向）（3）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `Messages.forward_message` | 文本发送链不稳定：回读两不见=未发出（preflight 21:29 同调用真发过一次）（依赖文本发送） | 发送链的输入焦点/回读稳定性排查（疑输入框焦点未命中） |
+| `Messages.reply_with_quote` | 文本发送链不稳定：回读两不见=未发出（preflight 21:29 同调用真发过一次）（依赖文本发送） | 发送链的输入焦点/回读稳定性排查（疑输入框焦点未命中） |
+| `Messages.send_messages_to_friend` | 文本发送链不稳定：回读两不见=未发出（preflight 21:29 同调用真发过一次） | 发送链的输入焦点/回读稳定性排查（疑输入框焦点未命中） |
+
+### D5 fail-closed（安全契约保持）（1）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `Messages.message_chain(commit=False)` | fail-closed：会话未打开就中止，安全契约保持（未点「发起接龙」） | open_chat 名称规范化（表头「群聊(8)」vs 行名「群聊」）+行重排竞态修复 |
+
+### D6 复跑已了结（2）
+
+| 函数 | 为什么没过 | 需要什么 |
+|---|---|---|
+| `WeChatAuto.Contacts.get_friends_detail` | R1 超时 45s；R2 用 120s **PASS** | 已了结 |
+| `WeChatAuto.Contacts.get_wecom_friends_detail` | R1 超时 45s；R2 用 120s **PASS** | 已了结 |
+
+## (e) 对账（119 行表全部非 PASS 去哪了）
+
+- 表内 119 行折叠口径：PASS 46 / FAIL 41 / TIMEOUT 0 / SKIP 10 / 未发起尝试 6（驱动映射没解析）/ X 4 / A 12 = 119。（PHASE3-FUNCTION-TABLE 生成时对 W 批已证项做过一次回填，故表内 PASS 显示 53——以本章 (d) 的逐条说明为准。）
+- A 12 -> (b) 章；X 4 -> (c) 章；其余非 PASS（折叠 57 行，跨轮去重 61 条记录）全部在 (d) 章逐条落位（含 W 批的 4 条 FAIL）。
+- 两个 TIMEOUT（get_friends_detail / get_wecom_friends_detail）已在复跑里 **PASS**（D6）。
+- 8 个 SKIP = 驱动 facade 映射没解析到（不是客户端问题）；其中 open_note/open_collections 等在别的轮次有真机记录（open_collections 在 R1 PASS；open_note 链路在 gate 前多次验证）。
+- W 批 PASS 的 4 个（send_file/send_image/send_files/take_notes）全部做了删除清理并核对零残留；文本发送 3 个失败后做了一次全量扫尾，**零残留**（docs/probes/phase3-w-sweep.json）。
