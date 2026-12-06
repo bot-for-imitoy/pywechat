@@ -1,0 +1,37 @@
+{
+ "atspi_walk": {
+  "ok": true,
+  "detail": "88 nodes in 0.0s (基线 6-11s)",
+  "time": "22:34:28"
+ },
+ "open_chat_x3": {
+  "ok": true,
+  "detail": "results=[True, True, True] (基线：名称/重排竞态常失败)",
+  "time": "22:34:39"
+ },
+ "current_chat": {
+  "ok": true,
+  "detail": "current_chat='文件传输助手' (基线：幽灵 frame 毒化/需 windowraise)",
+  "time": "22:34:40"
+ },
+ "text_send": {
+  "ok": true,
+  "detail": "send={'sender': None, 'content': 'live4-xfce-可删', 'type': 'text', 'role': 'list item' (基线：回读两不见=未发出)",
+  "time": "22:34:43"
+ },
+ "msg_delete": {
+  "ok": true,
+  "detail": "after delete rows=0 (零残留要求)",
+  "time": "22:34:51"
+ },
+ "note_open_close": {
+  "ok": false,
+  "detail": "open->close(no save)->gone=False",
+  "time": "22:34:56"
+ },
+ "note_create_delete": {
+  "ok": true,
+  "detail": "create->delete left=0",
+  "time": "22:35:09"
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "atspi_walk": {
+  "ok": true,
+  "detail": "88 nodes in 2.0s (基线 6-11s)",
+  "time": "22:10:09"
+ },
+ "open_chat_x3": {
+  "ok": false,
+  "detail": "results=['LinuxRuntimeError', 'LinuxRuntimeError', 'LinuxRuntimeError'] (基线：名称/重排竞态常失败)",
+  "time": "22:11:17"
+ },
+ "current_chat": {
+  "ok": false,
+  "detail": "current_chat='None' (基线：幽灵 frame 毒化/需 windowraise)",
+  "time": "22:11:19"
+ },
+ "text_send": {
+  "ok": false,
+  "detail": "LinuxRuntimeError: [not_found] 点击会话后没有打开 '文件传输助手'(当前会话是 None)",
+  "time": "22:11:39"
+ },
+ "msg_delete": {
+  "ok": true,
+  "detail": "after delete rows=0 (零残留要求)",
+  "time": "22:11:41"
+ },
+ "note_open_close": {
+  "ok": false,
+  "detail": "CollectionsError: 收藏分类列表里找不到「笔记」分类",
+  "time": "22:11:44"
+ },
+ "note_create_delete": {
+  "ok": false,
+  "detail": "CollectionsError: 点「写笔记」后新笔记窗未出现",
+  "time": "22:11:57"
+ }
+}
