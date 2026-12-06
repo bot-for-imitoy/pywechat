@@ -21,6 +21,7 @@ Round log 10）；实现按 Windows 源 + 已验证原语组合，整链真机�
 '''
 from __future__ import annotations
 
+import os
 import re
 import time
 
@@ -507,9 +508,13 @@ def _favorite_temp(rt) -> str:
 
 
 def _close_window(rt, win) -> None:
-    """关窗（不保存语义的收尾）。先找窗内「关闭」按钮；找不到（如笔记窗的
-    AT-SPI 为空名 0x0）则点标题栏右上角 X（2026-12-04 真机验证的坐标：
-    右边缘 -17、顶 +20，仅当落在 win 矩形内才点）。"""
+    """关窗（不保存语义的收尾）。优先级（2026-12-06 Xfce 真机教训重排）：
+    1) 窗内「关闭」按钮（a11y 可见时最精准）；
+    2) **WM_DELETE**：对具名 X 窗发 WM_DELETE（`xdotool windowclose`）——真
+       窗口管理器下最可靠（xfwm4 装饰使标题栏 X 偏出客户端框 ~78px，坐标
+       兜底失效，实测 windowclose 即时生效）。只动**具名**窗；无名 Qt 伴生
+       窗绝不动（#28 触发源，老板批示）；
+    3) 标题栏 X 坐标兜底（裸 Xvfb 无装饰时可用；有 WM 时脆弱）。"""
     wr = win.rectangle()
     for e in rt.app_elements():
         if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
@@ -519,10 +524,41 @@ def _close_window(rt, win) -> None:
                 rt.x11.click(r.center.x, r.center.y)
                 time.sleep(0.5)
                 return
+    if _wm_delete(win):
+        time.sleep(0.5)
+        return
     if wr.width >= 500 and wr.height >= 300:
-        # 标题栏 X：真机验证坐标（700x640 窗上 = 宽-27、顶+20；2026-12-04）
+        # 坐标兜底（仅裸 X 无装饰时可靠；真机验证坐标：宽-27、顶+20）
         rt.x11.click(wr.left + wr.width - 27, wr.top + 20)
         time.sleep(0.5)
+
+
+def _wm_delete(win) -> bool:
+    """对具名 X 窗发 WM_DELETE（优雅关窗）。无名伴生窗/查不到窗时返回 False。"""
+    try:
+        import subprocess
+        wid = getattr(win, 'window_id', None)
+        name = (win.window_text() or '').strip()
+        env = {'DISPLAY': os.environ.get('DISPLAY', ':99'), 'PATH': '/usr/bin:/bin'}
+        if not wid and name:
+            out = subprocess.run(['xdotool', 'search', '--name', name],
+                                 capture_output=True, text=True, timeout=5, env=env)
+            for cand in out.stdout.split():
+                # 只关与句柄同尺寸的具名窗（排除同名小窗/伴生窗）
+                geo = subprocess.run(['xdotool', 'getwindowgeometry', cand],
+                                     capture_output=True, text=True, timeout=5, env=env).stdout
+                m = re.search(r'Geometry:\s*(\d+)x(\d+)', geo)
+                if m and abs(int(m.group(1)) - win.rectangle().width) <= 4 \
+                        and abs(int(m.group(2)) - win.rectangle().height) <= 4:
+                    wid = cand
+                    break
+        if not wid or not name:
+            return False          # 无名窗绝不动
+        subprocess.run(['xdotool', 'windowclose', str(wid)],
+                       capture_output=True, timeout=5, env=env)
+        return True
+    except Exception:
+        return False
 
 
 # --------------------------------------------------------------------------- #

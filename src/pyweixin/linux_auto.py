@@ -362,7 +362,7 @@ class LinuxWeChat:
                 and (n.name or '') not in MAIN_WINDOW_TITLES
                 and '聊天记录' not in (n.name or '')
                 and 'Chat History' not in (n.name or '')
-                and self._x_window_alive(n.name)
+                and self._x_window_alive(n.name, getattr(win, '_x11', None))
                 and self._frame_has_messages(snap, n)]
 
     def _frame_has_messages(self, snap, frame) -> bool:
@@ -380,7 +380,7 @@ class LinuxWeChat:
                 return True
         return False
 
-    def _x_window_alive(self, name: Optional[str]) -> bool:
+    def _x_window_alive(self, name: Optional[str], x11=None) -> bool:
         """坑#2 防御：关窗后 a11y 会留幽灵 frame（陈旧 extents + visible=True，
         2026-12-04 实测：设置窗关闭后仍报 640x560 可见），会把 current_chat()
         毒成旧标题、让 open_chat 自我校验必败。以 X 服务器为准：没有同名活窗
@@ -388,7 +388,8 @@ class LinuxWeChat:
         if not name:
             return False
         try:
-            found = self.backend.x11.find_window(name)
+            x11 = x11 or self.backend.x11
+            found = x11.find_window(name)
             return bool(found)
         except Exception:
             return True        # X 查询失败时不误杀，走原行为

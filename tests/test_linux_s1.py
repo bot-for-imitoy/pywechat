@@ -496,3 +496,38 @@ class TestChatFramesPhantomFilter(unittest.TestCase):
                 raise RuntimeError('no x11')
         c.backend.x11 = Boom()
         self.assertEqual(c.current_chat(), '某会话')
+
+
+class TestRuntimeDisplayPinning(unittest.TestCase):
+    """驱动显式钉 DISPLAY（2026-12-06：a11y 总线按 DISPLAY 的 X 原子解析）。"""
+
+    def test_config_display_pins_backend(self):
+        from pyweixin.linux.runtime import Runtime, RuntimeConfig
+        created = {}
+        import pyweixin.platform.linux.driver as drv
+        orig = drv.LinuxBackend
+
+        class Spy(orig):
+            def __init__(self, display=None, **kw):
+                created['display'] = display
+                super().__init__(display=display, **kw)
+        import unittest.mock as mock
+        with mock.patch.object(drv, 'LinuxBackend', Spy):
+            rt = Runtime(config=RuntimeConfig(display=':97'))
+            _ = rt.driver
+        self.assertEqual(created['display'], ':97')
+
+    def test_default_falls_back_to_env_display(self):
+        import os
+        from pyweixin.linux.runtime import Runtime, RuntimeConfig
+        created = {}
+        import pyweixin.platform.linux.driver as drv
+        class Spy(drv.LinuxBackend):
+            def __init__(self, display=None, **kw):
+                created['display'] = display
+                super().__init__(display=display, **kw)
+        import unittest.mock as mock
+        with mock.patch.object(drv, 'LinuxBackend', Spy):
+            rt = Runtime(config=RuntimeConfig())
+            _ = rt.driver
+        self.assertEqual(created['display'], os.environ.get('DISPLAY') or ':99')

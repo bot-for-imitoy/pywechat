@@ -63,10 +63,17 @@ class Runtime:
     # -- 注入 / 懒连接 ----------------------------------------------------- #
     @property
     def driver(self):
-        '''平台驱动。第一次访问才创建（此时才会碰 AT-SPI）。'''
+        '''平台驱动。第一次访问才创建（此时才会碰 AT-SPI）。
+
+        显式钉显示（2026-12-06 Xfce 实测教训）：X11 投递**和 AT-SPI 总线
+        解析都跟 DISPLAY 走**（a11y 总线按 DISPLAY 的 X 原子解析，无视
+        DBUS_SESSION_BUS_ADDRESS）——探针/驱动必须与微信同 DISPLAY，故这里
+        显式构造并传入 display，不再靠环境变量"碰巧"一致。'''
         if self._driver is None:
-            from ..platform import backend as get_backend
-            self._driver = get_backend()
+            import os
+            from ..platform.linux.driver import LinuxBackend
+            disp = self.config.display or os.environ.get('DISPLAY') or ':99'
+            self._driver = LinuxBackend(display=disp)
         return self._driver
 
     @property
