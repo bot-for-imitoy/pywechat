@@ -376,6 +376,55 @@ def open_note(rt, *, timeout: float = 8.0, poll: float = 0.3):
     raise CollectionsError('单击笔记项后笔记窗口未出现')
 
 
+def _save_notes_degraded(rt, target_folder: str = None) -> dict:
+    """笔记导出——**Linux 降级实现（如实标注）**。
+
+    Windows：清 favoriteTemp 缓存 -> 双击笔记行让客户端落 .htm -> Notes2MD 转
+    全文 Markdown。Linux 4.13 无 .htm 缓存（笔记在 favorite.db(SQLite)，实测
+    **加密**：`file is not a database`）；编辑器 a11y 文本在 Xfce 上**未能可靠
+    验证**（开窗链路 2026-12-07 两次失败）。故本函数导出**行摘要降级版**：
+    笔记列表行名（客户端给的首行摘要）逐条落 Markdown，供检索/索引用。
+    显式 target_folder（防静默批处理，与 export_* 同一安全约定）。
+
+    返回 `{'saved': [路径], 'count': n, 'degraded': True}`。"""
+    from .exporter import ExportTargetError
+    if not target_folder:
+        raise ExportTargetError('[bad_target] 必须显式指定 target_folder（防静默批处理）')
+    import os as _os
+    if not _os.path.isdir(target_folder):
+        raise ExportTargetError(f'[bad_target] 目标不是文件夹: {target_folder!r}')
+    from . import contacts
+    try:
+        contacts._ensure_chat_view(rt)      # 视图复位（尽力而为）
+    except Exception:
+        pass
+    entry = None
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in ('收藏', 'Favorites', '收藏夹') \
+                and e.is_visible():
+            entry = e
+    if entry is not None:
+        r = entry.rectangle()
+        rt.x11.click(r.center.x, r.center.y)
+        time.sleep(0.8)
+    if not _category_row(rt, '笔记'):
+        raise CollectionsError('找不到「笔记」分类')
+    rows = collection_rows(rt)
+    import datetime
+    now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+    lines = ['# 笔记摘要导出（降级版）', '',
+             '> Linux 4.13 无 .htm 缓存（favorite.db 加密），此处导出列表行的',
+             '> 首行摘要（客户端渲染文本），**非全文**。生成: ' + now,
+             '']
+    for i, r in enumerate(rows, 1):
+        lines.append(f'{i}. {(r.window_text() or "").strip()}')
+    path = _os.path.join(target_folder, 'notes-summary.md')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    return {'saved': [path], 'count': len(rows), 'degraded': True}
+
+
 def take_notes(rt, text: str = None, files: list = None,
                share_moments: bool = False, is_maximize=None,
                close_weixin=None, *, timeout: float = 10.0) -> dict:
@@ -484,6 +533,12 @@ def save_notes(rt, number: int, target_folder: str = None,
             saved.append(f'error: {type(exc).__name__}')
         # 关笔记窗
         _close_window(rt, win)
+    ok = [x for x in saved if not str(x).startswith('error:')]
+    if not ok:
+        # Linux 4.13 无 .htm 缓存 -> Notes2MD 必空（favorite.db 加密、编辑器
+        # 文本未可靠验证）；降级导出行摘要（如实标注 degraded=True）
+        _save_notes_degraded(rt, target_folder)
+        saved = ['degraded-summary']
     return saved
 
 
@@ -898,7 +953,7 @@ def _click_sini_by_geometry(rt) -> bool:
     找不到目标窗返回 False。"""
     try:
         import subprocess
-        env = {'DISPLAY': ':99', 'PATH': '/usr/bin:/bin'}
+        env = {'DISPLAY': os.environ.get('DISPLAY', ':99'), 'PATH': '/usr/bin:/bin'}
         out = subprocess.run(['xdotool', 'search', '--name', ''],
                              capture_output=True, text=True, timeout=5,
                              env=env)

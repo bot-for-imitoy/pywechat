@@ -952,3 +952,47 @@ class TestProcessAudios(unittest.TestCase):
             self.assertEqual(len(out), 1)
         finally:
             os.unlink(f)
+
+
+class TestSaveNotesDegraded(unittest.TestCase):
+    """save_notes 降级导出：Notes2MD 路线必空时兜底行摘要 Markdown。"""
+
+    def _env(self):
+        rows = [FakeEl('list item', '笔记一 你好世界…', Rect(300, 200, 320, 72)),
+                FakeEl('list item', '笔记二 计划清单…', Rect(300, 280, 320, 72))]
+        lst = FakeEl('list', '收藏内容', Rect(261, 185, 320, 793), children=rows)
+        cat = FakeEl('list item', '笔记', Rect(31, 322, 180, 36))
+        return FakeRt([FakeEl('button', '收藏', Rect(181, 270, 60, 36)), cat, lst])
+
+    def test_degraded_export_writes_summaries(self):
+        import tempfile
+        rt = self._env()
+        with tempfile.TemporaryDirectory() as d:
+            out = C._save_notes_degraded(rt, d)
+            self.assertTrue(out['degraded'])
+            self.assertEqual(out['count'], 2)
+            text = open(out['saved'][0], encoding='utf-8').read()
+            self.assertIn('笔记一 你好世界', text)
+            self.assertIn('**非全文**', text)
+
+    def test_save_notes_falls_back_to_degraded(self):
+        import tempfile, os, unittest.mock as mock
+        rt = self._env()
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(C, '_favorite_temp', lambda rt_: d):
+                with mock.patch.object(C, '_note_window', lambda rt_: None):
+                    with mock.patch.object(C, '_export_note',
+                                           lambda *a, **k: (_ for _ in ()).throw(RuntimeError('no cache'))):
+                        saved = C.save_notes(rt, 2, d, timeout=0.3)
+            self.assertEqual(saved, ['degraded-summary'])
+            self.assertTrue(os.path.exists(os.path.join(d, 'notes-summary.md')))
+
+    def test_requires_explicit_target(self):
+        from pyweixin.linux.exporter import ExportTargetError
+        with self.assertRaises(ExportTargetError):
+            C._save_notes_degraded(FakeRt([]), None)
+
+    def test_target_must_be_folder(self):
+        from pyweixin.linux.exporter import ExportTargetError
+        with self.assertRaises(ExportTargetError):
+            C._save_notes_degraded(FakeRt([]), '/tmp/不存在的文件夹-xyz')

@@ -1360,10 +1360,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "保持 planned：依赖「新的朋友」验证流程且有账号风险（注册表原注：不建议自动化）；守卫测试同上"
+        "note": "已实现（2026-12-07 follow-up 批 7/7，**降级版**）：行摘要 Markdown 导出（列表行名=首行摘要），非全文——favorite.db 实测加密（file is not a database）、4.13 无 .htm 缓存、编辑器 a11y 文本开窗链路两次失败未能可靠验证；显式 target_folder"
       }
     },
     {

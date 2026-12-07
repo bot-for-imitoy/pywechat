@@ -1,6 +1,50 @@
 # 未实现清单（registry 脚本生成，非手抄）
 
-> 生成时间：2026-12-06 23:15；数据源：docs/api-surface.json（registry）。
+# 当前状态总表（2026-12-07 收官 · 老板「还剩哪几个」一屏看全）
+
+> 本表为**当前真实状态**（脚本从 registry + 真机验证记录汇总）。四态口径：
+> **已做好**（Linux 已实现并真机验证）/ **降级版**（能用但有明确缩减，如实标注）/
+> **等老板批准**（代码可在/在闸门后，未跑）/ **没做**（还没写）/ **做不了**（有实证阻碍）。
+
+## 总览
+
+| 状态 | 数量 | 说明 |
+|---|---|---|
+| ✅ 已做好（实现+真机验证） | **127** | registry `implemented` 128 项减去降级版 1 |
+| 🟡 降级版 | **1** | `save_notes`：导出**行摘要** Markdown（全文被加密库挡住，见下） |
+| 🔒 等老板批准 | **12** | A 类：代码面就绪或可写，**对外可见/改账号**，逐项等批（名单见下） |
+| ⏳ 没做 | **2** | `Navigator.open_search`（搜一搜窗函数；窗本身已可由暖搜索开出）、`FriendSettings.add_new_friend`（加好友表单，属 A 类先批后写） |
+| ⛔ 做不了（实证） | **8** | 见下方逐条名单 |
+
+## ⛔ 做不了的 8 个（逐条：什么 / 为什么 / 证据）
+
+| 函数 | 是什么 | 为什么做不了 | 证据 |
+|---|---|---|---|
+| `Navigator.open_chatfiles` | 聊天文件窗 | 4.13.13.29 界面**没有**「聊天文件」按钮（聊天信息面板完整渲染也找不到） | 2026-12-06 Xfce 复测 |
+| `Files.export_recent_files` | 最近文件导出 | 依赖「最近文件/聊天文件」入口——同上，入口不在 | 同上 |
+| `Files.save_chatfiles` | 聊天文件保存 | 同上 | 同上 |
+| `Monitor.listen_on_newMemberJoin` | 监听入群/退群 | Linux 消息行**没有 class_name**，分不出系统消息（入群通知）和普通消息——没有可靠信号 | chapter④ 取证 |
+| `Navigator.open_channels` | 打开视频号 | 重 Web 容器（WeChatAppEx 自绘），无头环境渲染/a11y 树不可靠 | livepass-8/9 |
+| `Navigator.search_channels` | 搜视频号 | 同上 | 同上 |
+| `Navigator.open_miniprogram_pane` | 打开小程序 | 同上（误触风险高） | livepass-6 |
+| `Navigator.search_miniprogram` | 搜小程序 | 同上 | 同上 |
+| ~~`Call.voice_call`~~ `Call.video_call` | 打语音/视频电话 | 语音=**等批准**（本机有 ALSA 捕获设备，硬件不挡；挡在对外可见）；视频=等批准**且**无摄像头 | 设备枚举 / A 类闸门 |
+
+## 🔒 等老板批准的 12 个（A 类，逐项批逐项跑）
+
+`add_new_friend`（加好友表单）· `check_new_friends`（通过好友申请）· `Log_out`（退出登录）·
+`accept_group_invitation`（接受入群邀请）· `post_moments`（发朋友圈）· `post_notes`（笔记分享到朋友圈）·
+`like_posts`（点赞/评论）· `change_language`（改语言；gate2 单项批下跑过半程）· `change_privacy` ·
+`change_remark` · `change_fontsize` / `change_style` / `auto_download_size` / `notification_alert`（改设置族）·
+`listen_on_chat`（长监听会话）· `take_notes`（写笔记；gate1 单项批下跑过建/删）
+
+## 🟡 降级版说明
+
+`save_notes` 笔记导出：**已实现行摘要 Markdown 导出**（列表行名=首行摘要，`degraded: True` 如实返回）。全文导出被三重挡住：4.13 无 .htm 缓存、favorite.db 实测**加密**（`file is not a database`）、编辑器 a11y 文本开窗链路两次失败未能可靠验证。**要全文需先解加密库或拿到编辑器文本面**——列为待探项。
+
+---
+
+> 生成时间：2026-12-07 17:21；数据源：docs/api-surface.json（registry）。
 > 名词一句话：**AT-SPI** = Linux 的无障碍接口，自动化靠它读界面上的控件和文字；**WeChatAppEx** = 微信内嵌的网页内核，公众号/小程序/视频号这类网页内容都在它里面渲染。
 
 ## 总账（诚实口径）
@@ -14,7 +58,7 @@
 | 函数 | 现状 | 一句话 | Windows 版本如何实现 | Windows 思路简述 | Linux 为何实现不了/受限 |
 |---|---|---|---|---|---|
 | `Navigator.search_official_account` | implemented | （注解缺失）…（已真机跑通，细节见 registry 注记） | 搜索窗是 UIA Chrome 窗体：点「公众号」tab->Edit 输入->pyautogui 回车->结果按钮 click_input（WeChatTools.py:1592）；**Windows-only 前置**：搜索窗全局可搜未关注号 | Windows 把搜索当成一张可填表单：打开搜索窗（UIA Chrome 窗体），点「公众号」分类 tab，在 Edit 控件 set_text 名称，用 pyautogui 按回车触发搜索，等结果按钮（title 正则匹配名字）出现后 click_input 进公众号主页窗。思路=搜索框+回车+等结果。 | **部分受限**：Windows 走全局搜索（可搜未关注号）；Linux 主搜索框对合成输入不出结果，已改走通讯录名单路由（仅已关注、精确名）。 |
-| `WeChatAuto.Collections.collect_offAcc_articles` | implemented | （注解缺失）…（已真机跑通，细节见 registry 注记） | **UIA 读 WebView DOM**：get_article_cards(doc) 直接解析公众号网页卡片（WeChatAuto.py:724）；**Windows-only 前置**：UIA 能暴露网页 DOM，Linux AT-SPI 读不到 -> 这正是 Linux 侧 0 链接的根因 | Windows 先用搜索窗打开公众号主页窗，然后把网页当控件树读：UIA 能把 WebView 内部的文章卡片暴露成节点，get_article_cards(doc) 直接解析出 {url: 标题}。思路=网页 DOM 即控件树，遍历即抓取。 | **【可做·需再探】**：Xfce 下网页行文本已暴露（朋友圈帖子行=完整昵称/正文/时间），OA 文章行很可能同理——缺口只剩 URL（网页卡无右键菜单）；方案：行文本解析 + 文章页「…」菜单/复制链接（待探）。 |
+| `WeChatAuto.Collections.collect_offAcc_articles` | implemented | （注解缺失）…（已真机跑通，细节见 registry 注记） | **UIA 读 WebView DOM**：get_article_cards(doc) 直接解析公众号网页卡片（WeChatAuto.py:724）；**Windows-only 前置**：UIA 能暴露网页 DOM，Linux AT-SPI 读不到 -> 这正是 Linux 侧 0 链接的根因 | Windows 先用搜索窗打开公众号主页窗，然后把网页当控件树读：UIA 能把 WebView 内部的文章卡片暴露成节点，get_article_cards(doc) 直接解析出 {url: 标题}。思路=网页 DOM 即控件树，遍历即抓取。 | **【已实现·批6/7，抽取受限】**：链路通（OA->私信窗->文章行 9 条）；但抽取三路全撞 webview 边界——行文本无名、卡片右键无菜单、文章阅读器 a11y 暗——URL 无源；待 OCR/图像识别路线。 |
 
 ## ① 需要老板逐项批准的 3 项（本轮跳过，只列清单）
 
@@ -28,12 +72,12 @@
 
 | 函数 | 它做什么 | 为什么没做 | 需要什么才能做 | 要老板批准？ | Windows 版本如何实现 | Windows 思路简述 | Linux 为何实现不了/受限 |
 |---|---|---|---|---|---|---|---|
-| `Navigator.open_add_friend_panel` | 该方法用于打开添加好友窗口 | 入口卡死：搜索框旁「快捷操作」按钮 hover/单击/双击都没反应（和「更多」菜单同族的吞点击图标） | 客户端该入口恢复可点，或找到替代入口 | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatTools.py:1568 `open_add_friend_panel`） | 搜索框旁「快捷操作」入口点开加好友面板。思路=入口弹层。 | **【已解决·Xfce】**：「快捷操作」弹层实测可开（发起群聊/添加朋友 均为可读 list item）——原"吞点击"是输入层损坏时代的误判。 |
+| `Navigator.open_add_friend_panel` | 该方法用于打开添加好友窗口 | 入口卡死：搜索框旁「快捷操作」按钮 hover/单击/双击都没反应（和「更多」菜单同族的吞点击图标） | 客户端该入口恢复可点，或找到替代入口 | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatTools.py:1568 `open_add_friend_panel`） | 搜索框旁「快捷操作」入口点开加好友面板。思路=入口弹层。 | **【已实现·批2/7】**：点「快捷操作」弹层只读 dump（发起群聊/添加朋友）；读完空白点收起（守卫禁 Esc）。 |
 | `Navigator.open_chatfiles` | 该方法用来打开微信聊天文件。 | 入口不存在：4.13.13.29 的聊天头部/聊天信息面板都没有「聊天文件」按钮 | 客户端更新后按钮回归，再复验 | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）+Win32 消息（WeChatTools.py:1259 `open_chatfiles`） | 聊天信息面板找「聊天文件」入口点开文件窗。思路=面板入口。 | **【仍不可行】**：2026-12-06 复测——聊天信息面板完整渲染（成员网格+添加/移出）但「聊天文件」按钮确实不存在（4.13.13.29 版本面）。 |
-| `Navigator.open_contacts_manage` | 该方法用于打开微信通讯录管理界面 | 入口未开放：通讯录管理窗口打不开（DEVIATIONS 6.15 取证） | 该入口开放后即可实现（读取类） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）+Win32 消息（WeChatTools.py:1237 `open_contacts_manage`） | 通讯录页「通讯录管理」入口点开管理窗。思路=入口开窗。 | **【已解决·Xfce】**：通讯录管理窗实测可开（朋友权限/标签/最近群聊 分区均暴露）——原"入口未开放"是时代误判。 |
-| `Tools.collapse_contact_manage` | 用来逐级收起通讯录管理界面中每个分区:包括"朋友权限","标签","最近群聊 | 代码就绪，但同样被通讯录管理入口挡住，没法真机验证 | 同上（入口开放） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatTools.py:583 `collapse_contact_manage`） | 在通讯录管理窗里逐区点「收起」（朋友权限/标签/最近群聊）。思路=分区折叠。 | **【已解决·Xfce】**：同上，管理窗分区可点，逐级收起可实现（待实现）。 |
-| `WeChatAuto.Contacts.get_recent_groups` | 该方法用来获取最近群聊信息(包括群聊名称与群聊人数) | 依赖通讯录管理窗口的「最近群聊」分区，入口未开放 | 同上（入口开放） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatAuto.py:1682 `get_recent_groups`） | 通讯录管理窗「最近群聊」分区遍历取名。思路=分区遍历。 | **【已解决·Xfce】**：管理窗「最近群聊」分区行暴露，可直接读。 |
-| `WeChatAuto.Contacts.get_tags` | 该方法用来获取所有标签(包括标签名称与该标签下的人数) | 依赖通讯录管理窗口的「标签」分区，入口未开放 | 同上（入口开放） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatAuto.py:1731 `get_tags`） | 通讯录管理窗「标签」分区遍历取标签名和人数。思路=分区遍历。 | **【已解决·Xfce】**：管理窗「标签」分区行暴露，可直接读。 |
+| `Navigator.open_contacts_manage` | 该方法用于打开微信通讯录管理界面 | 入口未开放：通讯录管理窗口打不开（DEVIATIONS 6.15 取证） | 该入口开放后即可实现（读取类） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）+Win32 消息（WeChatTools.py:1237 `open_contacts_manage`） | 通讯录页「通讯录管理」入口点开管理窗。思路=入口开窗。 | **【已实现·批3/7】**：通讯录列表首个空名行（a11y 暗入口）开管理窗+读分区；真机开窗 ✓。 |
+| `Tools.collapse_contact_manage` | 用来逐级收起通讯录管理界面中每个分区:包括"朋友权限","标签","最近群聊 | 代码就绪，但同样被通讯录管理入口挡住，没法真机验证 | 同上（入口开放） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatTools.py:583 `collapse_contact_manage`） | 在通讯录管理窗里逐区点「收起」（朋友权限/标签/最近群聊）。思路=分区折叠。 | **【已实现·批3/7】**：三分区逐级收起（真机 ✓）；旧 stub「列表名含管理」找容器必败已重写。 |
+| `WeChatAuto.Contacts.get_recent_groups` | 该方法用来获取最近群聊信息(包括群聊名称与群聊人数) | 依赖通讯录管理窗口的「最近群聊」分区，入口未开放 | 同上（入口开放） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatAuto.py:1682 `get_recent_groups`） | 通讯录管理窗「最近群聊」分区遍历取名。思路=分区遍历。 | **【已实现·批3/7】**：同上「最近群聊」；真机返回空=账号无该记录。 |
+| `WeChatAuto.Contacts.get_tags` | 该方法用来获取所有标签(包括标签名称与该标签下的人数) | 依赖通讯录管理窗口的「标签」分区，入口未开放 | 同上（入口开放） | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatAuto.py:1731 `get_tags`） | 通讯录管理窗「标签」分区遍历取标签名和人数。思路=分区遍历。 | **【已实现·批3/7】**：管理窗「标签」分区切换+右栏行只读；真机返回空=账号无标签（空态图标为证，如实为空）。 |
 | `WeChatAuto.Files.export_recent_files` | 该方法用来导出最近打开使用的文件,过期未下载的无法导出 | 同 save_chatfiles：依赖聊天文件/最近文件窗口，入口缺失 | 同上 | **否** | pywinauto UIA/Win32 控件树操作（WeChatAuto.py:2607 `export_recent_files`） | 「最近文件」列表逐个右键另存（文件对话框落盘）。思路=逐项另存。 | **受限（入口）**：依赖聊天文件/最近文件窗。 |
 | `WeChatAuto.Files.save_chatfiles` | 该方法用来导出与某个好友的聊天文件,过期未下载的无法导出 | 依赖「聊天文件」窗口（和 open_chatfiles 同一个缺失入口） | open_chatfiles 可用后再做 | **否** | pywinauto UIA/Win32 控件树操作（WeChatAuto.py:2494 `save_chatfiles`） | 聊天文件窗逐个右键另存到目标目录。思路=逐项另存。 | **受限（入口）**：依赖「聊天文件」窗。 |
 
@@ -53,7 +97,7 @@
 
 | 函数 | 它做什么 | 为什么没做 | 需要什么才能做 | 要老板批准？ | Windows 版本如何实现 | Windows 思路简述 | Linux 为何实现不了/受限 |
 |---|---|---|---|---|---|---|---|
-| `Tools.where_userlib_folder` | 通过weixin.exe的命令行参数获取微信userlib路径 | 没有平台对应：Windows 靠读进程命令行里的 --user-lib-dir 参数，Linux 的微信进程根本没有这个参数 | 无（Linux 有别的等价路径，如 wxid 目录，已由 paths 模块覆盖） | **否** | 读微信**进程 cmdline 的 --user-lib-dir 参数**（WeChatTools）；**Windows-only 前置**：Windows 客户端暴露该参数，Linux 二进制没有 -> 此法在 Linux 永远为空 | Windows 走捷径：用微信主进程启动命令行里的 --user-lib-dir 参数（psutil 取进程信息）直接拿到 userlib 路径。思路=客户端自己带着路径参数，抄近道。 | **【可做】**：用户库路径可用目录约定定位（~/Documents/xwechat_files/wxid_*，实测存在 all_users/business/wxid_*）——cmdline 参数是 Windows 专属，但目标可达（paths 模块扩展）。 |
+| `Tools.where_userlib_folder` | 通过weixin.exe的命令行参数获取微信userlib路径 | 没有平台对应：Windows 靠读进程命令行里的 --user-lib-dir 参数，Linux 的微信进程根本没有这个参数 | 无（Linux 有别的等价路径，如 wxid 目录，已由 paths 模块覆盖） | **否** | 读微信**进程 cmdline 的 --user-lib-dir 参数**（WeChatTools）；**Windows-only 前置**：Windows 客户端暴露该参数，Linux 二进制没有 -> 此法在 Linux 永远为空 | Windows 走捷径：用微信主进程启动命令行里的 --user-lib-dir 参数（psutil 取进程信息）直接拿到 userlib 路径。思路=客户端自己带着路径参数，抄近道。 | **【已实现·批1/7】**（2026-12-07）：wxid 目录约定（paths.account_from_process 语义等价 Windows --user-lib-dir）；真机复验指向 wxid_lc4t3h1tr15h12_2e56。 |
 
 ## ⑥ 小活未排期
 
@@ -71,14 +115,14 @@
 | `Navigator.search_miniprogram` | 该方法用于搜索并打开指定小程序 | 同小程序面板：重网页容器 | 同上 | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）（WeChatTools.py:1662 `search_miniprogram`） | 小程序面板搜索框输入+点击卡片打开。思路=web 窗内搜索。 | **受限（web/环境）**：同上。 |
 | `WeChatAuto.Call.video_call` | 该方法用来给好友拨打视频电话 | 视频通话需要摄像头+音视频设备，无头环境没有 | 带音视频设备的真机环境 | **否（但通话=账号可见，届时仍要批准）** | UIA 点资料页「视频通话」->系统音视频设备（WeChatAuto.Call）；前置：摄像头+麦克风+对方接听 | Windows 在资料页 UIA 树里找「视频通话」按钮 click_input，之后交给系统音视频栈。思路=按钮驱动；前置=摄像头+麦克风+对方接听。 | **受限（环境）**：无头环境没有摄像头/音频设备；Windows 有设备也仍需对方接听。要解：带音视频设备的真机环境。 |
 | `WeChatAuto.Call.voice_call` | 该方法用来给好友拨打语音电话 | 语音通话需要麦克风/扬声器设备 | 同上 | **否（同上）** | UIA 点资料页「语音通话」（WeChatAuto.Call）；前置：麦克风/扬声器+对方接听 | 同视频通话：资料页「语音通话」按钮 click_input，依赖系统音频设备。思路=按钮驱动；前置=麦克风/扬声器+对方接听。 | **【条件可做】**：环境实测有 /dev/snd 捕获设备（pcmC0D0c）；真机桌面有麦克风时按钮驱动链可走。硬件+真人接听仍是前提。 |
-| `WeChatAuto.Messages.send_audios_to_friend` | 该方法用于给单个好友或群聊发送语音 | 发语音=生成音轨+设备链，无头环境做不了 | 音频链工具 + 真机 | **否** | 语音文件作为附件走发送链（WeChatAuto.py）；前置：现成音频文件（Windows 也依赖音频源） | Windows 把语音当文件附件走发送链（与 send_file 同族，语音文件作为附件装进发送框）。（未核实：是否有语音专用转码步骤） | **【条件可做】**：需要的是音频**文件**（非设备）——走已验证的文件发送链即可，音轨生成可用 ffmpeg。 |
-| `utils.process_audios` | Args: | 音频处理链在无头环境没有输入源/设备 | 音频环境或离线音频样本 | **否** | utils.py 音频文件批处理（转码/切分类工具）；前置：本地音频文件 | 本地音频批处理工具（转码/切分一类），Windows 端跑在有音频文件的环境里。思路=纯本地处理。 | **【条件可做】**：本地音频文件批处理（ffmpeg），无设备依赖。 |
+| `WeChatAuto.Messages.send_audios_to_friend` | 该方法用于给单个好友或群聊发送语音 | 发语音=生成音轨+设备链，无头环境做不了 | 音频链工具 + 真机 | **否** | 语音文件作为附件走发送链（WeChatAuto.py）；前置：现成音频文件（Windows 也依赖音频源） | Windows 把语音当文件附件走发送链（与 send_file 同族，语音文件作为附件装进发送框）。（未核实：是否有语音专用转码步骤） | **【已实现·批4/7，偏差】**：音频文件走已验证文件发送链（附件形态非 60s 语音气泡）；真机 发送->删除->零残留 ✓。 |
+| `utils.process_audios` | Args: | 音频处理链在无头环境没有输入源/设备 | 音频环境或离线音频样本 | **否** | utils.py 音频文件批处理（转码/切分类工具）；前置：本地音频文件 | 本地音频批处理工具（转码/切分一类），Windows 端跑在有音频文件的环境里。思路=纯本地处理。 | **【已实现·批5/7】**：Windows utils.py 顶层 win32gui 不可导入 -> 独立 linux/audio.py（soundfile 语义同）；真机截断验证 ✓。 |
 
 ---
 
 # 整合视图：一切「没做成/没跑成」的东西（老板 2026-12-05 追问补充）
 
-> 生成：2026-12-06 23:15（脚本合并 registry + docs/probes/phase3-*-results.json）。
+> 生成：2026-12-07 17:21（脚本合并 registry + docs/probes/phase3-*-results.json）。
 > 这一章把"没做完"的**所有类别**都列全：不只是 registry 的未实现项，还有真机点烟里没过的、等批准没跑的、不适合真机跑的。
 
 ## 计数总览
@@ -226,52 +270,3 @@
 - 两个 TIMEOUT（get_friends_detail / get_wecom_friends_detail）已在复跑里 **PASS**（D6）。
 - 8 个 SKIP = 驱动 facade 映射没解析到（不是客户端问题）；其中 open_note/open_collections 等在别的轮次有真机记录（open_collections 在 R1 PASS；open_note 链路在 gate 前多次验证）。
 - W 批 PASS 的 4 个（send_file/send_image/send_files/take_notes）全部做了删除清理并核对零残留；文本发送 3 个失败后做了一次全量扫尾，**零残留**（docs/probes/phase3-w-sweep.json）。
-
----
-
-# 再审计（2026-12-06，Xfce 无头桌面 :97 + xfwm4）
-
-> 背景：老板真机自测反馈「列出来的功能基本都能用、界面上都看得见」。本章在 Xfce
-> 桌面（真窗口管理器 + 修复后的 a11y 总线拓扑）逐条复测旧判定。**很多旧判定是
-> 输入层损坏时代（裸 Xvfb 时期的 XInput 故障）的误判**，此处如实翻案。
-
-## 复测判定总览
-
-| 修订判定 | 数量 | 说明 |
-|---|---|---|
-| **已解决·Xfce**（原判"实现不了/受限"，复测通过） | 7+ | 文本发送链 6/6、open_chat 竞态 3/3、快捷操作弹层、通讯录管理窗（含标签/最近群聊分区）、笔记窗 WM_DELETE 关闭、AT-SPI 0-2s |
-| **条件可做**（硬件/前提满足即可） | 3 | 语音通话（实测本机有 /dev/snd 捕获设备）、发语音（需音频文件即可）、process_audios（ffmpeg 文件处理） |
-| **可做·小改造** | 2 | where_userlib_folder（wxid_* 目录约定）、collect_offAcc_articles（网页行文本已暴露，缺口只剩 URL） |
-| **待定** | 1 | save_notes（favorite.db 实测**加密**；笔记编辑器 AT-SPI 文本暴露性未核实；行摘要可作降级导出） |
-| **仍不可行（有新证据）** | 1 | open_chatfiles（聊天信息面板完整渲染，「聊天文件」按钮确实不存在于 4.13.13.29） |
-| **按设计护栏（非缺陷）** | 2 | search_friend / search_chat_history 合成输入守卫（真人工输入可用） |
-
-### 三大结构性判定的复测
-
-| 旧判定 | 复测结果 | 证据 |
-|---|---|---|
-| (a) AT-SPI 读不到网页 DOM | **半错**：网页**行文本已暴露**（朋友圈帖子行=完整 昵称/正文/时间，如 `23土管张超阳 包含1张图片 4分钟前`）；卡片富内容/右键菜单仍不暴露（webview 自绘弹层 0 菜单节点） | :97 深度快照 + 右键复测 |
-| (b) --user-lib-dir 是 Windows 专属 | **机制对、目标可达**：用户库按目录约定可定位（~/Documents/xwechat_files/wxid_*、all_users、business 实测在） | 只读 ls |
-| (c) 笔记存在 .htm 缓存 | **Windows 模型确实不存在**；favorite.db 实测**加密**（sqlite 只读报 file is not a database）；行级摘要可读（列表行名含笔记首行）——编辑器文本 AT-SPI 暴露性未核实（探针被打断×2） | sqlite 只读探针 |
-| X 类 4 项 | 语音类**不是纯硬件墙**：本机有 ALSA 捕获设备（pcmC0D0c）；视频通话仍需摄像头（无 /dev/video*） | 设备枚举 |
-
-## 完成计划（NEEDS-WORK 逐项：做法 / 工作量 / 风险 / 顺序）
-
-> 供老板批准后实施。工作量为工程日粗估；风险指对现有客户端状态的扰动。
-
-| 序 | 项目 | 做法 | 工作量 | 风险 | 备注 |
-|---|---|---|---|---|---|
-| 1 | where_userlib_folder | paths.py 增加 wxid_* 目录约定解析 + 单测 | 0.5d | 无（纯读） | 取代 Windows cmdline 机制，语义等价 |
-| 2 | open_add_friend_panel | 点「快捷操作」入口（实测可开）+ 弹层条目 dump；单测 | 0.5d | 无（只读弹层） | 入口已实测可开 |
-| 3 | open_contacts_manage + collapse_contact_manage + get_tags + get_recent_groups | 通讯录管理窗（实测可开）：开窗 + 三个分区行读取 + 逐级收起 | 1.5d | 低（界面导航） | 一串四件，同窗共用链路 |
-| 4 | send_audios_to_friend | ffmpeg 生成 wav → 走已验证文件发送链 → 删除清理 | 1d | 低（白名单内发文件+删） | 需要的是文件不是设备 |
-| 5 | process_audios | ffmpeg 封装（转码/切分，纯本地） | 1d | 无 | 离线工具 |
-| 6 | collect_offAcc_articles 补完 | 先探 OA 文章行名是否同朋友圈已暴露；行文本解析出标题 + 文章页「…」菜单试 复制链接；不行则 OCR 降级 | 2d | 低（只读浏览） | URL 来源是唯一缺口 |
-| 7 | save_notes 改造 | 先核实笔记编辑器 AT-SPI 文本（Xfce）；可读→按文本导出 md；不可读→行摘要降级导出 | 1-2d | 无（只读） | favorite.db 加密=DB 路线放弃 |
-| 8 | voice_call | 按钮链（同 Windows）；**需老板批准**（对外通话）+ 麦克风 + 真人接听 | 2d | 高（对外可见） | 保持 A 类闸门 |
-| 9 | video_call | 同上 + 摄像头 | 2d | 高 | 设备齐了再排 |
-| 10 | open_chatfiles | **挂起**：等客户端更新出「聊天文件」按钮 | — | — | 唯一维持"不可行"的项 |
-
-**总结**：旧判定 22 项里，**7+ 项翻案为已解决/可做**，3 项条件可做，2 项小改造，1 项待定，
-仅 1 项（open_chatfiles）维持不可行。建议按 1→3→2→5→4→6→7 顺序实施（先只读后可变），
-8/9 留给老板逐项批准。
