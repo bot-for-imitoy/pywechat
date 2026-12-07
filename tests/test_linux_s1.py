@@ -531,3 +531,21 @@ class TestRuntimeDisplayPinning(unittest.TestCase):
             rt = Runtime(config=RuntimeConfig())
             _ = rt.driver
         self.assertEqual(created['display'], os.environ.get('DISPLAY') or ':99')
+
+
+class TestWhereUserlibFolder(unittest.TestCase):
+    """where_userlib_folder：Windows --user-lib-dir 的 Linux 等价（目录约定）。"""
+
+    def test_facade_returns_wxid_folder(self):
+        from pyweixin.linux.auto import Tools
+        import unittest.mock as mock
+        class P:
+            wxid_folder = '/home/u/Documents/xwechat_files/wxid_abc_1234'
+        with mock.patch.object(Tools, '_paths', staticmethod(lambda: P())):
+            self.assertEqual(Tools.where_userlib_folder(),
+                             '/home/u/Documents/xwechat_files/wxid_abc_1234')
+
+    def test_paths_wxid_folder_is_account_dir(self):
+        from pyweixin.linux import paths
+        p = paths.WeChatPaths(root='/root/xwechat_files', account='wxid_t_0001')
+        self.assertEqual(p.wxid_folder, '/root/xwechat_files/wxid_t_0001')

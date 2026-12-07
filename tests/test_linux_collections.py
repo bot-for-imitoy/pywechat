@@ -533,6 +533,21 @@ class TestOpenOfficialAccount(unittest.TestCase):
         with self.assertRaises(NoResultsError):
             C.open_official_account(rt, '河北经贸大学', load_delay=0)
 
+    def test_manage_window_rows_do_not_poison_group_bounds(self):
+        # 2026-12-07 实测毒化：通讯录管理窗行 x=440 混进平铺 -> '全部(273)' 被当
+        # 组界 -> OA 组算出 0 行。scoped 到「通讯录」列表 children 后修复。
+        sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        sec = FakeEl('list item', '公众号、服务号36', Rect(241, 265, 240, 36))
+        oa = FakeEl('list item', '河北经贸大学', Rect(241, 301, 240, 54))
+        lst = FakeEl('list', '通讯录', Rect(241, 141, 240, 797), children=[sec, oa])
+        manage_decoy = FakeEl('list', '管理内容', Rect(440, 219, 720, 560),
+                              children=[FakeEl('list item', '全部(273)', Rect(440, 260, 200, 40)),
+                                        FakeEl('list item', '标签', Rect(440, 376, 200, 40))])
+        rt = FakeRt([sidebar, lst, manage_decoy])
+        rt.x11 = CountingX11()
+        rows = C.official_account_rows(rt)
+        self.assertEqual([r.window_text() for r in rows], ['河北经贸大学'])
+
     def test_render_duplicate_rows_dedupe(self):
         # 虚拟列表渲染残影：同名同矩形只算一行（不触发歧义）
         sidebar = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
@@ -756,3 +771,184 @@ class TestArticleLinks(unittest.TestCase):
         from pyweixin.linux.auto import Collections, Navigator
         self.assertTrue(callable(Collections.collect_offAcc_articles))
         self.assertTrue(callable(Navigator.search_official_account))
+
+
+class TestOpenAddFriendPanel(unittest.TestCase):
+    """open_add_friend_panel：只读 dump 弹层条目（2026-12-06 翻案实现）。"""
+
+    def test_opens_dumps_and_dismisses(self):
+        btn = FakeEl('button', '快捷操作', Rect(441, 103, 28, 28))
+        els = [btn]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            els.extend([FakeEl('list item', '发起群聊', Rect(421, 129, 120, 36)),
+                        FakeEl('list item', '添加朋友', Rect(421, 165, 120, 36))])
+        rt.x11.click = click
+        from pyweixin.linux import panels as P
+        out = P.open_add_friend_panel(rt, timeout=1.0)
+        self.assertTrue(out['opened'])
+        self.assertEqual(out['items'], ['发起群聊', '添加朋友'])
+        from pyweixin.linux.menu import MENU_DISMISS_POINT
+        self.assertTrue(any(c[0] == 'click' and c[1:3] == MENU_DISMISS_POINT
+                            for c in rt.x11.calls))  # 空白点收起，不用 Esc
+
+    def test_no_popup_reports_closed(self):
+        btn = FakeEl('button', '快捷操作', Rect(441, 103, 28, 28))
+        rt = FakeRt([btn])
+        rt.x11 = CountingX11()
+        from pyweixin.linux import panels as P
+        out = P.open_add_friend_panel(rt, timeout=0.4)
+        self.assertFalse(out['opened'])
+        self.assertEqual(out['items'], [])
+
+    def test_missing_entry_raises(self):
+        from pyweixin.linux import panels as P
+        with self.assertRaises(P.PanelUnavailable):
+            P.open_add_friend_panel(FakeRt([]), timeout=0.3)
+
+
+class TestContactsManagePack(unittest.TestCase):
+    """通讯录管理四件套（2026-12-07 翻案实现）：开窗/收起/标签/最近群聊。"""
+
+    def _env(self):
+        from pyweixin.linux import panels as P
+        side = FakeEl('button', '通讯录', Rect(181, 205, 60, 36))
+        bar = FakeEl('list item', '', Rect(261, 131, 240, 52))
+        lst = FakeEl('list', '通讯录', Rect(241, 141, 240, 797),
+                     children=[bar, FakeEl('list item', '新的朋友', Rect(241, 193, 240, 36))])
+        els = [side, lst]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            if (x, y) == (bar.rectangle().center.x, bar.rectangle().center.y):
+                els.extend([FakeEl('list item', '朋友权限', Rect(440, 336, 120, 36)),
+                            FakeEl('list item', '标签', Rect(440, 376, 120, 36)),
+                            FakeEl('list item', '最近群聊', Rect(440, 416, 120, 36)),
+                            FakeEl('list item', '跑步群(5)', Rect(800, 300, 200, 40))])
+        rt.x11.click = click
+        return rt
+
+    def test_open_reads_sections(self):
+        from pyweixin.linux import panels as P
+        rt = self._env()
+        out = P.open_contacts_manage(rt, timeout=1.5)
+        self.assertTrue(out['opened'])
+        self.assertEqual(set(out['sections']), {'朋友权限', '标签', '最近群聊'})
+
+    def test_section_items_read(self):
+        from pyweixin.linux import panels as P
+        rt = self._env()
+        P.open_contacts_manage(rt, timeout=1.5)
+        items = P.manage_section_items(rt, '最近群聊', timeout=1.0)
+        self.assertIn('跑步群(5)', items)
+
+    def test_collapse_touches_only_section_rows(self):
+        from pyweixin.linux import panels as P
+        rt = self._env()
+        P.open_contacts_manage(rt, timeout=1.5)
+        out = P.collapse_contact_manage(rt)
+        self.assertEqual(out['collapsed'], ['朋友权限', '标签', '最近群聊'])
+
+    def test_unknown_section_raises(self):
+        from pyweixin.linux import panels as P
+        with self.assertRaises(P.PanelError):
+            P.manage_section_items(self._env(), '不存在', timeout=0.3)
+
+    def test_missing_bar_raises(self):
+        from pyweixin.linux import panels as P
+        rt = FakeRt([FakeEl('button', '通讯录', Rect(181, 205, 60, 36))])
+        rt.x11 = CountingX11()
+        with self.assertRaises(P.PanelUnavailable):
+            P.open_contacts_manage(rt, timeout=0.4)
+
+
+class TestSendAudios(unittest.TestCase):
+    """send_audios_to_friend：音频文件走文件发送链（Linux 偏差如实入档）。"""
+
+    def test_sends_via_file_chain(self):
+        import tempfile, os
+        from pyweixin.linux.auto import Messages
+        import unittest.mock as mock
+        f = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+        f.write(b'RIFF'); f.close()
+        captured = {}
+        def fake_send(rt_, friend, files, **k):
+            captured['friend'] = friend; captured['files'] = files
+            return {'ok': True}
+        try:
+            with mock.patch('pyweixin.linux.media.send', fake_send):
+                out = Messages.send_audios_to_friend('文件传输助手', [f.name], audio_length=30)
+            self.assertEqual(out, {'ok': True})
+            self.assertEqual(captured['friend'], '文件传输助手')
+            self.assertEqual(captured['files'], [f.name])
+        finally:
+            os.unlink(f.name)
+
+    def test_missing_file_raises(self):
+        from pyweixin.linux.auto import Messages
+        from pyweixin.Errors import NoFilesToSendError
+        with self.assertRaises(NoFilesToSendError):
+            Messages.send_audios_to_friend('文件传输助手', ['/tmp/不存在的音频.wav'])
+
+    def test_empty_list_raises(self):
+        from pyweixin.linux.auto import Messages
+        from pyweixin.Errors import NoFilesToSendError
+        with self.assertRaises(NoFilesToSendError):
+            Messages.send_audios_to_friend('文件传输助手', [])
+
+    def test_audio_length_bounds(self):
+        import tempfile, os
+        from pyweixin.linux.auto import Messages
+        f = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+        f.write(b'RIFF'); f.close()
+        try:
+            with self.assertRaises(ValueError):
+                Messages.send_audios_to_friend('文件传输助手', [f.name], audio_length=61)
+        finally:
+            os.unlink(f.name)
+
+
+class TestProcessAudios(unittest.TestCase):
+    """Linux 版 process_audios（Windows utils.py win32gui 不可导入 -> 独立模块）。"""
+
+    def _wav(self, seconds=3, sr=8000):
+        import wave, struct, tempfile, os
+        f = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+        f.close()
+        w = wave.open(f.name, 'wb')
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes(struct.pack('<' + 'h' * (sr * seconds), *([0] * (sr * seconds))))
+        w.close()
+        return f.name
+
+    def test_truncates_to_audio_length(self):
+        import os
+        from pyweixin.linux.audio import process_audios
+        f = self._wav(seconds=3, sr=8000)
+        try:
+            out = process_audios([f], audio_length=1)
+            self.assertEqual(len(out), 1)
+            sr, samples = out[0]
+            self.assertEqual(sr, 8000)
+            self.assertLessEqual(len(samples), 8000)   # 截到 1s
+        finally:
+            os.unlink(f)
+
+    def test_skips_missing_and_unsupported(self):
+        from pyweixin.linux.audio import process_audios
+        self.assertEqual(process_audios(['/tmp/不存在.wav', '/tmp/a.txt']), [])
+
+    def test_facade_matches_windows_shape(self):
+        import os
+        from pyweixin.linux.auto import Tools
+        f = self._wav(seconds=1)
+        try:
+            out = Tools.process_audios([f], audio_length=1)
+            self.assertEqual(len(out), 1)
+        finally:
+            os.unlink(f)

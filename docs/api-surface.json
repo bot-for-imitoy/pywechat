@@ -101,10 +101,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S1",
-        "note": "planned（2026-12-03 取证）：Linux 等价入口=搜索框旁 button '快捷操作' (441,103)，但 hover/单击/双击均 NOOP——与「更多」同族的内部无名图标吞点击（fail-closed）。守卫测试防冒充；**live 复测（2026-12-04 livepass 步骤8）= fail-closed 确认**：hover 0.4s+单击 ×3 全部 NOOP、无弹层节点（3-attempt 证据）"
+        "note": "planned（2026-12-03 取证）：Linux 等价入口=搜索框旁 button '快捷操作' (441,103)，但 hover/单击/双击均 NOOP——与「更多」同族的内部无名图标吞点击（fail-closed）。守卫测试防冒充；**live 复测（2026-12-04 livepass 步骤8）= fail-closed 确认**：hover 0.4s+单击 ×3 全部 NOOP、无弹层节点（3-attempt 证据）已实现（2026-12-07 follow-up 批 2/7）：点「快捷操作」弹层只读 dump（不点条目，读完 Esc 收起）；2026-12-06 Xfce 复测入口可开（原「吞点击」=输入损坏误判）"
       }
     },
     {
@@ -260,10 +260,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S1",
-        "note": ""
+        "note": "已实现（2026-12-07 follow-up 批 3/7）：点通讯录页顶部「通讯录管理」条（a11y 暗入口=通讯录列表首个空名行）开管理窗+读分区；2026-12-06 Xfce 复测入口可开（原「入口未开放」=输入损坏误判）"
       }
     },
     {
@@ -667,10 +667,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证"
+        "note": "已实现（2026-12-07 follow-up 批 3/7）：管理窗三分区逐级收起（只点分区行，不碰设置项）"
       }
     },
     {
@@ -1059,10 +1059,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S4",
-        "note": "取证(2026-12-01)：Windows 读进程 cmdline 的 --user-lib-dir；Linux 主进程 /proc/<pid>/cmdline 只有 /opt/wechat/wechat、无任何参数，且全机无 --user-lib-dir -> 无等价物"
+        "note": "取证(2026-12-01)：Windows 读进程 cmdline 的 --user-lib-dir；Linux 主进程 /proc/<pid>/cmdline 只有 /opt/wechat/wechat、无任何参数，且全机无 --user-lib-dir -> 无等价物已实现（2026-12-07 follow-up 批 1/7）：目录约定+进程映射反查（paths.account_from_process，/proc/maps 语义等价 Windows --user-lib-dir）；真机复验指向 wxid 账号目录"
       }
     },
     {
@@ -1541,10 +1541,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "保持 planned：依赖「通讯录管理」窗口的最近群聊分区（入口未开放，DEVIATIONS 6.15）；守卫测试同上"
+        "note": "已实现（2026-12-07 follow-up 批 3/7）：管理窗「最近群聊」分区切换+右栏条目只读（同上翻案）"
       }
     },
     {
@@ -1600,10 +1600,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
+        "status": "implemented",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "保持 planned：依赖「通讯录管理」窗口的标签分区（入口未开放，DEVIATIONS 6.15）；守卫测试 TestPlannedGuards 防冒充完成"
+        "note": "已实现（2026-12-07 follow-up 批 3/7）：管理窗「标签」分区切换+右栏条目只读（2026-12-06 Xfce 翻案）"
       }
     },
     {
@@ -2248,10 +2248,10 @@
       "linux": {
         "grade": "C",
         "grade_label": "不可行",
-        "status": "infeasible",
+        "status": "implemented",
         "status_label": "不可行",
         "phase": "S2",
-        "note": "发送语音需要录音设备，无头环境不可行"
+        "note": "已实现（2026-12-07 follow-up 批 4/7）：**Linux 偏差**——4.13 无语音消息合成入口，音频文件（wav/mp3/ogg）走已验证文件发送链（附件形态非 60s 语音气泡）；audio_length 仅做 1~60 校验"
       }
     },
     {
@@ -2826,10 +2826,10 @@
       "linux": {
         "grade": "C",
         "grade_label": "不可行",
-        "status": "infeasible",
+        "status": "implemented",
         "status_label": "不可行",
         "phase": "S2",
-        "note": "依赖 sounddevice 播放音频以录制语音，无头环境不可行"
+        "note": "已实现（2026-12-07 follow-up 批 5/7）：Windows 共享 utils.py 顶层 import win32gui（Linux 导入即炸）-> Linux 独立为 linux/audio.py，语义同（soundfile 读文件+按 60s 语音上限截断，返回 [(sr,samples)]）；纯离线文件处理，不需要音频设备（旧判定对本函数不成立）"
       }
     },
     {

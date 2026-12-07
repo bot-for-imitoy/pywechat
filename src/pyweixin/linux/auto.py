@@ -26,6 +26,7 @@ from . import (actions, autoreply, chain, colormatch, collections, compat,
                history, media, mention, moments, monitor, panels, parsing,
                pixels, search, sessions, settings, single_instance)
 from .runtime import LinuxRuntimeError, Runtime, default_runtime
+from ..Errors import NoFilesToSendError
 from .safety import DryRunResult
 
 __all__ = [
@@ -195,6 +196,27 @@ class Messages:
         （右键另存为 + 系统对话框；保留原始文件名；只处理可见区）。
         """
         return media.save_media(_rt(), friend, number, target_folder)
+
+    @staticmethod
+    def send_audios_to_friend(friend: str, audios: list, audio_length: int = None,
+                              send_delay: int = None, search_pages=None,
+                              is_maximize=None, close_weixin=None, *,
+                              verify: bool = True):
+        """给好友/群聊发送语音（对应 Windows `Messages.send_audios_to_friend`）。
+
+        Linux 偏差（如实入档）：4.13 无语音消息合成入口，音频**文件**（wav/
+        mp3/ogg）走已验证的文件发送链（附件形态，非 60s 语音气泡）；
+        `audio_length` 仅做 1~60 校验（Windows 语义）。文件不存在时显式报错。"""
+        import os as _os
+        files = list(audios or [])
+        if not files:
+            raise NoFilesToSendError('audios 为空：没有要发送的音频文件')
+        for a in files:
+            if not _os.path.isfile(a):
+                raise NoFilesToSendError(f'音频文件不存在: {a!r}')
+        if audio_length is not None and not (1 <= int(audio_length) <= 60):
+            raise ValueError('audio_length 必须在 1~60 之间（微信语音限制）')
+        return media.send(_rt(), friend, files, verify=verify)
 
     @staticmethod
     def message_chain(group: str, content: str = None, theme: str = None,
@@ -404,6 +426,25 @@ class Tools:
         return Tools._paths().db_folder
 
     @staticmethod
+    def process_audios(audios: list, audio_length: int = 60):
+        """读音频文件并按语音上限截断（对应 Windows `utils.process_audios`）。
+
+        Windows 版在共享 utils.py 顶层 import win32gui（Linux 导入即炸），
+        Linux 版独立为 `linux/audio.py`；语义同（返回 [(sr, samples)]）。"""
+        from . import audio as _audio
+        return _audio.process_audios(audios, audio_length)
+
+    @staticmethod
+    def where_userlib_folder(open_folder: bool = False) -> str:
+        """当前账号的用户库目录（`~/Documents/xwechat_files/<wxid_xxx_abcd>`）。
+
+        Windows 读进程 cmdline 的 `--user-lib-dir`（WeChatTools.py）——Linux
+        二进制无该参数（2026-12-01 全机取证）。改为**目录约定 + 进程映射反查**：
+        `paths.account_from_process()`（/proc/<pid>/maps 里映射最多的账号目录，
+        与 Windows 语义等价），失败退化到 mtime 最新账号（current_account）。"""
+        return Tools._paths().wxid_folder
+
+    @staticmethod
     def where_chatfiles_folder(open_folder: bool = False) -> str:
         """`<账号>/msg/file` 聊天文件目录。"""
         return Tools._paths().chatfiles_folder
@@ -477,18 +518,15 @@ class Tools:
 
     @staticmethod
     def collapse_contact_manage(contacts_manage=None):
-        """通讯录管理窗口的分区收起（纯导航）。没有该窗口时抛 not_found。"""
-        rt = _rt()
-        container = contacts_manage
-        if container is None:
-            for el in rt.app_elements():
-                if el.role == 'list' and el.is_visible() and '管理' in (el.window_text() or ''):
-                    container = el
-                    break
-        if container is None:
-            raise LinuxRuntimeError('not_found',
-                                    '没有找到通讯录管理窗口（入口未开放，见 DEVIATIONS 6.15）')
-        return Tools.collapse_contacts(contact_list=container)
+        """通讯录管理窗口的分区收起（纯导航，只点分区行）。
+
+        2026-12-07 重写：旧实现按「列表名含'管理'」找容器（4.13 管理窗的列表
+        无此名 -> 必抛 not_found）；现走 panels.open_contacts_manage 开窗 +
+        panels.collapse_contact_manage 逐级收起（2026-12-06 Xfce 复测入口可开）。
+        `contacts_manage` 参数保留兼容（忽略，按当前实测窗为准）。"""
+        from . import panels as _p
+        _p.open_contacts_manage(_rt())
+        return _p.collapse_contact_manage(_rt())
 
     @staticmethod
     def cancel_pin(main_window=None):
@@ -896,6 +934,18 @@ class Navigator:
         return panels.open_collections(_rt())
 
     @staticmethod
+    def open_add_friend_panel(is_maximize=None, close_weixin=None):
+        """打开「快捷操作」弹层并只读 dump 条目（不点条目）。
+
+        2026-12-06 Xfce 复测翻案：入口实测可开。返回 `{'opened', 'items'}`。"""
+        return panels.open_add_friend_panel(_rt())
+
+    @staticmethod
+    def open_contacts_manage(is_maximize=None, close_weixin=None):
+        """打开「通讯录管理」窗并只读读分区（2026-12-06 翻案：入口可开）。"""
+        return panels.open_contacts_manage(_rt())
+
+    @staticmethod
     def search_friend(friend: str, is_maximize: Optional[bool] = None):
         """搜索好友：**只输入关键字并返回结果，不选中、不回车、不打开会话**。"""
         return panels.search_friend(_rt(), friend)
@@ -1037,6 +1087,20 @@ class Collections:
 @compat.finalize
 class Contacts:
     """通讯录、联系人、群成员（只读枚举）。"""
+
+    @staticmethod
+    def get_tags(is_maximize: Optional[bool] = None, close_weixin=None):
+        """通讯录管理窗「标签」分区条目（标签名+人数行）。只读导航。"""
+        from . import panels as _p
+        _p.open_contacts_manage(_rt())
+        return _p.manage_section_items(_rt(), '标签')
+
+    @staticmethod
+    def get_recent_groups(is_maximize: Optional[bool] = None, close_weixin=None):
+        """通讯录管理窗「最近群聊」分区条目（群名+人数行）。只读导航。"""
+        from . import panels as _p
+        _p.open_contacts_manage(_rt())
+        return _p.manage_section_items(_rt(), '最近群聊')
 
     @staticmethod
     def get_friends_info(is_maximize: Optional[bool] = None,

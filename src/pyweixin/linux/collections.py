@@ -664,10 +664,32 @@ def _flat_items(rt):
     return out
 
 
+def _contacts_rows(rt) -> list:
+    """「通讯录」列表的行（scoped：只取该 list 的 children）。
+
+    2026-12-07 教训：通讯录管理窗的行也在 x<481（440），混进全量平铺会毒化
+    分组界限计算（'全部(273)' 被当组界 -> OA 组算出 0 行）。"""
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() != 'list':
+            continue
+        if (e.window_text() or '').strip() not in ('通讯录', 'Contacts'):
+            continue
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if e.is_visible() and rr.width > 0 and rr.left < 481:
+            try:
+                return list(e.children())
+            except Exception:
+                return []
+    return _flat_items(rt)          # 假件/兜底
+
+
 def _contacts_section_row(rt, prefix: str):
     """通讯录列表里的分组行（如「公众号、服务号36」，行文本=名称+数量）。"""
     pat = re.compile(r'^' + re.escape(prefix) + r'\d*\s*$')
-    for e in _flat_items(rt):
+    for e in _contacts_rows(rt):
         if (getattr(e, 'role', '') or '').lower() != 'list item':
             continue
         text = (e.window_text() or '').strip()
@@ -692,7 +714,7 @@ def official_account_rows(rt) -> list:
         return []
     stop = sec.rectangle().top
     items = []
-    for e in _flat_items(rt):
+    for e in _contacts_rows(rt):
         if (getattr(e, 'role', '') or '').lower() != 'list item':
             continue
         text = (e.window_text() or '').strip()

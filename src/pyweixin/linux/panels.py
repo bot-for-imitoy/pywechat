@@ -134,6 +134,186 @@ def open_collections(rt, *, settle: float = 1.2) -> dict:
             'restored': False}
 
 
+#: 「快捷操作」弹层的已知条目词汇（2026-12-06 Xfce 真机取证：发起群聊/添加朋友）
+ADD_FRIEND_POPUP_ITEMS = ('发起群聊', '添加朋友', '扫一扫', '面对面', '添加群')
+
+
+def _flat(rt):
+    """元素平铺：真机 app_elements 已平铺；假件行挂在 children() 下。"""
+    for e in rt.app_elements():
+        yield e
+        try:
+            for k in e.children():
+                yield k
+        except Exception:
+            pass
+
+
+#: 通讯录管理窗的三个分区（2026-12-06 Xfce 取证：朋友权限/标签/最近群聊）
+MANAGE_SECTIONS = ('朋友权限', '标签', '最近群聊')
+
+
+def open_contacts_manage(rt, *, timeout: float = 6.0) -> dict:
+    """打开「通讯录管理」窗并只读读分区（不改任何设置）。
+
+    入口是通讯录页顶部的「通讯录管理」条——a11y 暗（空名 list item，
+    2026-12-06 取证），取通讯录列表**首个空名行**定位点击。
+    2026-12-06 Xfce 复测翻案：入口实测可开（原「入口未开放」=输入损坏误判）。
+    返回 `{'opened', 'sections', 'rows'}`。"""
+    from . import contacts as _c
+    _c._ensure_contacts_view(rt) if hasattr(_c, '_ensure_contacts_view') else None
+    entry = _find_by_names(rt, ('通讯录', 'Contacts'))
+    if entry is not None:
+        r = entry.rectangle()
+        rt.x11.move(r.center.x, r.center.y)
+        time.sleep(0.3)
+        rt.x11.click(r.center.x, r.center.y)      # 切到通讯录页
+        time.sleep(1.0)
+    bar = None
+    for e in _flat(rt):
+        if (getattr(e, 'role', '') or '').lower() != 'list item':
+            continue
+        if (e.window_text() or '').strip():
+            continue
+        try:
+            rr = e.rectangle()
+        except Exception:
+            continue
+        if e.is_visible() and rr.width > 0 and rr.left < 481 and rr.top < 220:
+            bar = e
+            break
+    if bar is None:
+        raise PanelUnavailable('通讯录页顶部找不到「通讯录管理」条（a11y 暗入口）')
+    br = bar.rectangle()
+    rt.x11.click(br.center.x, br.center.y)
+    deadline = time.time() + timeout
+    rows = []
+    opened = False
+    while time.time() < deadline:
+        rows = []
+        for e in rt.app_elements():
+            t = (e.window_text() or '').strip()
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if e.is_visible() and rr.width > 0 and rr.left > 430 \
+                    and t in MANAGE_SECTIONS:
+                rows.append(t)
+        if rows:
+            opened = True
+            break
+        time.sleep(0.3)
+    return {'opened': opened, 'sections': sorted(set(rows)), 'rows': rows}
+
+
+def manage_section_items(rt, section: str, *, timeout: float = 6.0) -> list[str]:
+    """点通讯录管理窗里的分区行（如「标签」「最近群聊」），读右侧条目名。
+
+    只读导航：只点分区行本身（切换视图），不碰任何设置项/开关。"""
+    if section not in MANAGE_SECTIONS:
+        raise PanelError(f'未知分区: {section!r}')
+    target = None
+    for e in rt.app_elements():
+        if (getattr(e, 'role', '') or '').lower() == 'list item' \
+                and (e.window_text() or '').strip() == section and e.is_visible():
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if rr.width > 0 and rr.left > 430:
+                target = e
+    if target is None:
+        raise PanelUnavailable(f'通讯录管理窗里找不到分区 {section!r}（窗未开？）')
+    tr = target.rectangle()
+    rt.x11.click(tr.center.x, tr.center.y)
+    time.sleep(0.8)
+    deadline = time.time() + timeout
+    names: list[str] = []
+    while time.time() < deadline:
+        names = []
+        for e in _flat(rt):
+            t = (e.window_text() or '').strip()
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            # 只读分区内容列表行（排除窗框按钮/列头：最小化/昵称/搜索 等）
+            if e.is_visible() and (getattr(e, 'role', '') or '').lower() == 'list item' \
+                    and rr.width > 0 and rr.left >= 700 and t \
+                    and t not in MANAGE_SECTIONS and len(t) < 60:
+                if t not in names:
+                    names.append(t)
+        if names:
+            break
+        time.sleep(0.3)
+    return names
+
+
+def collapse_contact_manage(rt) -> dict:
+    """逐级收起通讯录管理窗三个分区（只点分区行本身，不碰设置项）。
+
+    Windows 同名函数：逐级收起 朋友权限/标签/最近群聊。返回点击报告。"""
+    done = []
+    for sec in MANAGE_SECTIONS:
+        try:
+            target = None
+            for e in rt.app_elements():
+                if (getattr(e, 'role', '') or '').lower() == 'list item' \
+                        and (e.window_text() or '').strip() == sec and e.is_visible():
+                    rr = e.rectangle()
+                    if rr.width > 0 and rr.left > 430:
+                        target = e
+            if target is not None:
+                rr = target.rectangle()
+                rt.x11.click(rr.center.x, rr.center.y)
+                time.sleep(0.5)
+                done.append(sec)
+        except Exception:
+            continue
+    return {'collapsed': done}
+
+
+def open_add_friend_panel(rt, *, load_delay: float = 1.0,
+                          timeout: float = 6.0) -> dict:
+    """打开「快捷操作」弹层并**只读 dump 条目**（不点任何条目）。
+
+    2026-12-06 Xfce 复测翻案：入口实测可开（原「吞点击 fail-closed」判定是
+    裸 X 输入层损坏时代的误判）。Windows 对应 `Navigator.open_add_friend_panel`
+    （打开添加好友窗口）；Linux 返回读取 dict（B 级偏差）。读完即 Esc 收起。"""
+    entry = _find_by_names(rt, ('快捷操作',))
+    if entry is None:
+        raise PanelUnavailable('找不到「快捷操作」入口')
+    r = entry.rectangle()
+    rt.x11.move(r.center.x, r.center.y)
+    time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)
+    deadline = time.time() + timeout
+    items: list[str] = []
+    while time.time() < deadline:
+        seen = []
+        for e in rt.app_elements():
+            t = (e.window_text() or '').strip()
+            if e.is_visible() and t and any(k in t for k in ADD_FRIEND_POPUP_ITEMS):
+                if t not in seen:
+                    seen.append(t)
+        if seen:
+            items = seen
+            break
+        time.sleep(0.3)
+    opened = bool(items)
+    if opened:
+        # 读完收起：点弹层外安全空白（menu.dismiss 同款约定，**不用 Esc** ——
+        # Esc 在微信里可能叠出退出登录框，守卫测试明令禁用）
+        from .menu import MENU_DISMISS_POINT
+        try:
+            rt.x11.click(*MENU_DISMISS_POINT)
+            time.sleep(0.3)
+        except Exception:
+            pass
+    return {'opened': opened, 'items': items}
+
+
 def search_friend(rt, friend: str, *, limit: int = 10, settle: float = 1.0) -> list[str]:
     '''在顶部搜索框里搜索并**只返回结果**（不选中、不回车、不打开会话）。
 
