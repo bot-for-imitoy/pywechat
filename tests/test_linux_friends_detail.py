@@ -175,12 +175,10 @@ class TestGetFriendsDetail(unittest.TestCase):
 
 class TestPlannedGuards(unittest.TestCase):
     def test_gated_and_parked_items_still_planned(self):
-        # 2026-12-07 更新：get_tags/get_recent_groups/open_add_friend_panel 已真机
-        # 翻案实现（Xfce 复测入口可开），从守卫名单移除；仍钉死的只有
-        # 政策闸门（check_new_friends=验新友）与入口真缺（open_chatfiles=4.13 无按钮）
+        # 2026-12-08 更新：open_chatfiles 也翻案实现（老板指路「更多」入口），
+        # 从守卫名单移除；仍钉死的只剩政策闸门（check_new_friends=验新友）
         from pyweixin.linux import compat
-        for name in ('WeChatAuto.Contacts.check_new_friends',
-                     'Navigator.open_chatfiles'):
+        for name in ('WeChatAuto.Contacts.check_new_friends',):
             spec = compat.get(name)
             self.assertEqual(spec.status, 'planned', name)
 

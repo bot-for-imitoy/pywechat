@@ -274,6 +274,68 @@ def collapse_contact_manage(rt) -> dict:
     return {'collapsed': done}
 
 
+def open_chatfiles(rt, *, timeout: float = 8.0) -> dict:
+    """打开「聊天文件」窗并读文件行（对应 Windows `Navigator.open_chatfiles`，
+    WeChatTools.py:1260：SideBar.More -> ChatFilesButton -> ChatFilesWindow）。
+
+    2026-12-08 老板 Windows 实测指路：入口**不在**聊天信息面板，而在侧栏底部
+    「更多」弹出菜单里的「聊天文件」——原「入口不存在」判定系查错面（旧探针
+    只查了聊天信息面板/主界面按钮）。菜单实测含：聊天文件/聊天记录管理/锁定/
+    意见反馈/设置。返回 `{'opened', 'rows': [文件行名...]}`。"""
+    more = None
+    for e in _flat(rt):
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() == '更多' and e.is_visible():
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if rr.width > 0 and (more is None or rr.top > more.rectangle().top):
+                more = e          # 侧栏底部那个「更多」（y 最大）
+    if more is None:
+        raise PanelUnavailable('找不到侧栏底部「更多」按钮')
+    mr = more.rectangle()
+    rt.x11.move(mr.center.x, mr.center.y)
+    time.sleep(0.3)
+    rt.x11.click(mr.center.x, mr.center.y)
+    deadline = time.time() + timeout
+    entry = None
+    while time.time() < deadline:
+        for e in _flat(rt):
+            if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                    and (e.window_text() or '').strip() == '聊天文件' and e.is_visible():
+                try:
+                    rr = e.rectangle()
+                except Exception:
+                    continue
+                if rr.width > 0:
+                    entry = e
+                    break
+        if entry is not None:
+            break
+        time.sleep(0.3)
+    if entry is None:
+        raise PanelUnavailable('「更多」菜单里找不到「聊天文件」入口')
+    er = entry.rectangle()
+    rt.x11.click(er.center.x, er.center.y)
+    while time.time() < deadline:
+        rows = []
+        for e in _flat(rt):
+            t = (e.window_text() or '').strip()
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if e.is_visible() and (getattr(e, 'role', '') or '').lower() == 'list item' \
+                    and rr.width > 0 and rr.left > 350 and t:
+                if t not in rows:
+                    rows.append(t)
+        if rows:
+            return {'opened': True, 'rows': rows}
+        time.sleep(0.4)
+    return {'opened': False, 'rows': []}
+
+
 def open_add_friend_panel(rt, *, load_delay: float = 1.0,
                           timeout: float = 6.0) -> dict:
     """打开「快捷操作」弹层并**只读 dump 条目**（不点任何条目）。

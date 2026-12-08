@@ -274,10 +274,14 @@ class TestRegistryS3C(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(compat.get(name).status, 'implemented')
 
-    def test_manage_still_planned(self):
+    def test_manage_now_implemented(self):
+        # 2026-12-07 翻案：通讯录管理入口实测可开（原「入口未开放」=输入损坏误判），
+        # collapse_contact_manage 已真机落地 -> 守卫翻面钉死"已实现且非桩"
         from pyweixin.linux import compat
+        from tests.test_linux_parity import resolve
         spec = compat.get('Tools.collapse_contact_manage')
-        self.assertEqual(spec.status, 'planned')   # 无入口，不冒充已完成
+        self.assertEqual(spec.status, 'implemented')
+        self.assertFalse(hasattr(resolve(spec.name), '_linux_spec'))
 
 
 if __name__ == '__main__':

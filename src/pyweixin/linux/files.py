@@ -311,3 +311,62 @@ def reconcile(library: 'FileLibrary', names: Iterable[str]) -> dict:
     unlisted = sorted(set(local) - set(wanted))
     return {'matched': matched, 'missing_locally': missing,
             'unlisted_locally': unlisted}
+
+def _copy_chatfiles(rt, target_folder: str, friend: str = None,
+                    number: int = None) -> list:
+    """聊天文件窗（侧栏「更多」->「聊天文件」）行名 -> 从 where_chatfiles_folder
+    目录树里按文件名拷贝落盘（对应 Windows save_chatfiles/export_recent_files
+    的 chatfile_dir+window 双源做法）。只读拷贝，不改客户端状态。"""
+    import os
+    import shutil
+    from . import panels
+    from .paths import resolve as _resolve
+    info = panels.open_chatfiles(rt)
+    rows = info.get('rows') or []
+    names = []
+    for r in rows:
+        first = (r or '').strip().split('\n')[0].split(' ')[0].strip()
+        if not first or '设置' in first or '管理' in first:
+            continue
+        if friend and friend not in r:
+            continue
+        if first not in names:
+            names.append(first)
+    if number:
+        names = names[:int(number)]
+    p = _resolve()
+    if p is None:
+        from .errors import ExportTargetError
+        raise ExportTargetError('[not_found] 解析不到当前账号的聊天文件目录')
+    root = p.chatfiles_folder
+    os.makedirs(target_folder, exist_ok=True)
+    saved = []
+    for nm in names:
+        for dirpath, _dirs, files in os.walk(root):
+            if nm in files:
+                dst = os.path.join(target_folder, nm)
+                shutil.copy2(os.path.join(dirpath, nm), dst, follow_symlinks=False)
+                saved.append(dst)
+                break
+    return saved
+
+
+def save_chatfiles(rt, friend: str, number: int, target_folder: str = None) -> list:
+    """导出与某好友/群聊的聊天文件（对应 Windows `Files.save_chatfiles`）。
+
+    文件直接来自磁盘聊天文件目录（按窗内行名对齐），过期未下载的自然缺失。
+    target_folder 缺省时按 Windows 行为落 cwd 子目录。"""
+    import os
+    if target_folder is None:
+        target_folder = os.path.join(os.getcwd(), 'save_chatfiles聊天文件保存')
+    return _copy_chatfiles(rt, target_folder, friend=friend, number=number)
+
+
+def export_recent_files(rt, target_folder: str = None) -> list:
+    """导出最近聊天文件（对应 Windows `Files.export_recent_files`）。
+
+    同 save_chatfiles 内核，不限定好友。"""
+    import os
+    if target_folder is None:
+        target_folder = os.path.join(os.getcwd(), 'export_recent_files最近聊天文件保存')
+    return _copy_chatfiles(rt, target_folder)

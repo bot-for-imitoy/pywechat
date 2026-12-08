@@ -996,3 +996,72 @@ class TestSaveNotesDegraded(unittest.TestCase):
         from pyweixin.linux.exporter import ExportTargetError
         with self.assertRaises(ExportTargetError):
             C._save_notes_degraded(FakeRt([]), '/tmp/不存在的文件夹-xyz')
+
+
+class TestOpenChatfiles(unittest.TestCase):
+    """open_chatfiles：侧栏「更多」->「聊天文件」（2026-12-08 翻案实现）。"""
+
+    def _env(self):
+        more = FakeEl('button', '更多', Rect(213, 896, 36, 36))
+        els = [more]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            if (x, y) == (more.rectangle().center.x, more.rectangle().center.y):
+                els.append(FakeEl('button', '聊天文件', Rect(254, 747, 120, 32)))
+            elif els and (x, y) == (254+60, 747+16):
+                els.append(FakeEl('list item', '报告.pdf 天枰座 ', Rect(510, 485, 300, 60)))
+        rt.x11.click = click
+        return rt
+
+    def test_opens_and_reads_rows(self):
+        from pyweixin.linux import panels as P
+        rt = self._env()
+        out = P.open_chatfiles(rt, timeout=1.5)
+        self.assertTrue(out['opened'])
+        self.assertIn('报告.pdf 天枰座', out['rows'][0])
+
+    def test_missing_more_raises(self):
+        from pyweixin.linux import panels as P
+        rt = FakeRt([])
+        rt.x11 = CountingX11()
+        with self.assertRaises(P.PanelUnavailable):
+            P.open_chatfiles(rt, timeout=0.4)
+
+
+class TestChatfilesExport(unittest.TestCase):
+    """save_chatfiles/export_recent_files：窗内行名+磁盘双源拷贝（只读）。"""
+
+    def test_export_copies_matching_files(self):
+        import tempfile, os
+        from pyweixin.linux import files as FL
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            open(os.path.join(src, '报告.pdf'), 'wb').write(b'x')
+            open(os.path.join(src, '无关.txt'), 'wb').write(b'y')
+            def fake_open(rt):
+                return {'opened': True, 'rows': ['报告.pdf 天枰座 ', '压缩文件', '文件管理']}
+            import unittest.mock as mock
+            class P:
+                chatfiles_folder = src
+            with mock.patch('pyweixin.linux.panels.open_chatfiles', fake_open), \
+                 mock.patch('pyweixin.linux.paths.resolve', lambda *a, **k: P()):
+                out = FL.export_recent_files(None, dst)
+            self.assertEqual([os.path.basename(x) for x in out], ['报告.pdf'])
+            self.assertTrue(os.path.exists(os.path.join(dst, '报告.pdf')))
+
+    def test_save_chatfiles_filters_by_friend_and_number(self):
+        import tempfile, os, unittest.mock as mock
+        from pyweixin.linux import files as FL
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            open(os.path.join(src, 'a.pdf'), 'wb').write(b'x')
+            open(os.path.join(src, 'b.pdf'), 'wb').write(b'y')
+            def fake_open(rt):
+                return {'opened': True, 'rows': ['a.pdf 天枰座 ', 'b.pdf 群友 ']}
+            class P:
+                chatfiles_folder = src
+            with mock.patch('pyweixin.linux.panels.open_chatfiles', fake_open), \
+                 mock.patch('pyweixin.linux.paths.resolve', lambda *a, **k: P()):
+                out = FL.save_chatfiles(None, '天枰座', 5, dst)
+            self.assertEqual([os.path.basename(x) for x in out], ['a.pdf'])

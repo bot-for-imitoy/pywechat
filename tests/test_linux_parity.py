@@ -146,8 +146,9 @@ class TestGrading(unittest.TestCase):
 
     def test_planned_stub_reason(self):
         # 用一个仍然是 planned 的名字（历史样本 pull_messages/save_media/message_chain/
-        #     post_moments 全都被实现掉了——这就是推进的证明；现用守卫钉死的 open_chatfiles）
-        spec = compat.get('Navigator.open_chatfiles')   # TestPlannedGuards 钉死，样本稳定
+        #     post_moments/open_chatfiles 全都被实现掉了——这就是推进的证明；
+        #     现用 open_search：搜一搜窗函数，未排期，长期稳定）
+        spec = compat.get('Navigator.open_search')
         self.assertEqual(spec.status, 'planned')
         with self.assertRaises(NotImplementedError) as ctx:
             resolve(spec.name)('张三', 10)

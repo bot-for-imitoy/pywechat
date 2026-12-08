@@ -512,7 +512,8 @@ class TestRuntimeDisplayPinning(unittest.TestCase):
                 created['display'] = display
                 super().__init__(display=display, **kw)
         import unittest.mock as mock
-        with mock.patch.object(drv, 'LinuxBackend', Spy):
+        with mock.patch.object(drv, 'LinuxBackend', Spy), \
+             mock.patch.object(drv, 'AtspiSession', lambda *a, **k: object()):
             rt = Runtime(config=RuntimeConfig(display=':97'))
             _ = rt.driver
         self.assertEqual(created['display'], ':97')
@@ -527,7 +528,8 @@ class TestRuntimeDisplayPinning(unittest.TestCase):
                 created['display'] = display
                 super().__init__(display=display, **kw)
         import unittest.mock as mock
-        with mock.patch.object(drv, 'LinuxBackend', Spy):
+        with mock.patch.object(drv, 'LinuxBackend', Spy), \
+             mock.patch.object(drv, 'AtspiSession', lambda *a, **k: object()):
             rt = Runtime(config=RuntimeConfig())
             _ = rt.driver
         self.assertEqual(created['display'], os.environ.get('DISPLAY') or ':99')

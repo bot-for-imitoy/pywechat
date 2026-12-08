@@ -13,6 +13,23 @@
 不可用就抛 `AtspiUnavailable`。
 '''
 import os, sys, unittest
+
+def _display_reachable() -> bool:
+    """X 显示可达性预检：libatspi 在显示不可达时会 **abort**（SIGABRT，except
+    接不住），必须在构造 AtspiSession 前跳过（2026-12-08 教训）。"""
+    import os
+    import subprocess
+    d = os.environ.get('DISPLAY', '')
+    if not d:
+        return False
+    try:
+        subprocess.run(['xdotool', 'getdisplaygeometry'], capture_output=True,
+                       timeout=3, env={**os.environ})
+        return True
+    except Exception:
+        return False
+
+
 from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
@@ -50,6 +67,8 @@ class TestBusProbe(unittest.TestCase):
         """**核心断言**：总线不可用时抛 AtspiUnavailable，不能 abort。"""
         with mock.patch.object(A, 'bus_available', lambda: (False, '模拟无总线')), \
                 mock.patch.object(A, 'ensure_bus_env', lambda: (False, '模拟无总线')):
+            if not _display_reachable():
+                self.skipTest('X 显示不可达（libatspi 会 abort），跳过实况抽查')
             sess = A.AtspiSession()
             with self.assertRaises(A.AtspiUnavailable) as ctx:
                 sess.applications()
@@ -58,6 +77,8 @@ class TestBusProbe(unittest.TestCase):
     def test_snapshot_also_guarded(self):
         with mock.patch.object(A, 'bus_available', lambda: (False, '模拟无总线')), \
                 mock.patch.object(A, 'ensure_bus_env', lambda: (False, '模拟无总线')):
+            if not _display_reachable():
+                self.skipTest('X 显示不可达（libatspi 会 abort），跳过实况抽查')
             sess = A.AtspiSession()
             with self.assertRaises(A.AtspiUnavailable):
                 sess.snapshot('wechat')

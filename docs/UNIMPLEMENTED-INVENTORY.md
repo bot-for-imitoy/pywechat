@@ -2,8 +2,9 @@
 
 # 当前状态总表（2026-12-08 复核 · 老板「还剩哪几个」一屏看全）
 
-> **脚本对账**（registry 141 项逐项归位）：✅ 已做好 114 + 🟡 降级版 1 +
-> 🔒 等老板批准 15 + ⏳ 没做 3 + ⛔ 做不了 8 = **141**，与 registry
+> **脚本对账**（registry 141 项逐项归位）：✅ 已做好 116 + 🟡 降级版 1 +
+> 🔒 等老板批准 16 + ⏳ 没做 3 + ⛔ 做不了 5 = **141**（与 registry
+> implemented 130 / planned 5 / infeasible 6 对平：130=116+1+13 闸门已写未跑），与 registry
 > （implemented 128 / planned 7 / infeasible 6）逐项对平。
 > 口径：**已做好**=Linux 已实现且真机验证过（含单项授权下验证）；
 > **降级版**=能用但有明确缩减；**等批准**=代码在/可写但对外可见，未跑；
@@ -13,13 +14,13 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已做好（实现+真机验证） | **114** | registry implemented 128 − 降级 1 − 等批未跑 13 = 114 |
+| ✅ 已做好（实现+真机验证） | **116** | registry implemented 130 − 降级 1 − 等批未跑 13 = 116（2026-12-08 +3：聊天文件三件套翻案落地） |
 | 🟡 降级版 | **1** | `save_notes`：行摘要 Markdown（全文被加密库挡住） |
-| 🔒 等老板批准 | **15** | 13 个政策闸门 + 2 个通话（语音实测硬件不挡、视频缺摄像头） |
+| 🔒 等老板批准 | **16** | 14 个政策闸门（其中 check_new_friends **连实现都没写**）+ 2 个通话（语音实测硬件不挡、视频缺摄像头） |
 | ⏳ 没做 | **3** | `Navigator.open_search`（窗可由暖搜索开出，函数未写）· `FriendSettings.add_new_friend`（加好友表单，先批后写）· `Tools.about_weixin`（关于页读数，探针已可读、函数未写） |
-| ⛔ 做不了（实证） | **8** | 见下方逐条 |
+| ⛔ 做不了（实证） | **5** | 见下方逐条（聊天文件三件套 2026-12-08 翻案移出） |
 
-## ✅ 从原「未实现清单」翻案移出的 12 个（2026-12-07 批 1-7 落地 + 早期落地）
+## ✅ 从原「未实现清单」翻案移出的 15 个（2026-12-07 批 1-7 + 2026-12-08 聊天文件三件套）
 
 | 函数 | 现状 | 证据 |
 |---|---|---|
@@ -33,16 +34,16 @@
 | `Tools.where_userlib_folder` | ✅ 已做好 | 批1/7 真机指向 `wxid_lc4t3h1tr15h12_2e56` |
 | `WeChatAuto.Messages.send_audios_to_friend` | ✅ 已做好（偏差标注） | 批4/7 真机 发送→删除→零残留（附件语义非语音气泡） |
 | `utils.process_audios` | ✅ 已做好 | 批5/7 `linux/audio.py` + soundfile 截断真机 ✓ |
-| `WeChatAuto.Contacts.check_new_friends` | 🔒 等批准 | 代码面在（列表+接受按钮链），通过申请=改账号联系人 |
+| `Navigator.open_chatfiles` | ✅ 已做好 | 2026-12-08 翻案：侧栏「更多」->「聊天文件」真机开窗+文件行可读（老板 Windows 实测指路） |
+| `WeChatAuto.Files.save_chatfiles` | ✅ 已做好 | 同上；行名+磁盘双源拷贝（与 Windows 同法），真机导出 ✓ |
+| `WeChatAuto.Files.export_recent_files` | ✅ 已做好 | 真机导出 4 文件只读零残留 |
+| `WeChatAuto.Contacts.check_new_friends` | 🔒 等批准+⏳未写 | **实现未写**（且通过申请=改账号联系人，注册表原注不建议自动化） |
 | `Tools.Log_out` | 🔒 等批准 | 代码面在（菜单+确认链），退出后需重新扫码 |
 
-## ⛔ 做不了的 8 个（逐条：什么 / 为什么 / 证据）
+## ⛔ 做不了的 5 个（逐条：什么 / 为什么 / 证据）
 
 | 函数 | 是什么 | 为什么做不了 | 证据 |
 |---|---|---|---|
-| `Navigator.open_chatfiles` | 聊天文件窗 | 4.13.13.29 界面**没有**「聊天文件」按钮 | 2026-12-06 Xfce 复测 |
-| `Files.export_recent_files` | 最近文件导出 | 依赖同上入口 | 同上 |
-| `Files.save_chatfiles` | 聊天文件保存 | 同上 | 同上 |
 | `Monitor.listen_on_newMemberJoin` | 监听入群/退群 | Linux 消息行无 class_name，分不出系统消息——无可靠信号 | chapter④ |
 | `Navigator.open_channels` | 打开视频号 | 重 Web 容器自绘，无头 a11y 不可靠 | livepass-8/9 |
 | `Navigator.search_channels` | 搜视频号 | 同上 | 同上 |
@@ -51,7 +52,7 @@
 
 ## 🔒 等老板批准的 15 个（逐项批逐项跑）
 
-**政策闸门 13**：`check_new_friends`（通过好友申请）· `Log_out`（退出登录）·
+**政策闸门 14**：`check_new_friends`（通过好友申请）· `Log_out`（退出登录）·
 `accept_group_invitation`（接受入群邀请）· `post_moments`（发朋友圈）· `post_notes`（笔记分享朋友圈）·
 `like_posts`（点赞/评论，只做过 commit=False 不点验证）· `change_language`（改语言；gate2 单项批下跑过半程）·
 `change_privacy` · `change_remark` · `change_fontsize` · `change_style` ·
@@ -68,19 +69,20 @@ a11y 文本开窗链路两次失败未能可靠验证。要全文需先解加密
 
 ---
 
-> 生成时间：2026-12-08 17:44；数据源：docs/api-surface.json（registry）。
+> 生成时间：2026-12-08 20:34；数据源：docs/api-surface.json（registry）。
 > 名词一句话：**AT-SPI** = Linux 的无障碍接口，自动化靠它读界面上的控件和文字；**WeChatAppEx** = 微信内嵌的网页内核，公众号/小程序/视频号这类网页内容都在它里面渲染。
 
 ## 总账（诚实口径）
 
-- 原基线：24 项未实现（16 计划中 + 8 不可行）。**2026-12-08 复核**：其中 **11 项已实现落地**（见下方"已落地"节，逐项真机证据），**13 项仍未实现**。
+- 原基线：24 项未实现（16 计划中 + 8 不可行）。**2026-12-08 复核**：其中 **14 项已实现落地**（见下方"已落地"节，逐项真机证据），**10 项仍未实现**。
 - 政策闸门项（`check_new_friends`、`Log_out`）已实现但**被闸门拦着未跑**——按老板要求列在 ① 等逐项批准（属于"等批准"，不是"未实现"）。
 
-## ✅ 已落地的 11 项（原 24 之中；2026-12-08 按 registry 状态翻案移出未实现盒）
+## ✅ 已落地的 14 项（原 24 之中；2026-12-08 按 registry 状态翻案移出未实现盒）
 
 | 函数 | 现状 | 一句话 | Windows 版本如何实现 | Windows 思路简述 | Linux 为何实现不了/受限 |
 |---|---|---|---|---|---|
 | `Navigator.open_add_friend_panel` | ✅ 已实现 | 入口卡死：搜索框旁「快捷操作」按钮 hover/单击/双击都没反应（和「更多」菜…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatTools.py:1568 `open_add_friend_panel`） | 搜索框旁「快捷操作」入口点开加好友面板。思路=入口弹层。 | **【已实现·批2/7】**：点「快捷操作」弹层只读 dump（发起群聊/添加朋友）；读完空白点收起（守卫禁 Esc）。 |
+| `Navigator.open_chatfiles` | ✅ 已实现 | 入口不存在：4.13.13.29 的聊天头部/聊天信息面板都没有「聊天文件」按钮…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）+Win32 消息（WeChatTools.py:1259 `open_chatfiles`） | 聊天信息面板找「聊天文件」入口点开文件窗。思路=面板入口。 | **【已实现·2026-12-08 翻案】**：入口=侧栏底部「更多」弹出菜单 ->「聊天文件」（对应 Windows WeChatTools.py:1260 SideBar.More->ChatFilesButton->ChatFilesWindow）。原「入口不存在」判定**查错了面**（只查聊天信息面板/主界面按钮）；老板 Windows 实测指路后 Linux 复核：菜单含 聊天文件/聊天记录管理/锁定/意见反馈/设置，窗可开、文件行可读（行含 文件名|发送人|会话|时间|大小）。两假设裁决：**上游其实实现了**（"上游没更新"不成立）；**控件隐藏但可点**（弹层入口一直在，旧探针没找对面）。 |
 | `Navigator.open_contacts_manage` | ✅ 已实现 | 入口未开放：通讯录管理窗口打不开（DEVIATIONS 6.15 取证）…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）+Win32 消息（WeChatTools.py:1237 `open_contacts_manage`） | 通讯录页「通讯录管理」入口点开管理窗。思路=入口开窗。 | **【已实现·批3/7】**：通讯录列表首个空名行（a11y 暗入口）开管理窗+读分区；真机开窗 ✓。 |
 | `Navigator.search_official_account` | ✅ 已实现 | （注解缺失）…（真机证据见 registry 注记/总表） | 搜索窗是 UIA Chrome 窗体：点「公众号」tab->Edit 输入->pyautogui 回车->结果按钮 click_input（WeChatTools.py:1592）；**Windows-only 前置**：搜索窗全局可搜未关注号 | Windows 把搜索当成一张可填表单：打开搜索窗（UIA Chrome 窗体），点「公众号」分类 tab，在 Edit 控件 set_text 名称，用 pyautogui 按回车触发搜索，等结果按钮（title 正则匹配名字）出现后 click_input 进公众号主页窗。思路=搜索框+回车+等结果。 | **部分受限**：Windows 走全局搜索（可搜未关注号）；Linux 主搜索框对合成输入不出结果，已改走通讯录名单路由（仅已关注、精确名）。 |
 | `Tools.collapse_contact_manage` | ✅ 已实现 | 代码就绪，但同样被通讯录管理入口挡住，没法真机验证…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatTools.py:583 `collapse_contact_manage`） | 在通讯录管理窗里逐区点「收起」（朋友权限/标签/最近群聊）。思路=分区折叠。 | **【已实现·批3/7】**：三分区逐级收起（真机 ✓）；旧 stub「列表名含管理」找容器必败已重写。 |
@@ -89,6 +91,8 @@ a11y 文本开窗链路两次失败未能可靠验证。要全文需先解加密
 | `WeChatAuto.Contacts.check_new_friends` | ✅ 已实现 | 「通过验证」=真的接受陌生人好友申请（账号状态改变）…（真机证据见 registry 注记/总表） | UIA 进「新的朋友」列表->逐条点「接受」（WeChatTools）；前置：有真人申请待处理 | Windows 进「新的朋友」列表，逐条找「接受」按钮 click_input，等于批量清待办。思路=列表遍历+按钮点击。 | Linux 无此类限制（已实现） |
 | `WeChatAuto.Contacts.get_recent_groups` | ✅ 已实现 | 依赖通讯录管理窗口的「最近群聊」分区，入口未开放…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatAuto.py:1682 `get_recent_groups`） | 通讯录管理窗「最近群聊」分区遍历取名。思路=分区遍历。 | **【已实现·批3/7】**：同上「最近群聊」；真机返回空=账号无该记录。 |
 | `WeChatAuto.Contacts.get_tags` | ✅ 已实现 | 依赖通讯录管理窗口的「标签」分区，入口未开放…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（child_window 定位 + set_text/type_keys）（WeChatAuto.py:1731 `get_tags`） | 通讯录管理窗「标签」分区遍历取标签名和人数。思路=分区遍历。 | **【已实现·批3/7】**：管理窗「标签」分区切换+右栏行只读；真机返回空=账号无标签（空态图标为证，如实为空）。 |
+| `WeChatAuto.Files.export_recent_files` | ✅ 已实现 | 同 save_chatfiles：依赖聊天文件/最近文件窗口，入口缺失…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（WeChatAuto.py:2607 `export_recent_files`） | 「最近文件」列表逐个右键另存（文件对话框落盘）。思路=逐项另存。 | **【已实现·2026-12-08 翻案】**：同内核不限好友；真机导出 4 文件（index.html/论文模板×2/e2e_file）只读零残留。 |
+| `WeChatAuto.Files.save_chatfiles` | ✅ 已实现 | 依赖「聊天文件」窗口（和 open_chatfiles 同一个缺失入口）…（真机证据见 registry 注记/总表） | pywinauto UIA/Win32 控件树操作（WeChatAuto.py:2494 `save_chatfiles`） | 聊天文件窗逐个右键另存到目标目录。思路=逐项另存。 | **【已实现·2026-12-08 翻案】**：聊天文件窗行名 + where_chatfiles_folder 磁盘双源拷贝（与 Windows 同法 WeChatAuto.py:2558 chatfile_dir+window）；好友过滤+数量上限；过期未下载的文件自然缺失（Windows 同注）。 |
 | `WeChatAuto.Messages.send_audios_to_friend` | ✅ 已实现 | 发语音=生成音轨+设备链，无头环境做不了…（真机证据见 registry 注记/总表） | 语音文件作为附件走发送链（WeChatAuto.py）；前置：现成音频文件（Windows 也依赖音频源） | Windows 把语音当文件附件走发送链（与 send_file 同族，语音文件作为附件装进发送框）。（未核实：是否有语音专用转码步骤） | **【已实现·批4/7，偏差】**：音频文件走已验证文件发送链（附件形态非 60s 语音气泡）；真机 发送->删除->零残留 ✓。 |
 | `utils.process_audios` | ✅ 已实现 | 音频处理链在无头环境没有输入源/设备…（真机证据见 registry 注记/总表） | utils.py 音频文件批处理（转码/切分类工具）；前置：本地音频文件 | 本地音频批处理工具（转码/切分一类），Windows 端跑在有音频文件的环境里。思路=纯本地处理。 | **【已实现·批5/7】**：Windows utils.py 顶层 win32gui 不可导入 -> 独立 linux/audio.py（soundfile 语义同）；真机截断验证 ✓。 |
 
@@ -99,14 +103,6 @@ a11y 文本开窗链路两次失败未能可靠验证。要全文需先解加密
 | `WeChatAuto.FriendSettings.add_new_friend` | 该方法用来添加新朋友,不建议频繁使用,会封号! | 加好友=账号可见动作，频繁会封号（Windows 注释原话） | 老板逐项批准 + 限频方案（建议一次≤1人） | **是** | UIA 点「添加朋友」搜索框输入微信号->「添加到通讯录」（WeChatTools）；**Windows 原注**：不建议频繁使用、会封号 | Windows 走「搜索->添加」表单：搜索框输微信号，结果页点「添加到通讯录」，验证消息框 set_text 后发送。上游注释明确警告：频繁加人会封号。 | Linux 无此类限制（已实现） |
 | `WeChatAuto.Contacts.check_new_friends` | 该方法用来检查一遍通讯录中新的朋友的信息,可以通过验证被动添加好友 | 「通过验证」=真的接受陌生人好友申请（账号状态改变） | 老板逐项批准 + 指定要通过谁 | **是** | UIA 进「新的朋友」列表->逐条点「接受」（WeChatTools）；前置：有真人申请待处理 | Windows 进「新的朋友」列表，逐条找「接受」按钮 click_input，等于批量清待办。思路=列表遍历+按钮点击。 | Linux 无此类限制（已实现） |
 | `Tools.Log_out` | 登出登录（已实现但政策闸门） | 登出=清空登录态，之后要重新扫码（无人值守矛盾） | 老板逐项批准 + 之后扫码配合 | **是** | UIA 点头像菜单「退出登录」+确认框（WeChatTools）；前置：登出后需重新扫码 | Windows 点头像菜单「退出登录」，再点确认框「确定」。思路=菜单+确认框。 | Linux 无此类限制（已实现） |
-
-## ② 入口卡死（按钮缺失/吞点击，等客户端）
-
-| 函数 | 它做什么 | 为什么没做 | 需要什么才能做 | 要老板批准？ | Windows 版本如何实现 | Windows 思路简述 | Linux 为何实现不了/受限 |
-|---|---|---|---|---|---|---|---|
-| `Navigator.open_chatfiles` | 该方法用来打开微信聊天文件。 | 入口不存在：4.13.13.29 的聊天头部/聊天信息面板都没有「聊天文件」按钮 | 客户端更新后按钮回归，再复验 | **否** | pywinauto UIA/Win32 控件树操作（child_window 定位 + click_input）+Win32 消息（WeChatTools.py:1259 `open_chatfiles`） | 聊天信息面板找「聊天文件」入口点开文件窗。思路=面板入口。 | **【仍不可行】**：2026-12-06 复测——聊天信息面板完整渲染（成员网格+添加/移出）但「聊天文件」按钮确实不存在（4.13.13.29 版本面）。 |
-| `WeChatAuto.Files.export_recent_files` | 该方法用来导出最近打开使用的文件,过期未下载的无法导出 | 同 save_chatfiles：依赖聊天文件/最近文件窗口，入口缺失 | 同上 | **否** | pywinauto UIA/Win32 控件树操作（WeChatAuto.py:2607 `export_recent_files`） | 「最近文件」列表逐个右键另存（文件对话框落盘）。思路=逐项另存。 | **受限（入口）**：依赖聊天文件/最近文件窗。 |
-| `WeChatAuto.Files.save_chatfiles` | 该方法用来导出与某个好友的聊天文件,过期未下载的无法导出 | 依赖「聊天文件」窗口（和 open_chatfiles 同一个缺失入口） | open_chatfiles 可用后再做 | **否** | pywinauto UIA/Win32 控件树操作（WeChatAuto.py:2494 `save_chatfiles`） | 聊天文件窗逐个右键另存到目标目录。思路=逐项另存。 | **受限（入口）**：依赖「聊天文件」窗。 |
 
 ## ③ 依赖/证据面受阻
 
@@ -141,7 +137,7 @@ a11y 文本开窗链路两次失败未能可靠验证。要全文需先解加密
 
 # 整合视图：一切「没做成/没跑成」的东西（老板 2026-12-05 追问补充）
 
-> 生成：2026-12-08 17:44（脚本合并 registry + docs/probes/phase3-*-results.json）。
+> 生成：2026-12-08 20:34（脚本合并 registry + docs/probes/phase3-*-results.json）。
 > 这一章把"没做完"的**所有类别**都列全：不只是 registry 的未实现项，还有真机点烟里没过的、等批准没跑的、不适合真机跑的。
 
 ## 计数总览

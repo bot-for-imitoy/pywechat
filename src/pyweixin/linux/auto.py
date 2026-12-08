@@ -941,6 +941,14 @@ class Navigator:
         return panels.open_add_friend_panel(_rt())
 
     @staticmethod
+    def open_chatfiles(is_maximize=None, window_maximize=None, close_weixin=None):
+        """打开「聊天文件」窗并读文件行（对应 Windows WeChatTools.py:1260）。
+
+        2026-12-08 老板 Windows 实测指路后翻案：入口在侧栏底部「更多」弹出
+        菜单的「聊天文件」（不在聊天信息面板）。返回 `{'opened', 'rows'}`。"""
+        return panels.open_chatfiles(_rt())
+
+    @staticmethod
     def open_contacts_manage(is_maximize=None, close_weixin=None):
         """打开「通讯录管理」窗并只读读分区（2026-12-06 翻案：入口可开）。"""
         return panels.open_contacts_manage(_rt())
@@ -1277,6 +1285,20 @@ class Contacts:
 @compat.finalize
 class Files:
     """文件发送与导出。"""
+
+    @staticmethod
+    def save_chatfiles(friend: str, number: int, target_folder: str = None,
+                       is_maximize=None, close_weixin=None):
+        """导出与某好友/群聊的聊天文件（2026-12-08 翻案实现：入口=侧栏「更多」）。"""
+        from . import files as _f
+        return _f.save_chatfiles(_rt(), friend, number, target_folder)
+
+    @staticmethod
+    def export_recent_files(target_folder: str = None,
+                            is_maximize=None, close_weixin=None):
+        """导出最近聊天文件（同上入口；只读拷贝）。"""
+        from . import files as _f
+        return _f.export_recent_files(_rt(), target_folder)
 
     @staticmethod
     def export_wxfiles(year=None, month=None, target_folder: str = '',
@@ -1916,6 +1938,8 @@ def _utils_At_all(main_window=None):
     return mention.send_at_all(rt, _friend_from(main_window))
 
 
+from .audio import process_audios as _utils_process_audios
+utils.process_audios = _utils_process_audios   # 真身（Windows utils.py win32gui 不可导入 -> linux/audio.py）
 utils.get_focused_element = _utils_get_focused_element
 utils.At = _utils_At
 utils.At_all = _utils_At_all

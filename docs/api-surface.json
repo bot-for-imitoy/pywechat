@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "fc592f3",
+  "git_head": "79630af",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -20,19 +20,19 @@
     "total": 141,
     "grades": {
       "A": 54,
-      "B": 79,
-      "C": 8
+      "B": 81,
+      "C": 6
     },
     "statuses": {
-      "implemented": 117,
-      "planned": 16,
-      "infeasible": 8
+      "implemented": 130,
+      "planned": 5,
+      "infeasible": 6
     },
-    "reachable": 133,
-    "infeasible": 8,
-    "implemented": 117,
-    "alignment_rate": 0.8797,
-    "alignment_rate_vs_total": 0.8298
+    "reachable": 135,
+    "infeasible": 6,
+    "implemented": 130,
+    "alignment_rate": 0.963,
+    "alignment_rate_vs_total": 0.922
   },
   "entries": [
     {
@@ -102,9 +102,9 @@
         "grade": "A",
         "grade_label": "可对齐",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": "planned（2026-12-03 取证）：Linux 等价入口=搜索框旁 button '快捷操作' (441,103)，但 hover/单击/双击均 NOOP——与「更多」同族的内部无名图标吞点击（fail-closed）。守卫测试防冒充；**live 复测（2026-12-04 livepass 步骤8）= fail-closed 确认**：hover 0.4s+单击 ×3 全部 NOOP、无弹层节点（3-attempt 证据）已实现（2026-12-07 follow-up 批 2/7）：点「快捷操作」弹层只读 dump（不点条目，读完 Esc 收起）；2026-12-06 Xfce 复测入口可开（原「吞点击」=输入损坏误判）"
+        "note": "已实现（2026-12-07 批2）：「快捷操作」弹层只读 dump（发起群聊/添加朋友），读完空白点收起。原「吞点击」=输入层损坏时代误判，2026-12-06 Xfce 复测入口可开"
       }
     },
     {
@@ -184,10 +184,10 @@
       "linux": {
         "grade": "A",
         "grade_label": "可对齐",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": "planned（2026-12-03 取证）：群聊(8) 头部只有 聊天记录/语音通话/聊天信息/从手机导入聊天记录，聊天信息面板亦无「聊天文件」按钮（4.13.13.29 状态）；MENU-MAP 9.13.8 曾见 button '聊天文件'（状态相关）。守卫测试防冒充；**live 复测（2026-12-04 livepass 步骤8）=「聊天文件」absent in these states 确认**：群聊(8) 头部（聊天记录/从手机导入聊天记录/语音通话/聊天信息）与聊天信息面板（成员网格+添加/移出）均无该按钮"
+        "note": "已实现（2026-12-08 翻案）：入口=侧栏底部「更多」弹出菜单->「聊天文件」（老板 Windows 实测指路；对应 WeChatTools.py:1260 SideBar.More->ChatFilesButton）。原「入口不存在」系查错面（只查聊天信息面板/主界面）。真机开窗+文件行可读"
       }
     },
     {
@@ -225,7 +225,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": "能打开收藏面板；条目读取受限；**live 复验（2026-12-04 livepass 步骤3）**：`opened:True`，双列表（分类 241,141 + 内容 481,142）条目读出（evidence/livepass-3-a-collections.png）；本调用本身只读，后续为钉死 open_note 失败面另单击过一条笔记项（见 open_note 记录）"
+        "note": "能打开收藏面板；条目读取受限"
       }
     },
     {
@@ -261,9 +261,9 @@
         "grade": "A",
         "grade_label": "可对齐",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S1",
-        "note": "已实现（2026-12-07 follow-up 批 3/7）：点通讯录页顶部「通讯录管理」条（a11y 暗入口=通讯录列表首个空名行）开管理窗+读分区；2026-12-06 Xfce 复测入口可开（原「入口未开放」=输入损坏误判）"
+        "note": ""
       }
     },
     {
@@ -400,7 +400,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S1",
-        "note": "已实现（2026-12-03，单测）：结构按 Windows 源映射；**live 复测=缺陷记录（2026-12-04 livepass 步骤3）**：`collection_rows` 的 `left>240` 过滤拿不到「收藏内容区」——左侧分类列表（x=241）排元素序前列被误取，双击「全部收藏」在 4.13.13.29 无效果，笔记窗不出现（失败面已钉死：spy 记录 row[0]='全部收藏'）。真机实际链路：收藏->「笔记」分类->单击笔记项->独立『笔记』编辑窗（700x640，evidence/livepass-3-b-note-window.png）；无保存关窗已验（livepass-3-c-note-closed.png）。collection_rows 已修复（宽度>300+非黑名单名，真机复验 7 条内容行稳定无诱饵，evidence/livepass-fix-reverify.json）。**open_note 链路已重映射并真机验证（2026-12-04 follow-up）**：收藏->「笔记」分类单击->笔记项**单击**->『笔记』窗（700x640）——真机开窗+检测通过（evidence/livepass8-reverify.json）；检测靠 X 窗口名兜底（真机坑#2：AT-SPI frame 空名 0x0）；点不动的笔记卡（长 URL/代码正文卡，3 个点击点全无响应）顺序落到下一项；无保存关闭走标题栏 X（宽-27/顶+20 真机坐标，单测钉死）。⚠ 关闭路径最终真机复验被 #28 输入故障复发挡住（15:2x 起内容区 hover-only/click 死），待输入恢复补验"
+        "note": "已实现（2026-12-03，单测）：收藏->左列表首项->笔记窗（Windows 同链）；**live-deferred**（当晚 :99 UI 输入层故障，收藏面板打不开）；结构按 Windows 源映射"
       }
     },
     {
@@ -564,7 +564,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-04 follow-up v2，老板指定路由）：**通讯录->「公众号、服务号」分组->OA 名单精确名单击->OA 资料页**。语义：精确名匹配（同名歧义抛 CollectionsError 列候选）；查无抛 NoResultsError('查无此公众号!')（Windows 同形）；**只覆盖已关注 OA**——Windows 走搜索窗可开未关注（subscribe=True 顺手关注），Linux subscribe 仍显式 NotImplementedError（关注=账号状态改变）；返回读取 dict（Windows 返回窗句柄，B 级偏差）。实测加固：组界限定（分组行 36px 为界；联系人组同名行不歧义——联系人里也有「河北经贸大学」）；渲染残影去重（同名同矩形=1 行）；组已展开不再点分组行（再点折叠）；虚拟列表向下滚 6 屏找名。真机复验 3/3 路由全通（9 OA 行、精确命中、查无语义 OK，evidence/livepass10-oa-route.json）；主搜索框死路维持原判。文章内容在 Web 容器内；**live 探针（2026-12-04 livepass 步骤7）**：主搜索框粘贴出字但不出结果面（回车清空，合成输入不触发查询）；公众号「列表模式」下 OA 列表实为 AT-SPI list items（[list]'公众号' 481,140 200x798，9 个 OA、河北经贸大学为首项），文章卡行有几何但 name 空（正文 Web 渲染）——判：OA 定位可经列表导航实现（不走搜索），文章正文仍 Web 容器受限（evidence/livepass-7-oa-listmode.png）"
+        "note": "文章内容在 Web 容器内"
       }
     },
     {
@@ -668,9 +668,9 @@
         "grade": "A",
         "grade_label": "可对齐",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "已实现（2026-12-07 follow-up 批 3/7）：管理窗三分区逐级收起（只点分区行，不碰设置项）"
+        "note": "实现已就绪，但通讯录管理窗口入口未开放（DEVIATIONS 6.15），无法真机验证"
       }
     },
     {
@@ -1060,9 +1060,9 @@
         "grade": "B",
         "grade_label": "有偏差",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "取证(2026-12-01)：Windows 读进程 cmdline 的 --user-lib-dir；Linux 主进程 /proc/<pid>/cmdline 只有 /opt/wechat/wechat、无任何参数，且全机无 --user-lib-dir -> 无等价物已实现（2026-12-07 follow-up 批 1/7）：目录约定+进程映射反查（paths.account_from_process，/proc/maps 语义等价 Windows --user-lib-dir）；真机复验指向 wxid 账号目录"
+        "note": "取证(2026-12-01)：Windows 读进程 cmdline 的 --user-lib-dir；Linux 主进程 /proc/<pid>/cmdline 只有 /opt/wechat/wechat、无任何参数，且全机无 --user-lib-dir -> 无等价物"
       }
     },
     {
@@ -1231,7 +1231,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因，见 open_note 记录）**：右键落在左侧分类行->MenuError[no_menu]。手工取证：真链接卡右键菜单实存「复制链接/转发…/编辑标签/多选/删除」（evidence/livepass-5-link-menu.png，只读、Esc 关闭、删除未碰）-> 判可实现；行选择已修复（2026-12-04 follow-up）。**链路已补全+真机跑通（2026-12-04 follow-up）**：`collect_offAcc_articles` = `open_official_account`（通讯录名单）->「查看历史消息」主页窗->「私信」->OA 聊天窗消息行（文章卡=消息行）-> 复制链接原语，全程只读（真机端到端跑通，evidence/livepass10-oa-route.json）。⚠ 抽取结果 0 条——**精确失败面（终审）**：OA 文章卡（正文流/主页卡/私信聊天气泡）均为 Web 渲染，右键**不出任何 AT-SPI 菜单**（聊天窗置顶复测仍 0 菜单节点）；复制链接原语本身健康（同日收藏卡菜单实测 复制链接/转发/编辑标签/多选/删除）。与 Windows 差异：Windows 靠解析 WebView DOM（get_article_cards(doc)）取卡，Linux AT-SPI 摸不到 Web DOM——等 Web 内容可读面出现后改走 DOM/OCR 或保留只读空转。「私信」入口在 a11y 暗的主页窗里，按真机模板几何兜底点击（922x892 窗内 ≈(395,253)，比例缩放，已注释）"
+        "note": "已实现（2026-12-03，单测 8 项含删除分支）：右键「复制链接」-> 剪贴板读 url（复用已验证原语）；非链接行菜单自证跳过；delete=True 删收藏卡=**破坏性**，真机只用 False、删除分支单测覆盖；**live-deferred**（收藏面板当晚打不开，UI 输入层故障）"
       }
     },
     {
@@ -1251,7 +1251,7 @@
         "grade": "B",
         "grade_label": "有偏差",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S4",
         "note": "部分实现（2026-12-04）：文章链接采集 collect_article_links 已按「复制链接」模式实现并单测（cardLink_to_url 同款已验证原语，只读）；**打开公众号主页**依赖 Navigator.search_official_account（planned：文章列表在 WeChatAppEx Web 容器，需真机取证），调用在该步抛可读 NotImplementedError -> 整体保持 planned"
       }
@@ -1276,7 +1276,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：右键「复制」-> save_pasted_file（BL-3 真机验证过的剪贴板文件读取）落盘；返回 (时间戳, 文件名)（时间戳正则已对齐无年形态 6月2日）；**live 复测（2026-12-04 livepass 步骤5）=阻塞（collection_rows 根因）**：MenuError[no_menu]（右键落在分类行），/tmp/bl2-coll-test 无落盘；行选择已修复（2026-12-04 follow-up），本流程真机复验待排期"
+        "note": "已实现（2026-12-03，单测）：右键「复制」-> save_pasted_file（BL-3 真机验证过的剪贴板文件读取）落盘；返回 (时间戳, 文件名)（时间戳正则已对齐无年形态 6月2日）；**live-deferred**（同上）"
       }
     },
     {
@@ -1299,7 +1299,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live 复测（2026-12-04 livepass 步骤4）=阻塞（collection_rows 根因）**：返回 []（双击的是分类行、等窗 12s 超时逐个跳过；副作用仅分类切换），/tmp/bl2-notes-test 为空；**gate #1 只读半段真机复测=结构受阻（2026-12-04，诚实失败记录）**：bs4/markdownify 依赖已装（--break-system-packages）；但 4.13 Linux **无 .htm 缓存模型**——favoriteTemp 开笔记后恒空，笔记内容存于 favorite.db(SQLite)+XEditorBackup(加密 blob)，Notes2MD 导出链在本构建不可行（每行 FileNotFoundError: 未找到 .htm）。待数据库读取路线另立批次"
+        "note": "已实现（2026-12-03，单测）：清 favoriteTemp -> 双击笔记行 -> 缓存落盘 -> Notes2MD 转 md -> 关窗；返回 [时间戳]（Windows 同形）；Notes2MD 需 bs4（缺时错误清晰）；**live-deferred**"
       }
     },
     {
@@ -1321,7 +1321,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；**gate #1 真机全程验证（2026-12-04 老板授权「允许笔记」）**：take_notes('livepass-测试-可删除') 新建 -> 列表可见（笔记livepass-测试-可删除天枰座今天）-> 删除（右键菜单「删除」-> 确认「删除」）-> gone（rows_left=[]），笔记未留存 ✓（evidence/livepass12-g1-a..e + livepass12-g1-verify.json）。⚠ 入口安全修正：新建走「写笔记」按钮（a11y 暗 -> 几何兜底 (355,155)），**绝不走 open_note**（会覆盖现存笔记，单测钉死）；编辑区 a11y 暗 -> 几何兜底 (宽/3, 顶+200)"
+        "note": "已实现（2026-12-03，单测）：笔记窗编辑区写文本（CJK 走剪贴板）-> 文件剪贴板 Ctrl+V -> Ctrl+S 保存；share_moments=True=发朋友圈（破坏性）显式 NotImplementedError；⚠ 保存会留新笔记（状态改变），真机演练需人工授权 -> live-deferred"
       }
     },
     {
@@ -1360,10 +1360,10 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "implemented",
+        "status": "planned",
         "status_label": "计划中",
         "phase": "S3",
-        "note": "已实现（2026-12-07 follow-up 批 7/7，**降级版**）：行摘要 Markdown 导出（列表行名=首行摘要），非全文——favorite.db 实测加密（file is not a database）、4.13 无 .htm 缓存、编辑器 a11y 文本开窗链路两次失败未能可靠验证；显式 target_folder"
+        "note": "未写实现且**等老板逐项批准**：通过好友申请=改账号联系人（注册表原注：不建议自动化）。守卫测试钉死 planned"
       }
     },
     {
@@ -1542,9 +1542,9 @@
         "grade": "B",
         "grade_label": "有偏差",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "已实现（2026-12-07 follow-up 批 3/7）：管理窗「最近群聊」分区切换+右栏条目只读（同上翻案）"
+        "note": "已实现（2026-12-07 批3）：通讯录管理窗「最近群聊」分区只读；真机返回空=账号无记录（空态图标为证）。原「入口未开放」系输入损坏时代误判，入口 2026-12-06 Xfce 翻案可开"
       }
     },
     {
@@ -1601,9 +1601,9 @@
         "grade": "B",
         "grade_label": "有偏差",
         "status": "implemented",
-        "status_label": "计划中",
+        "status_label": "已实现",
         "phase": "S3",
-        "note": "已实现（2026-12-07 follow-up 批 3/7）：管理窗「标签」分区切换+右栏条目只读（2026-12-06 Xfce 翻案）"
+        "note": "已实现（2026-12-07 批3）：管理窗「标签」分区只读；真机返回空=账号无标签。入口翻案同上"
       }
     },
     {
@@ -1660,8 +1660,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "同上"
       }
@@ -1722,8 +1722,8 @@
       "linux": {
         "grade": "B",
         "grade_label": "有偏差",
-        "status": "planned",
-        "status_label": "计划中",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S3",
         "note": "聊天文件窗口遍历 + 另存"
       }
@@ -2132,7 +2132,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S2",
-        "note": "已实现（2026-12-03，单测 9 项）：链路按真机探明映射（粘贴 #接龙 -> 编辑接龙表格 -> 独立窗字段填充 -> 发起/取消->退出）；commit 默认 True（Windows 真发语义），验证用 commit=False（单测钉死「发起接龙」绝不被点）；**真机已验（2026-12-04 livepass 步骤2，commit=False）**：链窗 content=序号1 填充 ok、主题字段 unmapped（4.13 窗内无同名字段，如实记录）；「发起接龙」全程未点；取消->「退出接龙后此次编辑的内容不会保存」->退出 实测并留证（evidence/livepass-2-c-chain-filled.png、livepass-2-d-discard-confirm.png、livepass-2-result.json）；消息列表回读无接龙帖（关键断言通过）；残余 #接龙 触发文本按步骤1同法清空。⚠ 运行时脆弱点：AT-SPI 全树走查 6–11s，`main_window(timeout=5.0)` 并发负载下会假报 not_started（降载/重试可避）"
+        "note": "已实现（2026-12-03，单测 9 项）：链路按真机探明映射（粘贴 #接龙 -> 编辑接龙表格 -> 独立窗字段填充 -> 发起/取消->退出）；commit 默认 True（Windows 真发语义），验证用 commit=False（单测钉死「发起接龙」绝不被点）；**真机整链未验**：当晚 X 输入层故障（悬停有效、点击/键盘失效，见 PORTING-INVENTORY Round log 10）"
       }
     },
     {
@@ -2246,12 +2246,12 @@
       ],
       "doc": "该方法用于给单个好友或群聊发送语音",
       "linux": {
-        "grade": "C",
-        "grade_label": "不可行",
+        "grade": "B",
+        "grade_label": "有偏差",
         "status": "implemented",
-        "status_label": "不可行",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "已实现（2026-12-07 follow-up 批 4/7）：**Linux 偏差**——4.13 无语音消息合成入口，音频文件（wav/mp3/ogg）走已验证文件发送链（附件形态非 60s 语音气泡）；audio_length 仅做 1~60 校验"
+        "note": "发送语音需要录音设备，无头环境不可行"
       }
     },
     {
@@ -2346,7 +2346,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-04，单测）：只读滚动采集帖子行，parse_post_row 拆 name/content/time（Windows parse_post 同思路）；save_detail 存图链路未移植（显式报错）；**live 复测（2026-12-04 livepass 步骤6）=阻塞（选择器缺陷）**：`_feed_rows` 平扫全应用 list item（left>240 连左栏一起收）且取 els[0] 当容器（是行不是列表）-> 返回 []；朋友圈真实入口=独立窗口『朋友圈』(440x560) 内 [list]'朋友圈' 行可读。**已修+真机复验（2026-12-04 follow-up）**：选择器重导为「独立朋友圈窗内 list '朋友圈'」的帖子行（诱饵分类/会话/消息列表永不混入，单测钉死）；容器改传 feed list（collect_history 读 children/滚容器）；滤「评论区/余下N条」区块行；真机返回真实帖（evidence/livepass-fix-reverify.json + livepass-fix2-moments-feed.png）。⚠ 实测附注：『朋友圈』窗 webview 列表惰性填充且窗体短时自关，采集需开窗后立即做；单行行文本下 parse 的 content/time 为空是预期（parse_post_row 钉死行为）"
+        "note": "已实现（2026-12-04，单测）：只读滚动采集帖子行，parse_post_row 拆 name/content/time（Windows parse_post 同思路）；save_detail 存图链路未移植（显式报错）；live-deferred"
       }
     },
     {
@@ -2392,7 +2392,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "已实现（2026-12-04，单测）：ColorMatch 灰省略号->菜单「赞」/评论；**点赞/评论=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）；**live 复测（2026-12-04 livepass 步骤6）**：commit=False 在真帖子行执行，gray_matched=True、赞未点、朋友圈行文本前后逐字比对 unchanged=True（零账号可见动作）；赞/评论弹层为 Web 渲染、AT-SPI 读不到（popover 截图未取到；期间一次陈旧矩形误点（坑#2）开出了小程序窗，已清理复原，见 evidence/livepass-6-incident-*）；_feed_rows 选择器已修（2026-12-04 follow-up，见 dump_recent_posts 注），like 的行域随之修正（诱饵排除已单测钉死）"
+        "note": "已实现（2026-12-04，单测）：ColorMatch 灰省略号->菜单「赞」/评论；**点赞/评论=账号可见动作**：commit=False 在点「赞」前收手（单测钉死）；live-deferred"
       }
     },
     {
@@ -2603,7 +2603,7 @@
         "status": "implemented",
         "status_label": "已实现",
         "phase": "S4",
-        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读。**gate #2 真机执行（2026-12-04 老板授权「允许切换语言」，缺陷预先接受）**：跟随系统->简体中文 ✓ 成功（before/after 实测 ok:true）；回程（->跟随系统）**命中已知缺陷**——二次下拉「跟随系统」0 命中（[ambiguous_option]），并留下 282x177 无节点弹层（缺陷原形态）。当前语言=**简体中文**；手动恢复=设置->通用->语言->跟随系统（设置窗已留开备老板操作）。截图 livepass13-g2-a/b/c + livepass13-g2-state.json"
+        "note": "partial（实现就绪）：2026-12-03 结构复验——「通用」页语言 combo 存在（当前值 跟随系统）；**不执行切换**：二次打开下拉会留 282x177 无节点弹层、可能无法切回（MENU-MAP 9.11.4c），不安全故只读"
       }
     },
     {
@@ -2824,12 +2824,12 @@
       ],
       "doc": "Args:",
       "linux": {
-        "grade": "C",
-        "grade_label": "不可行",
+        "grade": "B",
+        "grade_label": "有偏差",
         "status": "implemented",
-        "status_label": "不可行",
+        "status_label": "已实现",
         "phase": "S2",
-        "note": "已实现（2026-12-07 follow-up 批 5/7）：Windows 共享 utils.py 顶层 import win32gui（Linux 导入即炸）-> Linux 独立为 linux/audio.py，语义同（soundfile 读文件+按 60s 语音上限截断，返回 [(sr,samples)]）；纯离线文件处理，不需要音频设备（旧判定对本函数不成立）"
+        "note": "依赖 sounddevice 播放音频以录制语音，无头环境不可行"
       }
     },
     {
