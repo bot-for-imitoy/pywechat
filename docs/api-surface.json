@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/gen_api_surface.py",
-  "git_head": "79630af",
+  "git_head": "6e696bd",
   "source_modules": [
     "pyweixin/WeChatAuto.py",
     "pyweixin/WeChatTools.py",
@@ -20,19 +20,19 @@
     "total": 141,
     "grades": {
       "A": 54,
-      "B": 81,
-      "C": 6
+      "B": 82,
+      "C": 5
     },
     "statuses": {
-      "implemented": 130,
+      "implemented": 131,
       "planned": 5,
-      "infeasible": 6
+      "infeasible": 5
     },
-    "reachable": 135,
-    "infeasible": 6,
-    "implemented": 130,
-    "alignment_rate": 0.963,
-    "alignment_rate_vs_total": 0.922
+    "reachable": 136,
+    "infeasible": 5,
+    "implemented": 131,
+    "alignment_rate": 0.9632,
+    "alignment_rate_vs_total": 0.9291
   },
   "entries": [
     {
@@ -124,7 +124,7 @@
         "status": "infeasible",
         "status_label": "不可行",
         "phase": "S4",
-        "note": "视频号是重 Web 容器（WeChatAppEx），无头下渲染与 a11y 树不可靠"
+        "note": "仍不可行（2026-12-09 复核）：Windows 走 SideBar.Discovery->视频号（WeChatTools.py:1119）；Linux 4.13 构建无「发现/视频号」入口（侧栏全量/更多菜单/搜索下拉三面取证 + AT-SPI 全树零命中）——入口层阻碍，非 webview 边界"
       }
     },
     {
@@ -339,12 +339,12 @@
       ],
       "doc": "该方法用来打开小程序面板",
       "linux": {
-        "grade": "C",
-        "grade_label": "不可行",
-        "status": "infeasible",
-        "status_label": "不可行",
+        "grade": "B",
+        "grade_label": "有偏差",
+        "status": "implemented",
+        "status_label": "已实现",
         "phase": "S4",
-        "note": "小程序是重 Web 容器，无头下不可靠"
+        "note": "已实现（2026-12-09 翻案）：侧栏「小程序面板」直达（无需「发现」中转），实测点开面板内嵌主窗（最近使用/我的常用网格）；内容读取 a11y 暗仍受限。老板指路「只是要求打开」"
       }
     },
     {
@@ -502,7 +502,7 @@
         "status": "infeasible",
         "status_label": "不可行",
         "phase": "S4",
-        "note": "同上"
+        "note": "仍不可行（2026-12-09 复核）：同 open_channels 入口缺失；Windows 的搜索在视频号窗内 Chrome 搜索栏（WeChatTools.py:1629），Linux 无窗可入"
       }
     },
     {
@@ -542,7 +542,7 @@
         "status": "infeasible",
         "status_label": "不可行",
         "phase": "S4",
-        "note": "同上"
+        "note": "仍受限（2026-12-09 复核）：搜索触发路径已定位（面板顶栏放大镜坐标级->字段->输词->回车），未走通验证——xdotool 不能输 CJK（需剪贴板中转）且字段 a11y 暗无验证信号；结果读取 webview 暗"
       }
     },
     {

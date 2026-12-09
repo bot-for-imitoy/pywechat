@@ -274,6 +274,45 @@ def collapse_contact_manage(rt) -> dict:
     return {'collapsed': done}
 
 
+def open_miniprogram_pane(rt, *, timeout: float = 8.0) -> dict:
+    """打开小程序面板（对应 Windows `Navigator.open_miniprogram_pane`，
+    WeChatTools.py:1173：SideBar.Discovery -> SideBar.MiniProgram 双击）。
+
+    2026-12-09 老板指路复核：「只是要求打开」——Linux 4.13 侧栏直接有
+    「小程序面板」按钮（无需「发现」中转），实测点击后面板内嵌主窗打开
+    （「最近使用/我的常用」网格视觉可读、a11y 暗，内容读取仍受限）。
+    返回 `{'opened': bool, 'surface': 'embedded'}`。"""
+    entry = None
+    for e in _flat(rt):
+        if (getattr(e, 'role', '') or '').lower() in ('button', 'push button') \
+                and (e.window_text() or '').strip() in ('小程序面板', '小程序') \
+                and e.is_visible():
+            try:
+                rr = e.rectangle()
+            except Exception:
+                continue
+            if rr.width > 0:
+                entry = e
+    if entry is None:
+        raise PanelUnavailable('侧栏找不到「小程序面板」按钮')
+    r = entry.rectangle()
+    rt.x11.move(r.center.x, r.center.y)
+    time.sleep(0.3)
+    rt.x11.click(r.center.x, r.center.y)      # 切换语义：已开则关（返回态如实）
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        opened = False
+        for e in _flat(rt):
+            t = (e.window_text() or '').strip()
+            if e.is_visible() and t in ('最近使用', '我的常用'):
+                opened = True
+                break
+        if opened:
+            return {'opened': True, 'surface': 'embedded'}
+        time.sleep(0.3)
+    return {'opened': False, 'surface': 'embedded'}
+
+
 def open_chatfiles(rt, *, timeout: float = 8.0) -> dict:
     """打开「聊天文件」窗并读文件行（对应 Windows `Navigator.open_chatfiles`，
     WeChatTools.py:1260：SideBar.More -> ChatFilesButton -> ChatFilesWindow）。

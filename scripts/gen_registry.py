@@ -169,9 +169,9 @@ OVERRIDES = {
     'Navigator.open_friend_profile': ('A', 'S1', '已实现并真机验证（2026-12-03）：聊天信息面板->点名字按钮->右侧资料页；返回字段 dict（Windows 返回 (pane,main_window)）；郭柄谦实测字段全读'),
     'Navigator.open_friend_moments': ('B', 'S4', '已实现（2026-12-04，单测）：资料页「朋友圈」行 -> 好友 feed；dump/like_friend_posts 同链'),
     'Navigator.open_moments': ('B', 'S4', '已实现（2026-12-04，接线）：侧边栏「朋友圈」入口（post_moments/dump_recent_posts 同链）；⚠ 帖子内 Web 内容（图片/链接卡）可读性受 Web 容器限制（旧注 a11y 标记保留）；live-deferred'),
-    'Navigator.open_channels': ('C', 'S4', '视频号是重 Web 容器（WeChatAppEx），无头下渲染与 a11y 树不可靠'),
+'Navigator.open_channels': ('C', 'S4', '仍不可行（2026-12-09 复核）：Windows 走 SideBar.Discovery->视频号（WeChatTools.py:1119）；Linux 4.13 构建无「发现/视频号」入口（侧栏全量/更多菜单/搜索下拉三面取证 + AT-SPI 全树零命中）——入口层阻碍，非 webview 边界'),
     'Navigator.open_search': ('B', 'S4', '搜一搜为独立 Web 窗口'),
-    'Navigator.open_miniprogram_pane': ('C', 'S4', '小程序是重 Web 容器，无头下不可靠'),
+'Navigator.open_miniprogram_pane': ('B', 'S4', '已实现（2026-12-09 翻案）：侧栏「小程序面板」直达（无需「发现」中转），实测点开面板内嵌主窗（最近使用/我的常用网格）；内容读取 a11y 暗仍受限。老板指路「只是要求打开」'),
     'Navigator.open_settings': ('A', 'S1', '已实现（2026-12-04，接线）：复用已真机验证的 settings.open_settings（六大分类全可读，change_style/change_fontsize 等即此路径）'),
     'Navigator.open_contacts': ('A', 'S1', '能打开通讯录列表（只读导航）'),
     'Navigator.open_chatfiles': ('A', 'S1', "已实现（2026-12-08 翻案）：入口=侧栏底部「更多」弹出菜单->「聊天文件」（老板 Windows 实测指路；对应 WeChatTools.py:1260 SideBar.More->ChatFilesButton）。原「入口不存在」系查错面（只查聊天信息面板/主界面）。真机开窗+文件行可读"),
@@ -182,8 +182,8 @@ OVERRIDES = {
     'Navigator.open_chat_history': ('B', 'S3', '已实现并真机验证（2026-12-03）：语义按钮「聊天记录」hover+点击开窗；分区=page tab 语义点击；差异：无「群成员」分区（Linux 7 个 tab）、音乐与音频->音乐；幂等（已开不重开）'),
     'Navigator.open_add_friend_panel': ('A', 'S1', "已实现（2026-12-07 批2）：「快捷操作」弹层只读 dump（发起群聊/添加朋友），读完空白点收起。原「吞点击」=输入层损坏时代误判，2026-12-06 Xfce 复测入口可开"),
     'Navigator.search_official_account': ('B', 'S4', '文章内容在 Web 容器内'),
-    'Navigator.search_channels': ('C', 'S4', '同上'),
-    'Navigator.search_miniprogram': ('C', 'S4', '同上'),
+'Navigator.search_channels': ('C', 'S4', '仍不可行（2026-12-09 复核）：同 open_channels 入口缺失；Windows 的搜索在视频号窗内 Chrome 搜索栏（WeChatTools.py:1629），Linux 无窗可入'),
+'Navigator.search_miniprogram': ('C', 'S4', '仍受限（2026-12-09 复核）：搜索触发路径已定位（面板顶栏放大镜坐标级->字段->输词->回车），未走通验证——xdotool 不能输 CJK（需剪贴板中转）且字段 a11y 暗无验证信号；结果读取 webview 暗'),
     'utils.ColorMatch.click_green_send_button': ('B', 'S4', '已实现（2026-12-03，合成像素单测）：RGB 绿色启发式与 Windows _is_green_pixel 逐行一致；区域公式同款（双区域探测）；识别失败回退原坐标点击（Windows 同语义）；捕获走已验证的 x11.capture_rgb'),
     'utils.ColorMatch.click_gray_ellipsis_button': ('B', 'S4', '已实现（2026-12-03，合成像素单测）：近白/浅灰块扫描（r/g/b>220、两两差<15、命中>=5）与 Windows 一致；失败回退原坐标'),
     'utils.get_focused_element': ('A', 'S3', 'AT-SPI 的 FOCUSED 状态，已实现'),
@@ -203,6 +203,7 @@ OVERRIDES = {
 
 #: S0 起已经可用的方法（其余一律 planned / infeasible）
 IMPLEMENTED = frozenset({
+    'Navigator.open_miniprogram_pane',
     'Navigator.capture_Login_QRCode',
     'Navigator.connect_weixin',
     'Navigator.find_friend_in_SessionList',

@@ -1065,3 +1065,29 @@ class TestChatfilesExport(unittest.TestCase):
                  mock.patch('pyweixin.linux.paths.resolve', lambda *a, **k: P()):
                 out = FL.save_chatfiles(None, '天枰座', 5, dst)
             self.assertEqual([os.path.basename(x) for x in out], ['a.pdf'])
+
+
+class TestOpenMiniprogramPane(unittest.TestCase):
+    """open_miniprogram_pane：侧栏「小程序面板」直达（2026-12-09 翻案）。"""
+
+    def test_opens_embedded_pane(self):
+        from pyweixin.linux import panels as P
+        btn = FakeEl('button', '小程序面板', Rect(201, 339, 60, 36))
+        els = [btn]
+        rt = FakeRt(els)
+        rt.x11 = CountingX11()
+        orig = rt.x11.click
+        def click(x, y, button=1, count=1):
+            orig(x, y, button, count)
+            els.append(FakeEl('label', '最近使用', Rect(350, 300, 120, 30)))
+        rt.x11.click = click
+        out = P.open_miniprogram_pane(rt, timeout=1.5)
+        self.assertTrue(out['opened'])
+        self.assertEqual(out['surface'], 'embedded')
+
+    def test_missing_button_raises(self):
+        from pyweixin.linux import panels as P
+        rt = FakeRt([])
+        rt.x11 = CountingX11()
+        with self.assertRaises(P.PanelUnavailable):
+            P.open_miniprogram_pane(rt, timeout=0.4)

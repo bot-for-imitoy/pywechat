@@ -941,6 +941,14 @@ class Navigator:
         return panels.open_add_friend_panel(_rt())
 
     @staticmethod
+    def open_miniprogram_pane(is_maximize=None, window_maximize=None, close_weixin=None):
+        """打开小程序面板（2026-12-09 翻案：侧栏「小程序面板」直达，实测可开）。
+
+        「只是要求打开」——面板内嵌主窗（最近使用/我的常用网格视觉可读、
+        a11y 暗，内容读取仍受限）。返回 `{'opened', 'surface'}`。"""
+        return panels.open_miniprogram_pane(_rt())
+
+    @staticmethod
     def open_chatfiles(is_maximize=None, window_maximize=None, close_weixin=None):
         """打开「聊天文件」窗并读文件行（对应 Windows WeChatTools.py:1260）。
 

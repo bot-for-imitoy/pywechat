@@ -2,9 +2,9 @@
 
 # 当前状态总表（2026-12-08 复核 · 老板「还剩哪几个」一屏看全）
 
-> **脚本对账**（registry 141 项逐项归位）：✅ 已做好 116 + 🟡 降级版 1 +
-> 🔒 等老板批准 16 + ⏳ 没做 3 + ⛔ 做不了 5 = **141**（与 registry
-> implemented 130 / planned 5 / infeasible 6 对平：130=116+1+13 闸门已写未跑），与 registry
+> **脚本对账**（registry 141 项逐项归位）：✅ 已做好 117 + 🟡 降级版 1 +
+> 🔒 等老板批准 16 + ⏳ 没做 3 + ⛔ 做不了 4 = **141**（与 registry
+> implemented 131 / planned 5 / infeasible 5 对平：131=117+1+13 闸门已写未跑），与 registry
 > （implemented 128 / planned 7 / infeasible 6）逐项对平。
 > 口径：**已做好**=Linux 已实现且真机验证过（含单项授权下验证）；
 > **降级版**=能用但有明确缩减；**等批准**=代码在/可写但对外可见，未跑；
@@ -14,13 +14,13 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已做好（实现+真机验证） | **116** | registry implemented 130 − 降级 1 − 等批未跑 13 = 116（2026-12-08 +3：聊天文件三件套翻案落地） |
+| ✅ 已做好（实现+真机验证） | **117** | registry implemented 131 − 降级 1 − 等批未跑 13 = 117（2026-12-08 +3 聊天文件三件套；2026-12-09 +1 小程序面板） |
 | 🟡 降级版 | **1** | `save_notes`：行摘要 Markdown（全文被加密库挡住） |
 | 🔒 等老板批准 | **16** | 14 个政策闸门（其中 check_new_friends **连实现都没写**）+ 2 个通话（语音实测硬件不挡、视频缺摄像头） |
 | ⏳ 没做 | **3** | `Navigator.open_search`（窗可由暖搜索开出，函数未写）· `FriendSettings.add_new_friend`（加好友表单，先批后写）· `Tools.about_weixin`（关于页读数，探针已可读、函数未写） |
-| ⛔ 做不了（实证） | **5** | 见下方逐条（聊天文件三件套 2026-12-08 翻案移出） |
+| ⛔ 做不了（实证） | **4** | 见下方逐条（2026-12-08 聊天文件三件套、2026-12-09 小程序面板 翻案移出） |
 
-## ✅ 从原「未实现清单」翻案移出的 15 个（2026-12-07 批 1-7 + 2026-12-08 聊天文件三件套）
+## ✅ 从原「未实现清单」翻案移出的 16 个（批 1-7 + 聊天文件三件套 + 小程序面板）
 
 | 函数 | 现状 | 证据 |
 |---|---|---|
@@ -37,18 +37,18 @@
 | `Navigator.open_chatfiles` | ✅ 已做好 | 2026-12-08 翻案：侧栏「更多」->「聊天文件」真机开窗+文件行可读（老板 Windows 实测指路） |
 | `WeChatAuto.Files.save_chatfiles` | ✅ 已做好 | 同上；行名+磁盘双源拷贝（与 Windows 同法），真机导出 ✓ |
 | `WeChatAuto.Files.export_recent_files` | ✅ 已做好 | 真机导出 4 文件只读零残留 |
+| `Navigator.open_miniprogram_pane` | ✅ 打开可用（内容读取仍受限） | 2026-12-09 翻案：侧栏「小程序面板」直达，真机开面板（最近使用/我的常用网格视觉可读、a11y 暗）；老板指路「只是要求打开」 |
 | `WeChatAuto.Contacts.check_new_friends` | 🔒 等批准+⏳未写 | **实现未写**（且通过申请=改账号联系人，注册表原注不建议自动化） |
 | `Tools.Log_out` | 🔒 等批准 | 代码面在（菜单+确认链），退出后需重新扫码 |
 
-## ⛔ 做不了的 5 个（逐条：什么 / 为什么 / 证据）
+## ⛔ 做不了的 4 个（逐条：什么 / 为什么 / 证据）
 
 | 函数 | 是什么 | 为什么做不了 | 证据 |
 |---|---|---|---|
 | `Monitor.listen_on_newMemberJoin` | 监听入群/退群 | Linux 消息行无 class_name，分不出系统消息——无可靠信号 | chapter④ |
-| `Navigator.open_channels` | 打开视频号 | 重 Web 容器自绘，无头 a11y 不可靠 | livepass-8/9 |
-| `Navigator.search_channels` | 搜视频号 | 同上 | 同上 |
-| `Navigator.open_miniprogram_pane` | 打开小程序 | 同上（误触风险高） | livepass-6 |
-| `Navigator.search_miniprogram` | 搜小程序 | 同上 | 同上 |
+| `Navigator.open_channels` | 打开视频号 | **Linux 4.13 构建无「发现/视频号」入口**（Windows 走 SideBar.Discovery->视频号 WeChatTools.py:1119；Linux 侧栏全量/更多菜单/搜索下拉三面取证+AT-SPI 全树零命中）——入口层阻碍，非 webview 边界 | 2026-12-09 复核 |
+| `Navigator.search_channels` | 搜视频号 | 同上入口缺失（Windows 在视频号窗内 Chrome 搜索栏搜索，WeChatTools.py:1629） | 2026-12-09 复核 |
+| `Navigator.search_miniprogram` | 搜小程序 | 搜索触发路径已定位（面板顶栏放大镜坐标级->字段->回车）但**未走通验证**：xdotool 不能输 CJK（需剪贴板中转）、字段 a11y 暗无验证信号；结果读取 webview 暗 | 2026-12-09 复核 |
 
 ## 🔒 等老板批准的 15 个（逐项批逐项跑）
 
