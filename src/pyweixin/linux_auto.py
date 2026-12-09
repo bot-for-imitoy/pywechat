@@ -478,22 +478,43 @@ class LinuxWeChat:
         box.click_input()
         box.set_text(name)
         time.sleep(1.0)
-        # 搜索结果列表:role=list 且第一个 list item 命中名字
+        # 搜索下拉分段：「搜索网络结果」= 网络建议行（**点它只是重新触发搜索**，
+        # 2026-12-09 真机实测=静默失败源）；「功能/联系人/群聊/公众号」等段下
+        # 的行才是**实体入口**（真开聊天）。按段落归属挑行：实体段精确名优先。
         snap = win.resolve()._snap
+        section = None
+        cands = []          # (实体段? 0/1, 精确名? 0/1, node)
         for node in snap.iter_nodes():
-            if node.role != 'list item' or not node.visible:
+            if not node.visible:
                 continue
-            if name in (node.name or ''):
-                # 搜索结果行同样是"标题+预览"结构，落点也用标题区
-                class _Row:
-                    __slots__ = ('_r',)
-                    def __init__(self, r): self._r = r
-                    def rectangle(self): return self._r
-                px, py = self._row_title_point(_Row(node.rect))
-                self.backend.x11.click(px, py)
-                time.sleep(0.6)
-                return None
-        raise ElementNotFound({'search': name})
+            t = (node.name or '').strip()
+            role = node.role
+            if role in ('label', 'text', 'heading') and t in (
+                    '功能', '联系人', '群聊', '公众号', '服务号',
+                    '聊天记录', '收藏', '最近使用'):
+                section = t
+                continue
+            if role != 'list item' or not t:
+                continue
+            exact = t.split('\n')[0].strip() == name
+            entity = 0 if section not in (None, '搜索网络结果') else 1
+            cands.append((entity, 0 if exact else 1, node))
+        cands.sort(key=lambda x: (x[0], x[1]))
+        if not cands:
+            raise ElementNotFound({'search': name})
+        node = cands[0][2]
+
+        class _Row:
+            __slots__ = ('_r',)
+            def __init__(self, r):
+                self._r = r
+            def rectangle(self):
+                return self._r
+        px, py = self._row_title_point(_Row(node.rect))
+        self.backend.x11.click(px, py)
+        # 打开与否必须真校验（旧实现点完即返 None="成功"，建议行根本没开会话）
+        self._wait_chat_open(name)
+        return node
 
     # -- 发送 ------------------------------------------------------------- #
     def _input_box(self):

@@ -345,3 +345,59 @@ class TestCurrentChatDetection(_ChatBotMixin, unittest.TestCase):
     def test_no_chat_open(self):
         bot = self._bot(NO_CHAT_TREE)
         self.assertIsNone(bot.current_chat())
+
+
+class TestSearchFallbackPicksEntityRow(unittest.TestCase):
+    """搜索下拉：必须点「功能/联系人」段的实体行，不点建议行（点建议=重搜索）。"""
+
+    def test_entity_row_preferred_over_suggestion(self):
+        from pyweixin import linux_auto as wx
+        tree = {
+            'role': 'application', 'name': 'wechat', 'rect': (0, 0, 0, 0),
+            'children': [
+                {'role': 'frame', 'name': '微信', 'rect': (0, 0, 1200, 900), 'children': [
+                    {'role': 'text', 'name': '搜索', 'rect': (299, 96, 148, 22)},
+                    {'role': 'list', 'name': '会话', 'rect': (261, 131, 240, 800), 'children': []},
+                    {'role': 'list item', 'name': '文件传输助手', 'rect': (300, 173, 200, 36)},
+                    {'role': 'list item', 'name': '文件传输助手打开', 'rect': (300, 210, 200, 36)},
+                    {'role': 'label', 'name': '功能', 'rect': (300, 300, 60, 20)},
+                    {'role': 'list item', 'name': '文件传输助手', 'rect': (300, 340, 220, 60)},
+                ]},
+            ],
+        }
+        snap = build_snapshot(tree)
+        session = FakeSession(snap)
+        x11 = FakeX11()
+
+        class _Bot(wx.LinuxWeChat):
+            def main_window(self, timeout=5.0):
+                return LinuxWindowSpecification(
+                    session, x11, {'role': 'frame', 'title': '微信'}, app_name='wechat')
+            def _wait_chat_open(self, name, timeout=8.0):
+                return None        # 本测只验"点了哪一行"
+        bot = _Bot()
+        node = bot._open_chat_by_search('文件传输助手')
+        self.assertEqual(node.rect.top, 340)      # 实体行，不是建议行(y=173)
+
+    def test_failure_raises_instead_of_silent_none(self):
+        from pyweixin import linux_auto as wx
+        from pyweixin.platform.base import ElementNotFound
+        tree = {
+            'role': 'application', 'name': 'wechat', 'rect': (0, 0, 0, 0),
+            'children': [
+                {'role': 'frame', 'name': '微信', 'rect': (0, 0, 1200, 900), 'children': [
+                    {'role': 'text', 'name': '搜索', 'rect': (299, 96, 148, 22)},
+                ]},
+            ],
+        }
+        snap = build_snapshot(tree)
+        session = FakeSession(snap)
+        x11 = FakeX11()
+
+        class _Bot(wx.LinuxWeChat):
+            def main_window(self, timeout=5.0):
+                return LinuxWindowSpecification(
+                    session, x11, {'role': 'frame', 'title': '微信'}, app_name='wechat')
+        bot = _Bot()
+        with self.assertRaises(ElementNotFound):
+            bot._open_chat_by_search('不存在的会话')
