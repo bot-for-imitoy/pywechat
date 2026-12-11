@@ -551,3 +551,43 @@ class TestWhereUserlibFolder(unittest.TestCase):
         from pyweixin.linux import paths
         p = paths.WeChatPaths(root='/root/xwechat_files', account='wxid_t_0001')
         self.assertEqual(p.wxid_folder, '/root/xwechat_files/wxid_t_0001')
+
+
+class TestReadMessagesWindowsParity(unittest.TestCase):
+    """read_messages Windows 同源解析（2026-12-11 直搬）：时间行正则/标签剥离/方向信号。"""
+
+    def _client(self, names):
+        from pyweixin import linux_auto as wx
+        class FakeView:
+            def rows(self):
+                return [(n, (500, 200, 800, 40)) for n in names]
+        class _Bot(wx.LinuxWeChat):
+            def message_list_view(self): return FakeView()
+            def _direction_of(self, rect): return 'other'
+        return _Bot()
+
+    def test_windows_timestamp_rows_are_filtered(self):
+        bot = self._client(['20:20', '昨天 08:08', '12月1日 20:01', '2024年11月26日 星期二 10:00', '你好'])
+        out = bot.read_messages(10)
+        self.assertEqual([m['content'] for m in out], ['你好'])
+
+    def test_special_labels_are_stripped(self):
+        bot = self._client(['已置顶\n消息免打扰\n今晚开会记得带电脑'])
+        out = bot.read_messages(10)
+        self.assertEqual(out[0]['content'], '今晚开会记得带电脑')
+
+    def test_with_direction_exposes_clean_signal(self):
+        bot = self._client(['你好', '在吗'])
+        out = bot.read_messages(10, with_direction=True)
+        self.assertEqual([m['direction'] for m in out], ['other', 'other'])
+        out2 = bot.read_messages(10)
+        self.assertNotIn('direction', out2[0])     # 默认关闭：接口面稳定
+
+    def test_h5_bare_weekday_and_emoji_titles(self):
+        # H5（移交）：裸星期/昨天 也是时间行；emoji 标题不被裁剪
+        bot = self._client(['星期一', '昨天', '🐼', '你好'])
+        out = bot.read_messages(10)
+        self.assertEqual([m['content'] for m in out], ['🐼', '你好'])
+        from pyweixin.linux_auto import LinuxWeChat as LW
+        self.assertEqual(LW._norm_title('🐼'), '🐼')
+        self.assertEqual(LW._norm_title('群聊(8)'), '群聊')

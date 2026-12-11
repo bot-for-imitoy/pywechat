@@ -140,12 +140,28 @@ def open_message_menu(rt, message_element, *, timeout: float = 1.5) -> list[Menu
     rect = message_element.rectangle()
     cy = rect.top + rect.height // 2
     candidates = [rect.right - 100, rect.left + 100]
+    tried = []
     for x in candidates:
         rt.x11.click(x, cy, button=3)
+        tried.append((x, cy))
         items = list_items(timeout=timeout)
         if items:
             return items
-    raise MenuError('右键后没有出现菜单（坐标可能没落在气泡上）', kind='no_menu')
+    # H3（插件组移交）：失败必须带上下文——清理脚本的静默失败全部溯源于此。
+    text = ''
+    try:
+        text = (message_element.window_text() or '')[:40]
+    except Exception:
+        pass
+    chat = ''
+    try:
+        chat = str(rt.client.current_chat() or '')
+    except Exception:
+        pass
+    raise MenuError(
+        '右键后没有出现菜单（坐标可能没落在气泡上）'
+        f' | 尝试落点={tried} 消息矩形={rect} 消息={text!r} 当前会话={chat!r}',
+        kind='no_menu')
 
 
 def find(items: list[MenuItem], name: str) -> MenuItem:

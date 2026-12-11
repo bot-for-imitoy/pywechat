@@ -174,6 +174,48 @@ class CachedSubtreeChildren:
                     self._clear()
             return self._rescan_and_cache()
 
+    def rows(self) -> list[tuple[str, tuple]]:
+        '''名字+坐标（H2：供消息读取等需要矩形的场景；校验语义同 names()）。
+
+        快路径 = 只读缓存容器的直接子节点（同 names() 的 15ms 级成本）。
+        '''
+        with self._lock:
+            if self._node is not None:
+                try:
+                    self._check_identity(self._node, self._obj)
+                    self._check_showing(self._obj)
+                    self._check_rect(self._node, self._obj)
+                    out = self._read_rows(self._obj)
+                    self._refresh_rect(self._node, self._obj)
+                    self.stats.fast_hits += 1
+                    return out
+                except SubtreeInvalid as exc:
+                    self._note_fallback(exc)
+                    self._clear()
+            self._rescan_and_cache()
+            return self._read_rows(self._obj)
+
+    def _read_rows(self, obj) -> list[tuple[str, tuple]]:
+        try:
+            count = int(obj.get_child_count())
+        except Exception as exc:                    # noqa: BLE001
+            raise SubtreeInvalid(f'child_count_failed:{type(exc).__name__}') from exc
+        out = []
+        for i in range(count):
+            try:
+                ch = obj.get_child_at_index(i)
+            except Exception:                      # noqa: BLE001
+                continue
+            if ch is None:
+                continue
+            try:
+                name = ch.get_name() or ''
+                x, y, w, h = self._extents(ch)
+                out.append((name, (int(x), int(y), int(w), int(h))))
+            except Exception:                      # noqa: BLE001
+                continue
+        return out
+
     def invalidate(self) -> None:
         '''丢掉缓存(不计数)。测试与"已知状态变了"的场景用。'''
         with self._lock:

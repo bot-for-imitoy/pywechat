@@ -120,6 +120,14 @@ class LinuxWeChat:
     '''一个绑定到某个 X display 的微信操作句柄。'''
 
     #: 只含时间的分割行,如 "20:20" / "昨天 08:08" / "2026年11月26日 20:20"
+    # ---- Windows 同源解析件（直搬 Uielements.Regex_Patterns 中文版） --------
+    # 2026-12-11 应老板「参考 Windows 实现直接搬过来」：时间行判定/未读徽标/
+    # 标签剥离全部与 Windows 同一模式，去掉手搓启发式的不确定性。
+    WIN_MSG_TIME = re.compile(r'(\d{4}年\d{1,2}月\d{1,2}日\s星期\w\s\d{2}:\d{2}|\d{1,2}月\d{1,2}日\s星期\w\s\d{2}:\d{2}|\d{1,2}月\d{1,2}日\s\d{2}:\d{2}|昨天\s\d{2}:\d{2}|星期\w\s\d{2}:\d{2}|\d{2}:\d{2})')
+    WIN_SESSION_TIME = re.compile(r'(?<=\s)(\d{4}/\d{1,2}/\d{1,2}|\d{1,2}/\d{1,2}|\d{2}:\d{2}|昨天 \d{2}:\d{2}|星期\w)$')
+    WIN_NEW_MSG = re.compile(r'\n\[(\d+)条\]')
+    WIN_LABELS = ('已置顶\n', '消息免打扰\n')
+
     _TIME_ONLY = re.compile(
         r'^(\d{1,2}:\d{2}|昨天\s*\d{1,2}:\d{2}|前天\s*\d{1,2}:\d{2}'
         r'|\d{4}年\d{1,2}月\d{1,2}日(\s*\d{1,2}:\d{2})?'
@@ -249,6 +257,29 @@ class LinuxWeChat:
                           int(round(w * scale)), int(round(h * scale)))
         return x, y, w, h
 
+    def _rescan_message_list(self):
+        """整树重扫一次消息列表（H2：与会话列表同款缓存构件，空会话合法）。"""
+        session = getattr(self.backend, 'session', None)
+        if session is not None:
+            session.invalidate()
+        lst = self._message_list()
+        el = lst.resolve()
+        return el.node, [(item.window_text() or '') for item in el.children()]
+
+    def message_list_view(self):
+        """消息列表的"缓存视图"（H2 子树快路径；min_items=0 —— 空会话是合法态）。"""
+        if getattr(self, '_message_list_view', None) is None:
+            from .Uielements import Lists
+            from .platform.linux.subtree import CachedSubtreeChildren
+            from .platform.selector import translate
+            self._message_list_view = CachedSubtreeChildren(
+                rescan=self._rescan_message_list,
+                selector=translate(Lists.FriendChatList),
+                extents_fn=self._list_extents,
+                min_items=0,
+            )
+        return self._message_list_view
+
     def session_list_view(self):
         """会话列表的"缓存视图"（首次调用会整树重扫一次，之后只读缓存节点）。"""
         if self._session_list_view is None:
@@ -296,7 +327,10 @@ class LinuxWeChat:
 
     @staticmethod
     def _norm_title(name: str) -> str:
-        """会话标题归一化：群聊标题带成员数，如 ``群聊(8)`` -> ``群聊``。"""
+        """会话标题归一化：群聊标题带成员数，如 ``群聊(8)`` -> ``群聊``。
+
+        H5（移交）：纯 emoji 标题（如 '🐼'）原样保留——只裁 (N) 数字尾缀，
+        不做任何 unicode 类裁剪；标题比较始终整串精确（归一化后）。"""
         text = (name or '').strip()
         return re.sub(r'\s*[（(]\d+[）)]\s*$', '', text)
 
@@ -328,8 +362,15 @@ class LinuxWeChat:
         # 注意:open_chat 不做收件人白名单校验 —— 打开会话只是导航/读取,
         # Windows 端同样不拦;白名单只约束"真正发出去"的动作(见 _compose_and_send)。
         name = friend.strip()
+        # H6（插件组移交）：切窗后 0.3s TTL 快照会读到旧树——入口先作废缓存。
+        session = getattr(self.backend, 'session', None)
+        if session is not None:
+            session.invalidate()
         if self._norm_title(self.current_chat()) == self._norm_title(name):
             return None
+        # H1（移交最高优先级）：整条 open 流程一个总时限（默认 8s），不再
+        # 叠床架屋（旧行为=固定 sleep 1s + 再等 8s，最坏无界阻塞）。
+        deadline = time.time() + 8.0
         lst = self._session_list()
         for item in lst.children():
             # 会话行首行可能是「群聊」，而用户/标题栏给的是「群聊(8)」：
@@ -339,9 +380,9 @@ class LinuxWeChat:
                 # 点**标题区**，不是行中心（中心落在预览区，不切换；见
                 # `_row_title_point` 的实测说明）
                 item.click_input(self._row_title_point(item))
-                self._wait_chat_open(name)
+                self._wait_chat_open(name, deadline=deadline)
                 return item
-        return self._open_chat_by_search(name)
+        return self._open_chat_by_search(name, deadline=deadline)
 
     def _chat_frames(self):
         """已打开会话的"子窗口"。
@@ -454,9 +495,9 @@ class LinuxWeChat:
                 return spec
         return self.main_window()
 
-    def _wait_chat_open(self, name: str, timeout: float = 8.0) -> None:
-        """等目标会话真正打开(子 frame 标题归一化后相等)。"""
-        deadline = time.time() + timeout
+    def _wait_chat_open(self, name: str, timeout: float = 8.0, deadline: float = None) -> None:
+        """等目标会话真正打开(子 frame 标题归一化后相等；H1: 单一总时限)。"""
+        deadline = deadline if deadline is not None else time.time() + timeout
         while time.time() < deadline:
             # 每次比较前**强制刷新**快照：0.3s TTL 的缓存会让你在"刚点完"
             # 读到旧标题，从而误判成"没切过去"（或更糟：误判成"切过去了"）。
@@ -469,7 +510,7 @@ class LinuxWeChat:
         raise NotFoundError(
             f'点击会话后没有打开 {name!r}(当前会话是 {self.current_chat()!r})')
 
-    def _open_chat_by_search(self, name: str):
+    def _open_chat_by_search(self, name: str, deadline: float = None):
         from .Uielements import Main_window
         win = self.main_window()
         box = win.child_window(**Main_window.Search)
@@ -477,7 +518,14 @@ class LinuxWeChat:
             raise NotFoundError('找不到顶部搜索框')
         box.click_input()
         box.set_text(name)
-        time.sleep(1.0)
+        # H1：轮询等结果行出现（旧固定 sleep(1.0) 叠加 _wait 的 8s=无界阻塞）
+        end = deadline if deadline is not None else time.time() + 8.0
+        while time.time() < end:
+            snap0 = win.resolve()._snap
+            if any(n.role == 'list item' and n.visible and (n.name or '').strip()
+                   for n in snap0.iter_nodes()):
+                break
+            time.sleep(0.2)
         # 搜索下拉分段：「搜索网络结果」= 网络建议行（**点它只是重新触发搜索**，
         # 2026-12-09 真机实测=静默失败源）；「功能/联系人/群聊/公众号」等段下
         # 的行才是**实体入口**（真开聊天）。按段落归属挑行：实体段精确名优先。
@@ -511,7 +559,8 @@ class LinuxWeChat:
             def rectangle(self):
                 return self._r
         px, py = self._row_title_point(_Row(node.rect))
-        self.backend.x11.click(px, py)
+        # 用窗规格注入的 x11（与 _x_window_alive 同款测试隔离；生产同实例）
+        (getattr(win, '_x11', None) or self.backend.x11).click(px, py)
         # 打开与否必须真校验（旧实现点完即返 None="成功"，建议行根本没开会话）
         self._wait_chat_open(name)
         return node
@@ -673,6 +722,18 @@ class LinuxWeChat:
         except Exception:      # 极端情况下退回纯文本，不影响正文
             return 'text'
 
+    def _direction_of(self, el) -> str:
+        '''消息方向（Windows `Tools.is_my_bubble` 同一像素启发式；两侧同源）。
+
+        True=self / False=other / None=判不出 -> 映射 self/other/unknown。
+        '''
+        try:
+            from .linux import pixels
+            v = pixels.is_my_bubble(self.backend.x11, el)
+            return 'self' if v is True else ('other' if v is False else 'unknown')
+        except Exception:
+            return 'unknown'
+
     def input_box(self):
         """聊天输入框元素（公开包装，供媒体/@ 等编排复用）。"""
         return self._input_box()
@@ -711,7 +772,7 @@ class LinuxWeChat:
         """
         return self._message_list().children()
 
-    def read_messages(self, count: int = 10) -> list[dict]:
+    def read_messages(self, count: int = 10, with_direction: bool = False) -> list[dict]:
         '''读取当前会话最近 `count` 条消息。
 
         AT-SPI 里消息列表项没有 `class_name`,只能靠文本前缀推断类型。
@@ -730,18 +791,36 @@ class LinuxWeChat:
         '''
         if count <= 0:
             return []
-        lst = self._message_list()
-        items = lst.children()
         out = []
-        for el in items:
-            text = (el.window_text() or '').strip()
-            # 消息列表里混着"20:20""昨天 08:08""2026年11月26日"这类时间分割行,
-            # 它们不是消息,过滤掉(pywinauto 侧靠 class_name 判断,这里只能靠文本)
-            if not text or self._TIME_ONLY.match(text):
+        for text, rect in self.message_list_view().rows():
+            text = (text or '').strip()
+            # Windows 同源：Special_Labels 剥离（extract_info 同款 .replace）
+            for label in self.WIN_LABELS:
+                text = text.replace(label, '').replace(label.strip(), '', 1) if label.strip() in text else text
+            text = text.strip()
+            # 时间行判定（Windows Message_Timestamp_pattern 全量模式；
+            # pywinauto 侧靠 class_name 判系统消息，这里保留文本兜底 _TIME_ONLY）
+            # H5（移交）：裸星期行（'星期一'）也是时间分隔行——Windows 模式
+            # 只认'星期\w 10:00'，漏了裸星期（会被当消息误回）。这里补齐。
+            if (not text or self.WIN_MSG_TIME.fullmatch(text)
+                    or self._TIME_ONLY.match(text)
+                    or re.fullmatch(r'星期[一二三四五六日天]', text)
+                    or re.fullmatch(r'昨天|今天', text)):
                 continue
-            out.append({'sender': None, 'content': text,
-                        'type': self._classify(text), 'role': el.role})
-        return out[-count:] if count else out
+            item = {'sender': None, 'content': text,
+                    'type': self._classify(text), 'role': 'list item', 'rect': rect}
+            out.append(item)
+        out = out[-count:] if count else out
+        if with_direction:
+            # 方向信号：Windows=头像按钮名+myName 比对（Linux AT-SPI 无该按钮，
+            # WIN32-PARITY §8）；Linux 只能给像素判定的 self/other/unknown
+            # （与 Windows Tools.is_my_bubble 同一启发式）。
+            for item in out:
+                try:
+                    item['direction'] = self._direction_of(item.get('rect'))
+                except Exception:
+                    item['direction'] = 'unknown'
+        return out
 
     # -- 截图 ------------------------------------------------------------- #
     def screenshot(self, path: str) -> str:
