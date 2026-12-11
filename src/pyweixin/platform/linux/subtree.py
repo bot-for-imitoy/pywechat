@@ -174,7 +174,7 @@ class CachedSubtreeChildren:
                     self._clear()
             return self._rescan_and_cache()
 
-    def rows(self) -> list[tuple[str, tuple]]:
+    def rows(self, with_proxy: bool = False, with_rects: bool = True):
         '''名字+坐标（H2：供消息读取等需要矩形的场景；校验语义同 names()）。
 
         快路径 = 只读缓存容器的直接子节点（同 names() 的 15ms 级成本）。
@@ -185,7 +185,7 @@ class CachedSubtreeChildren:
                     self._check_identity(self._node, self._obj)
                     self._check_showing(self._obj)
                     self._check_rect(self._node, self._obj)
-                    out = self._read_rows(self._obj)
+                    out = self._read_rows(self._obj, with_proxy, with_rects)
                     self._refresh_rect(self._node, self._obj)
                     self.stats.fast_hits += 1
                     return out
@@ -193,9 +193,9 @@ class CachedSubtreeChildren:
                     self._note_fallback(exc)
                     self._clear()
             self._rescan_and_cache()
-            return self._read_rows(self._obj)
+            return self._read_rows(self._obj, with_proxy, with_rects)
 
-    def _read_rows(self, obj) -> list[tuple[str, tuple]]:
+    def _read_rows(self, obj, with_proxy: bool = False, with_rects: bool = True):
         try:
             count = int(obj.get_child_count())
         except Exception as exc:                    # noqa: BLE001
@@ -210,8 +210,12 @@ class CachedSubtreeChildren:
                 continue
             try:
                 name = ch.get_name() or ''
-                x, y, w, h = self._extents(ch)
-                out.append((name, (int(x), int(y), int(w), int(h))))
+                if with_rects:
+                    x, y, w, h = self._extents(ch)
+                    item = (name, (int(x), int(y), int(w), int(h)))
+                else:
+                    item = (name, None)
+                out.append(item + (ch,) if with_proxy else item)
             except Exception:                      # noqa: BLE001
                 continue
         return out

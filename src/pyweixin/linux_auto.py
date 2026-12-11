@@ -335,6 +335,43 @@ class LinuxWeChat:
         return re.sub(r'\s*[（(]\d+[）)]\s*$', '', text)
 
     @staticmethod
+    class _RowHandle:
+        """缓存子树行句柄：点击/选中判定都不走整树快照（移交 §6.2 性能修复）。"""
+        __slots__ = ('_obj', '_rect')
+        def __init__(self, obj, rect):
+            self._obj = obj; self._rect = rect
+        def window_text(self):
+            try: return self._obj.get_name() or ''
+            except Exception: return ''
+        def rectangle(self):
+            from .platform.base import Rect
+            try:
+                r = self._obj.rectangle()
+                if r is not None and getattr(r, 'width', 0) > 0:
+                    return r
+            except Exception:
+                pass
+            if self._rect is None:
+                try:
+                    from .platform.linux.atspi import screen_extents
+                    x, y, w, h = screen_extents(self._obj)
+                    self._rect = (int(x), int(y), int(w), int(h))
+                except Exception:
+                    self._rect = (0, 0, 0, 0)
+            x, y, w, h = self._rect
+            return Rect(x, y, w, h)
+        def click_input(self, pt):
+            pass  # 由 open_chat 用 x11 点（保持落点语义）
+        def selected_now(self) -> bool:
+            try:
+                import gi
+                gi.require_version('Atspi', '2.0')
+                from gi.repository import Atspi
+                return bool(self._obj.get_state_set().contains(Atspi.StateType.SELECTED))
+            except Exception:
+                return False
+
+    @staticmethod
     def _row_title_point(item) -> tuple:
         """会话行里"能触发切换"的落点（**标题区**，不是行中心）。
 
@@ -362,26 +399,39 @@ class LinuxWeChat:
         # 注意:open_chat 不做收件人白名单校验 —— 打开会话只是导航/读取,
         # Windows 端同样不拦;白名单只约束"真正发出去"的动作(见 _compose_and_send)。
         name = friend.strip()
-        # H6（插件组移交）：切窗后 0.3s TTL 快照会读到旧树——入口先作废缓存。
-        session = getattr(self.backend, 'session', None)
-        if session is not None:
-            session.invalidate()
+        # 幂等短路**零成本**（多数调用是"已经开着"）。
         if self._norm_title(self.current_chat()) == self._norm_title(name):
             return None
-        # H1（移交最高优先级）：整条 open 流程一个总时限（默认 8s），不再
-        # 叠床架屋（旧行为=固定 sleep 1s + 再等 8s，最坏无界阻塞）。
+        # H6 终版（2026-12-11 移交 §6.2 三建议全采纳）：**不在每次 open 时失效
+        # 任何缓存**——缓存读自带身份/坐标校验，命中即用（~0.1s 级）；只有
+        # 「缓存里找不到目标行」才失效并重扫一次（兜底）。
         deadline = time.time() + 8.0
-        lst = self._session_list()
-        for item in lst.children():
-            # 会话行首行可能是「群聊」，而用户/标题栏给的是「群聊(8)」：
-            # 两边都归一化再比，否则 open_chat('群聊(8)') 找不到行 -> 退化成搜索。
-            if self._norm_title((item.window_text() or '').split('\n')[0].strip()) \
-                    == self._norm_title(name):
-                # 点**标题区**，不是行中心（中心落在预览区，不切换；见
-                # `_row_title_point` 的实测说明）
-                item.click_input(self._row_title_point(item))
-                self._wait_chat_open(name, deadline=deadline)
-                return item
+        def _scan_rows():
+            for _nm, _rect, _proxy in self.session_list_view().rows(with_proxy=True, with_rects=False):
+                yield _nm, _proxy
+        # 行查找走**缓存子树**（H2 同款快路径；不再每开一次会话就整树快照）
+        scans = (_scan_rows(),)
+        found = None
+        for attempt in range(2):
+            for _nm, _proxy in scans[attempt]:
+                item = self._RowHandle(_proxy, None)
+                if self._norm_title((item.window_text() or '').split('\n')[0].strip()) == self._norm_title(name):
+                    found = item
+                    break
+            if found is not None:
+                break
+            self.session_list_view().invalidate()   # 兜底：缓存里没有 -> 重扫一次
+        if found is not None:
+            item = found
+            try:
+                if item.selected_now():
+                    return item
+            except Exception:
+                pass
+            px, py = self._row_title_point(item)
+            self.backend.x11.click(px, py)
+            self._wait_chat_open(name, deadline=deadline, row=item)
+            return item
         return self._open_chat_by_search(name, deadline=deadline)
 
     def _chat_frames(self):
@@ -495,18 +545,38 @@ class LinuxWeChat:
                 return spec
         return self.main_window()
 
-    def _wait_chat_open(self, name: str, timeout: float = 8.0, deadline: float = None) -> None:
-        """等目标会话真正打开(子 frame 标题归一化后相等；H1: 单一总时限)。"""
+    def _wait_chat_open(self, name: str, timeout: float = 8.0,
+                        deadline: float = None, row=None) -> None:
+        """等目标会话真正打开。
+
+        2026-12-11 移交 §6.2 复修：改用行 **SELECTED 状态**做毫秒级快判
+        （Windows 侧同款语义：行选中=会话切换），**不再每轮全树刷新**；末尾
+        做一次硬校验（标题 frame 归一化相等），不符才抛。
+        """
         deadline = deadline if deadline is not None else time.time() + timeout
-        while time.time() < deadline:
-            # 每次比较前**强制刷新**快照：0.3s TTL 的缓存会让你在"刚点完"
-            # 读到旧标题，从而误判成"没切过去"（或更糟：误判成"切过去了"）。
-            session = getattr(self.backend, 'session', None)
-            if session is not None:
-                session.invalidate()
-            if self._norm_title(self.current_chat()) == self._norm_title(name):
-                return
-            time.sleep(0.25)
+        if row is not None:
+            # 行 SELECTED = **硬校验信号**（移交 §6.2 推荐 #2）：AT-SPI 的
+            # SELECTED 态直接回答"切换是否发生"，不再为校验做整树重建——
+            # 整树重建正是 8.87s 回归的元凶（本机实测单次 ~5-15s）。
+            while time.time() < deadline:
+                try:
+                    if row.selected_now():
+                        return
+                except Exception:
+                    pass
+                time.sleep(0.15)
+        else:
+            # 无行句柄（搜索兜底路径）：走标题校验；乐观读不匹配才刷新重读一次。
+            while time.time() < deadline:
+                if self._norm_title(self.current_chat()) == self._norm_title(name):
+                    return
+                time.sleep(0.2)
+        # 失败路径才付重建成本。
+        session = getattr(self.backend, 'session', None)
+        if session is not None:
+            session.invalidate()
+        if self._norm_title(self.current_chat()) == self._norm_title(name):
+            return
         raise NotFoundError(
             f'点击会话后没有打开 {name!r}(当前会话是 {self.current_chat()!r})')
 

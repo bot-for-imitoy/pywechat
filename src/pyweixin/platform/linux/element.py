@@ -103,6 +103,20 @@ class LinuxElement:
     def is_selected(self) -> bool:
         return bool(self._node.selected)
 
+    def selected_now(self) -> bool:
+        '''活读 SELECTED（直接问代理对象，不吃快照缓存）。
+
+        2026-12-11 移交复修：切窗判定用它做**毫秒级快判**，避免为校验
+        整树重建（旧行为 open_chat 8.87s 的主因之一）。'''
+        try:
+            import gi
+            gi.require_version('Atspi', '2.0')
+            from gi.repository import Atspi
+            obj = self._node.obj
+            return bool(obj.get_state_set().contains(Atspi.StateType.SELECTED))
+        except Exception:
+            return bool(self._node.selected)
+
     @property
     def element_info(self) -> ElementInfo:
         return ElementInfo(control_type=self._node.role,

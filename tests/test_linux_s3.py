@@ -617,13 +617,28 @@ class TestNotFriendErrorContract(unittest.TestCase):
                 bot._input_box()
 
 
-class TestOpenChatFailsLoudly(unittest.TestCase):
-    '''`open_chat()` 点完必须**断言真的切过去了**，否则抛异常。
+def _row_proxy(text, rect):
+    from unittest import mock
+    from pyweixin.platform.base import Rect
+    it = mock.Mock()
+    it.window_text.return_value = text
+    it.get_name.return_value = text
+    it.rectangle.return_value = Rect(*rect)
+    st = mock.Mock(); st.contains.return_value = False
+    it.get_state_set.return_value = st
+    return it
 
-    背景（2026-12-01 真机）：`群聊(8)` 的行点得到、会话却没切过去；旧实现
-    只会"等一下"，调用方拿到 None 以为成功，直到发送时才因"当前会话不一致"
-    报错 —— 那是"可能发错人"的最后一道门，必须在打开处就炸。
-    '''
+
+def _open_view_fake(items):
+    """open_chat 新行路径的测试替身：rows(with_proxy=True, with_rects=False)。"""
+    from unittest import mock
+    view = mock.Mock()
+    view.rows.return_value = [(it.window_text(), None, it) for it in items]
+    return view
+
+
+class TestOpenChatFailsLoudly(unittest.TestCase):
+    """open_chat 的失败语义：点而未切必须抛（H1：硬校验保留）。"""
 
     def test_raises_when_click_does_not_switch(self):
         from unittest import mock
@@ -631,14 +646,13 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
         from pyweixin.Errors import NotFoundError
 
         bot = wx.LinuxWeChat(dry_run=True)
-        from pyweixin.platform.base import Rect
-        fake_item = mock.Mock()
-        fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
-        fake_item.rectangle.return_value = Rect(241, 141, 240, 65)
-        fake_spec = mock.Mock()
-        fake_spec.children.return_value = [fake_item]
-        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
+        fake_item = _row_proxy('群聊\n[1条] x\n12:00', (241, 141, 240, 65))
+        view = _open_view_fake([fake_item])
+        x11 = mock.Mock()
+        fake_backend = mock.Mock(); fake_backend.x11 = x11
+        with mock.patch.object(wx.LinuxWeChat, 'session_list_view', return_value=view), \
              mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='依依'), \
+             mock.patch.object(type(bot), 'backend', mock.PropertyMock(return_value=fake_backend)), \
              mock.patch.object(wx.LinuxWeChat, '_open_chat_by_search',
                                side_effect=NotFoundError('搜索也没打开')):
             with self.assertRaises(NotFoundError) as ctx:
@@ -650,52 +664,34 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
         from pyweixin import linux_auto as wx
 
         bot = wx.LinuxWeChat(dry_run=True)
-        from pyweixin.platform.base import Rect
-        fake_item = mock.Mock()
-        fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
-        fake_item.rectangle.return_value = Rect(241, 141, 240, 65)
-        fake_spec = mock.Mock()
-        fake_spec.children.return_value = [fake_item]
-        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
-             mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='群聊(8)'):
-            # 已经打开时是幂等空操作（不点击、不报错）
+        with mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='群聊(8)'):
+            # 已经打开时是幂等空操作（零成本短路；不触缓存/不点击）
             self.assertIsNone(bot.open_chat('群聊(8)'))
 
-    def test_waits_when_title_updates_belatedly(self):
-        '''点击后标题**稍后**才变新值：必须等到它，不能因为"刷新太急"判失败。
-
-        真机上会话切换有延迟（独立 frame 要重建），而 `_wait_chat_open` 每次比较前
-        会 `invalidate()` 强制刷新 —— 刷新太急时可能连续读到旧标题。这条测试防止
-        "把成功的打开判成失败"。
-        '''
+    def test_waits_when_selection_late(self):
+        """行 SELECTED 晚一步才翻 true：必须等到它（判定=选中态，不再全树刷）。"""
         from unittest import mock
+        import time as _t
         from pyweixin import linux_auto as wx
 
         bot = wx.LinuxWeChat(dry_run=True)
-        from pyweixin.platform.base import Rect
-        fake_item = mock.Mock()
-        fake_item.window_text.return_value = '群聊\n[1条] x\n12:00'
-        fake_item.rectangle.return_value = Rect(241, 141, 240, 65)
-        fake_spec = mock.Mock()
-        fake_spec.children.return_value = [fake_item]
-        seq = {'n': 0}
-
-        def late_title():
-            seq['n'] += 1
-            return '依依' if seq['n'] <= 2 else '群聊(8)'   # 前两次旧值，之后才切过去
-
-        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=fake_spec), \
-             mock.patch.object(wx.LinuxWeChat, 'current_chat', side_effect=late_title):
-            self.assertIs(bot.open_chat('群聊(8)'), fake_item)
-        self.assertGreaterEqual(seq['n'], 3, '应当反复等待直到标题变新')
+        item = _row_proxy('群聊\n[1条] x\n12:00', (241, 141, 240, 65))
+        states = [False, False, True]
+        item.get_state_set.return_value.contains.side_effect = (
+            lambda _st: states.pop(0) if len(states) > 1 else states[0])
+        view = _open_view_fake([item])
+        x11 = mock.Mock()
+        fake_backend = mock.Mock(); fake_backend.x11 = x11
+        with mock.patch.object(wx.LinuxWeChat, 'session_list_view', return_value=view), \
+             mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='依依'), \
+             mock.patch.object(type(bot), 'backend', mock.PropertyMock(return_value=fake_backend)):
+            t0 = _t.time()
+            bot.open_chat('群聊(8)')
+            self.assertLess(_t.time() - t0, 6.0)
 
 
 class TestRowTitlePoint(unittest.TestCase):
-    '''会话行的"可切换落点"必须在**标题区**，不是行中心。
-
-    真机（2026-12-01）：行 `(241,141,240,65)` 的中心 `(361,173)` 点在预览/时间区，
-    不切换；`(301,173)`（行内偏左 60px）连续 3/3 切换。
-    '''
+    """会话行落点：必须点标题区（左半区），不是行中心。"""
 
     def _row(self, rect=(241, 141, 240, 65)):
         from unittest import mock
@@ -719,7 +715,6 @@ class TestRowTitlePoint(unittest.TestCase):
         wide = self._row((0, 0, 480, 60))
         xn, _ = wx.LinuxWeChat._row_title_point(narrow)
         xw, _ = wx.LinuxWeChat._row_title_point(wide)
-        self.assertLessEquals if False else None
         self.assertLess(xn, 160 // 2, '窄行也要落在左半区')
         self.assertLess(xw, 480 // 2)
 
@@ -728,20 +723,20 @@ class TestRowTitlePoint(unittest.TestCase):
         from pyweixin import linux_auto as wx
 
         bot = wx.LinuxWeChat(dry_run=True)
-        item = mock.Mock()
-        item.window_text.return_value = '群聊\n[图片]\n20:34\n'
-        item.rectangle.return_value = __import__(
-            'pyweixin.platform.base', fromlist=['Rect']).Rect(241, 141, 240, 65)
-        spec = mock.Mock(); spec.children.return_value = [item]
-        with mock.patch.object(wx.LinuxWeChat, '_session_list', return_value=spec), \
+        item = _row_proxy('群聊\n[图片]\n20:34\n', (241, 141, 240, 65))
+        view = _open_view_fake([item])
+        x11 = mock.Mock()
+        fake_backend = mock.Mock(); fake_backend.x11 = x11
+        with mock.patch.object(wx.LinuxWeChat, 'session_list_view', return_value=view), \
              mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='依依'), \
+             mock.patch.object(type(bot), 'backend', mock.PropertyMock(return_value=fake_backend)), \
              mock.patch.object(wx.LinuxWeChat, '_wait_chat_open',
                                side_effect=wx.NotFoundError('没切换')):
             with self.assertRaises(wx.NotFoundError):
                 bot.open_chat('群聊(8)')
-        item.click_input.assert_called_once()
-        coords = item.click_input.call_args[0][0]
-        self.assertEqual(coords, (301, 173), '必须点标题区 (301,173)，不是中心 (361,173)')
+        x11.click.assert_called_once()
+        self.assertEqual(x11.click.call_args[0][:2], (301, 173),
+                         '必须点标题区 (301,173)，不是中心 (361,173)')
 
 
 class TestPanelOpenPredicate(unittest.TestCase):
