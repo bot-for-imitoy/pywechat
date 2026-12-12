@@ -406,14 +406,16 @@ class LinuxWeChat:
         # 任何缓存**——缓存读自带身份/坐标校验，命中即用（~0.1s 级）；只有
         # 「缓存里找不到目标行」才失效并重扫一次（兜底）。
         deadline = time.time() + 8.0
+        # 行查找走**缓存子树**（H2 同款快路径；不再每开一次会话就整树快照）。
+        # 2026-12-12 HANDOFF §7 修复：每次 attempt **重新生成**扫描迭代器——
+        # 旧代码 `scans = (_scan_rows(),)` 只建一个惰性生成器，第二轮
+        # `scans[1]` 直接 IndexError（生产 431 次：目标行不在首屏可见区时必炸）。
         def _scan_rows():
             for _nm, _rect, _proxy in self.session_list_view().rows(with_proxy=True, with_rects=False):
                 yield _nm, _proxy
-        # 行查找走**缓存子树**（H2 同款快路径；不再每开一次会话就整树快照）
-        scans = (_scan_rows(),)
         found = None
         for attempt in range(2):
-            for _nm, _proxy in scans[attempt]:
+            for _nm, _proxy in _scan_rows():
                 item = self._RowHandle(_proxy, None)
                 if self._norm_title((item.window_text() or '').split('\n')[0].strip()) == self._norm_title(name):
                     found = item

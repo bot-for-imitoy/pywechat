@@ -659,6 +659,35 @@ class TestOpenChatFailsLoudly(unittest.TestCase):
                 bot.open_chat('群聊(8)')
         self.assertIn('没有打开', str(ctx.exception))
 
+    def test_row_off_first_screen_falls_back_to_rescan(self):
+        """HANDOFF §7 回归：目标行不在首屏缓存区 -> 第二轮重扫必须命中，
+        且**不得**因一次性扫描器取角标而 IndexError（生产 431 次之源）。"""
+        from unittest import mock
+        from pyweixin import linux_auto as wx
+
+        bot = wx.LinuxWeChat(dry_run=True)
+        hit = _row_proxy('文件传输助手\n[文件] x\n12:00', (241, 141, 240, 65))
+        decoy = _row_proxy('陌生人\n[1条] y\n11:00', (241, 210, 240, 65))
+        view = mock.Mock()
+        calls = {'n': 0}
+        def rows(with_proxy=False, with_rects=True):
+            calls['n'] += 1
+            # 第一轮：只有无关行（目标不在首屏）；invalidate 后第二轮才见目标
+            pool = [decoy] if calls['n'] == 1 else [decoy, hit]
+            return [(it.window_text(), None, it) for it in pool]
+        view.rows.side_effect = rows
+        x11 = mock.Mock()
+        fake_backend = mock.Mock(); fake_backend.x11 = x11
+        with mock.patch.object(wx.LinuxWeChat, 'session_list_view', return_value=view), \
+             mock.patch.object(wx.LinuxWeChat, 'current_chat', return_value='依依'), \
+             mock.patch.object(type(bot), 'backend', mock.PropertyMock(return_value=fake_backend)), \
+             mock.patch.object(wx.LinuxWeChat, '_wait_chat_open', return_value=None):
+            bot.open_chat('文件传输助手')      # 不抛
+        view.invalidate.assert_called()          # 第一轮落空后触发了重扫
+        self.assertGreaterEqual(calls['n'], 2, '第二轮扫描器必须重新生成')
+        x11.click.assert_called_once()
+        self.assertEqual(x11.click.call_args[0][:2], (301, 173), '仍点标题区')
+
     def test_noop_when_already_open(self):
         from unittest import mock
         from pyweixin import linux_auto as wx
